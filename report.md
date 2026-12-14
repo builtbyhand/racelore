@@ -1,23 +1,28 @@
 # Phase 3 Report
 
 1. Phase and latest commit hash:
-   - Phase 2 Loaf fix (`d500e02`) and Phase 3: drivers — Nib only (`5297398` on `main`, with `bbb036c`..`5297398`).
+   - Phase 3: drivers complete (`ec22e14` on `main`, with `13de237`..`ec22e14`).
 2. What was built:
-   - **Loaf fix** (`d500e02`, `cars/loaf/loaf.sculta`, `cars/loaf/loaf.glb`): rebuilt Loaf as one continuous baked-bread silhouette where golden-tan sides rise from the bottom (`z = 0.18..0.90`) and blend into a rounded darker crust top (`z = 0.87..1.13`) with only a slight overhang, plus 3 large pale diagonal score cuts across the hood while keeping the cockpit open.
-   - **Nib model** (`bbb036c`, `drivers/nib/nib.sculta`, `drivers/nib/nib.glb`): fox courier with big rounded head, expressive eyes and brows, tall pointed fox ears, cream cheek ruffs and tapered muzzle, courier cap with gold badge, red scarf, crossbody leather satchel with brass buckle, fluffy curled tail, and separate `head_*`, `arm_l_*`, `arm_r_*`, and `tail_*` parts.
-   - **Driver system & per-car seating** (`3af67ba`, `drivers/driver.gd`, `cars/car.gd`, `cars/car_tuning.gd`, `cars/*/*_tuning.tres`, `tracks/test_area/test_area.gd`):
-     - Added `Driver` node with toon + outline shaders, neck/shoulder/tail pivots, and procedural animations for steering hands, head turning into corners, cheer (`C` key), and hit reaction (`H` key).
-     - Added per-car `driver_seat_offset` in `CarTuning` and tuned all six `*_tuning.tres` resources so Nib sits cleanly with hands gripping the steering wheel and no clipping.
-   - **Driver tests** (`5297398`, `tests/run_tests.gd`): added `_test_driver_nib()` verifying driver seating offsets across all six cars, head/arm pivots, cornering head turn, steering hand motion, cheer arm raise, and hit reaction.
+   - **Shared toon shader & driver profile refactor** (`13de237`, `shaders/toon_shader_helper.gd`, `drivers/driver_profile.gd`, `drivers/driver.gd`, `cars/car.gd`, `tracks/test_area/test_area.gd`):
+     - Moved toon + outline shader override logic into `ToonShaderHelper.apply_toon_shaders()`.
+     - Created `DriverProfile` resource with per-driver `model_scene`, `display_name`, pivot coordinates, and `seat_offset_adjust`; removed all Nib-specific logic from `Driver`.
+     - Relaxed Nib's eyebrows and added a confident smirk; raised driver seating in `loaf_tuning.tres`, `teapot_tuning.tres`, and `beetle_tuning.tres` so shoulders and hands show clearly.
+     - Added `D` key and `--driver=<id|idx>` to `TestArea` to cycle through all six drivers.
+   - **Brom** (`bab375d`, `drivers/brom/brom.sculta`, `drivers/brom/brom.glb`, `drivers/brom/brom_profile.tres`): larger burly yak mechanic with wide curved ivory horns, brass nose ring, cyan forehead goggles, red bandana, denim overalls, and silver wrench.
+   - **Pip** (`2f1fb40`, `drivers/pip/pip.sculta`, `drivers/pip/pip.glb`, `drivers/pip/pip_profile.tres`): smaller squat frog chemist with top-mounted bulging eyes, brass spectacles, white lab coat, cream-yellow belly, and glowing purple flask.
+   - **Zuzu** (`b875c52`, `drivers/zuzu/zuzu.sculta`, `drivers/zuzu/zuzu.glb`, `drivers/zuzu/zuzu_profile.tres`): moth astronomer with feathered antennae, glowing amber compound eyes, cream neck fluff, indigo cloak with gold star pin, brass spyglass, and folded lavender wings.
+   - **Rook** (`ba9f655`, `drivers/rook/rook.sculta`, `drivers/rook/rook.glb`, `drivers/rook/rook_profile.tres`): crow thief with sharp curved beak, swept crest feathers, plum bandit mask, crimson collar/scarf, tail feathers, and loot sack with gold coin.
+   - **Tansy** (`d16e357`, `drivers/tansy/tansy.sculta`, `drivers/tansy/tansy.glb`, `drivers/tansy/tansy_profile.tres`): hedgehog medic with radiating chestnut quill crown, warm tan snout, white medic cap with red cross emblem, mint scrubs, and first-aid kit.
+   - **Tests** (`ec22e14`, `tests/run_tests.gd`): tested all 6 drivers across all 6 cars (36 driver-car combinations) plus steering, cheer, and hit animations.
 3. Commands run and their real output:
    - `godot --headless --import --quit`: exited 0.
    - `godot --headless --path . --script res://tests/run_tests.gd`:
      ```
      Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-     SUMMARY: 288 tests run, 0 failures
+     SUMMARY: 444 tests run, 0 failures
      ```
      (exited 0)
-   - In-game Vulkan screenshots captured and visually inspected: `screenshots/loaf_iso.png`, `screenshots/loaf_side.png`, `screenshots/nib_front.png`, `screenshots/nib_buggy.png`, `screenshots/nib_teapot.png`, `screenshots/nib_sardine.png`, `screenshots/nib_loaf.png`, `screenshots/nib_comet.png`, `screenshots/nib_beetle.png` (untracked per `.gitignore`).
+   - In-game Vulkan screenshots captured and visually inspected: `screenshots/nib_front.png`, and `screenshots/{brom,pip,zuzu,rook,tansy}_{front,buggy,loaf}.png` (untracked per `.gitignore`).
 4. Known problems:
-   - None. Remaining five drivers await Nib review approval before starting.
+   - None.
