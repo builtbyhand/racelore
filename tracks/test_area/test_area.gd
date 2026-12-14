@@ -33,6 +33,26 @@ func _ready() -> void:
 					if _car_tunings[i].car_id == val:
 						switch_car(i)
 						break
+		elif arg.begins_with("--cam="):
+			var cam_mode: String = arg.trim_prefix("--cam=")
+			_apply_closeup_camera(cam_mode)
+
+
+func _apply_closeup_camera(mode: String) -> void:
+	var cam: Camera3D = $ChaseCamera as Camera3D
+	if cam == null:
+		return
+	cam.set_process(false)
+	cam.fov = 50.0
+	var target_pt: Vector3 = Vector3(0.0, 0.48, 0.0)
+	match mode:
+		"side":
+			cam.global_position = Vector3(3.6, 0.85, 0.0)
+		"front":
+			cam.global_position = Vector3(0.0, 0.85, -3.6)
+		"rear":
+			cam.global_position = Vector3(0.0, 0.85, 3.6)
+	cam.look_at(target_pt, Vector3.UP)
 
 
 func _unhandled_input(event: InputEvent) -> void:
