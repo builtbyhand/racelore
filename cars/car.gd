@@ -132,6 +132,8 @@ func _clear_old_model() -> void:
 
 
 func _apply_toon_shaders(root_node: Node) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	if root_node is MeshInstance3D:
 		var mesh_inst: MeshInstance3D = root_node as MeshInstance3D
 		if mesh_inst.mesh != null:
@@ -175,7 +177,7 @@ func _bind_model_parts(root_node: Node) -> void:
 func _collect_parts(node: Node, prefixes: Array[String], out_groups: Array[Array]) -> void:
 	if node is Node3D:
 		var lower: String = node.name.to_lower()
-		if lower == "steering_wheel":
+		if lower.begins_with("steer_ring"):
 			_steering_wheel = node as Node3D
 			_steering_wheel_base_basis = _steering_wheel.basis
 		else:

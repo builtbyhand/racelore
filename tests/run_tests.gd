@@ -21,6 +21,8 @@ func _run_all() -> void:
 	await _test_boost_wall_and_ramp_no_tunneling()
 	await _test_camera_follow_and_reset_snap()
 	await _test_flip_and_fall_reset()
+	await _test_all_cars_load_and_drive()
+	await _test_car_quirks()
 	await _test_five_minute_stability()
 
 	print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -311,6 +313,83 @@ func _test_flip_and_fall_reset() -> void:
 	car.reset_physics_interpolation()
 	await _step_frames(5)
 	_assert_true(car.global_position.y > 0.0, "fallen car should auto-reset above ground, y=%.2f" % car.global_position.y)
+
+	area.queue_free()
+	await _step_frames(2)
+
+
+func _test_all_cars_load_and_drive() -> void:
+	var area: TestArea = _spawn_area() as TestArea
+	var car: Car = area.get_node("Car") as Car
+	await _step_frames(10)
+
+	for i: int in TestArea.CAR_TUNING_PATHS.size():
+		area.switch_car(i)
+		car.global_position = Vector3(0.0, 0.5, 0.0)
+		car.rotation = Vector3.ZERO
+		car.linear_velocity = Vector3.ZERO
+		car.angular_velocity = Vector3.ZERO
+		car.reset_physics_interpolation()
+		await _step_frames(10)
+
+		_assert_true(car.tuning != null and car.tuning.model_scene != null, "car %d should have model_scene" % i)
+		_assert_true(car._steering_wheel != null, "%s should have steering_wheel node" % car.tuning.display_name)
+		for w: int in 4:
+			_assert_true(car._wheel_groups[w].size() >= 2, "%s wheel %d should have tire and hub" % [car.tuning.display_name, w])
+
+		car.set_controls(1.0, 0.0, 1.0, false)
+		await _step_frames(60)
+		_assert_true(car.get_forward_speed() > 8.0, "%s should accelerate forward, got %.2f" % [car.tuning.display_name, car.get_forward_speed()])
+		_assert_true(absf(car.get_body_lean_roll()) > 0.01, "%s should lean into turns, got %.4f" % [car.tuning.display_name, car.get_body_lean_roll()])
+
+	area.queue_free()
+	await _step_frames(2)
+
+
+func _test_car_quirks() -> void:
+	var area: TestArea = _spawn_area() as TestArea
+	var car: Car = area.get_node("Car") as Car
+	await _step_frames(10)
+
+	# Buggy: landing squash + landing boost after jump.
+	area.switch_car(0)
+	car.global_position = Vector3(0.0, 3.5, 0.0)
+	car.linear_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+	await _step_frames(10)
+	var saw_squash: bool = false
+	var saw_landing_boost: bool = false
+	for _i: int in 75:
+		await physics_frame
+		if car.get_body_squash() > 0.02:
+			saw_squash = true
+		if car.is_boosting():
+			saw_landing_boost = true
+			break
+	_assert_true(saw_squash, "car should squash on landing")
+	_assert_true(saw_landing_boost, "Buggy should trigger boost on landing a jump")
+
+	# Teapot: steam jet builds up on long straights.
+	area.switch_car(1)
+	car.global_position = Vector3(0.0, 0.5, 70.0)
+	car.rotation = Vector3.ZERO
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+	await _step_frames(10)
+	car.set_controls(1.0, 0.0, 0.0, false)
+	var saw_steam_boost: bool = false
+	for _i: int in 300:
+		await physics_frame
+		if car.is_boosting():
+			saw_steam_boost = true
+			break
+	_assert_true(saw_steam_boost, "Teapot should trigger steam jet boost on long straight")
+
+	# Comet: faster drift charge rate.
+	var buggy_t: CarTuning = load("res://cars/buggy/buggy_tuning.tres") as CarTuning
+	var comet_t: CarTuning = load("res://cars/comet/comet_tuning.tres") as CarTuning
+	_assert_true(comet_t.drift_charge_rate > buggy_t.drift_charge_rate, "Comet should have faster drift_charge_rate than Buggy")
 
 	area.queue_free()
 	await _step_frames(2)

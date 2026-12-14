@@ -23,6 +23,16 @@ func _ready() -> void:
 		var t: CarTuning = load(path) as CarTuning
 		if t != null:
 			_car_tunings.append(t)
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--car="):
+			var val: String = arg.trim_prefix("--car=")
+			if val.is_valid_int():
+				switch_car(val.to_int())
+			else:
+				for i: int in _car_tunings.size():
+					if _car_tunings[i].car_id == val:
+						switch_car(i)
+						break
 
 
 func _unhandled_input(event: InputEvent) -> void:
