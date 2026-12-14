@@ -108,7 +108,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_car.trigger_driver_cheer()
 		elif key_event.keycode == KEY_H and _car != null:
 			_car.trigger_driver_hit()
-		elif key_event.keycode == KEY_D and not _driver_profiles.is_empty():
+		elif key_event.keycode == KEY_V and not _driver_profiles.is_empty():
 			switch_driver((_current_driver_index + 1) % _driver_profiles.size())
 
 
@@ -136,7 +136,7 @@ func _process(_delta: float) -> void:
 	var boost_str: String = "ACTIVE (%.1fs)" % _car.get_boost_time_remaining() if _car.is_boosting() else "OFF"
 	var car_name: String = _car.tuning.display_name if _car.tuning != null else "Car"
 	var drv_name: String = _car.driver_profile.display_name if _car.driver_profile != null else "Driver"
-	_hud_label.text = "Car: %s (%d/%d) | Driver: %s (%d/%d)\nSpeed: %d km/h\nDrift: %s\nBoost: %s\nWheels: %d/4\nControls: WASD/Arrows, Space=Hop/Drift, R=Reset, 1-6/Tab=Car, D=Driver, C=Cheer, H=Hit" % [
+	_hud_label.text = "Car: %s (%d/%d) | Driver: %s (%d/%d)\nSpeed: %d km/h\nDrift: %s\nBoost: %s\nWheels: %d/4\nControls: WASD/Arrows, Space=Hop/Drift, R=Reset, 1-6/Tab=Car, V=Driver, C=Cheer, H=Hit" % [
 		car_name,
 		_current_car_index + 1,
 		_car_tunings.size(),
