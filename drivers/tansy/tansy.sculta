@@ -1,0 +1,111 @@
+# Tansy: hedgehog medic with spiky quill crown, medic cap with red cross, mint scrubs & first-aid kit (Z-up, facing +Y)
+
+# Seated torso in mint medic scrubs
+_pelvis = sphere(0.135, segs=18) | scale(1.12, 0.92, 0.72) | move(0, 0.0, 0.06)
+_chest = loft([
+  (0.06, [(-0.115, -0.085), (0.115, -0.085), (0.115, 0.085), (-0.115, 0.085)]),
+  (0.18, [(-0.135, -0.095), (0.135, -0.095), (0.135, 0.10), (-0.135, 0.10)]),
+  (0.29, [(-0.14, -0.085), (0.14, -0.085), (0.14, 0.095), (-0.14, 0.095)]),
+  (0.35, [(-0.08, -0.055), (0.08, -0.055), (0.08, 0.055), (-0.08, 0.055)])
+], segs=18)
+_thigh_l = tube([(-0.08, 0.03, 0.06), (-0.085, 0.21, 0.07)], r=0.052) | add(sphere(0.050, segs=12, at=(-0.085, 0.21, 0.07)))
+_thigh_r = _thigh_l | mirror(x)
+body_scrubs = _pelvis | add(_chest) | add(_thigh_l) | add(_thigh_r)
+  | mat("scrub_mint", color=(0.26, 0.74, 0.64), roughness=0.5)
+  | smooth(55)
+
+_shin_l = tube([(-0.085, 0.21, 0.07), (-0.085, 0.27, -0.05)], r=0.042)
+  | add(sphere(0.048, segs=12) | scale(0.95, 1.3, 0.8) | move(-0.085, 0.29, -0.06))
+_shin_r = _shin_l | mirror(x)
+boots = _shin_l | add(_shin_r)
+  | mat("boot_dark", color=(0.24, 0.20, 0.20), roughness=0.65)
+  | smooth(55)
+
+# White medic collar + first-aid kit at left hip
+medic_kit = torus(0.095, 0.030, segs=18, rings=8) | move(0, 0.0, 0.34)
+  | add(box(0.07, 0.16, 0.13, at=(-0.155, -0.02, 0.13)) | bevel(all, 0.015, segs=1))
+  | mat("medic_white", color=(0.97, 0.97, 0.96), roughness=0.45)
+  | smooth(55)
+
+kit_cross = box(0.02, 0.07, 0.022, at=(-0.19, -0.02, 0.13))
+  | add(box(0.02, 0.022, 0.07, at=(-0.19, -0.02, 0.13)))
+  | mat("medic_red", color=(0.90, 0.18, 0.16), roughness=0.45)
+  | smooth(55)
+
+# Little hedgehog tail puff
+tail_puff = sphere(0.048, segs=12, at=(0.0, -0.10, 0.08))
+  | mat("quill_brown", color=(0.44, 0.24, 0.14), roughness=0.65)
+  | smooth(55)
+  | pivot((0.0, -0.10, 0.08))
+
+# Hedgehog head with spiky chestnut quill crown, pointed snout, round ears & medic cap (pivot (0, 0, 0.35))
+_face_ball = sphere(0.18, segs=22) | scale(1.06, 0.98, 0.90) | move(0, 0.03, 0.52)
+_snout = cone(0.085, 0.032, 0.14, segs=16) | rot(-90, 0, 0) | move(0, 0.21, 0.49)
+_ear_l = sphere(0.052, segs=14) | scale(0.85, 0.45, 1.0) | move(-0.14, 0.03, 0.62)
+_ear_r = _ear_l | mirror(x)
+head_face = _face_ball | add(_snout) | add(_ear_l) | add(_ear_r)
+  | mat("hog_tan", color=(0.94, 0.80, 0.62), roughness=0.55)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+# Spiky hedgehog quill crown radiating behind head
+_quill_hood = sphere(0.19, segs=20) | scale(1.12, 0.96, 0.96) | move(0, -0.03, 0.54)
+_spikes_top = [cone(0.052, 0.010, 0.16, segs=10) | rot(-35, (i - 2) * 26, 0) | move((i - 2) * 0.065, -0.12, 0.65) for i in range(5)]
+_spikes_mid = [cone(0.052, 0.010, 0.16, segs=10) | rot(-65, (i - 2) * 30, 0) | move((i - 2) * 0.072, -0.15, 0.55) for i in range(5)]
+_spikes_low = [cone(0.048, 0.010, 0.15, segs=10) | rot(-85, (i - 1.5) * 32, 0) | move((i - 1.5) * 0.075, -0.15, 0.44) for i in range(4)]
+head_quills = _quill_hood | add(_spikes_top) | add(_spikes_mid) | add(_spikes_low)
+  | mat("quill_brown", color=(0.44, 0.24, 0.14), roughness=0.6)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+head_nose = sphere(0.030, segs=12, at=(0, 0.285, 0.495))
+  | mat("nose_dark", color=(0.14, 0.10, 0.10), roughness=0.35)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+head_eyes = sphere(0.044, segs=14, at=(-0.076, 0.185, 0.555))
+  | add(sphere(0.044, segs=14, at=(0.076, 0.185, 0.555)))
+  | mat("eye_white", color=(0.98, 0.98, 0.98), roughness=0.25)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+head_pupils = sphere(0.025, segs=12, at=(-0.078, 0.218, 0.558))
+  | add(sphere(0.025, segs=12, at=(0.078, 0.218, 0.558)))
+  | mat("pupil_dark", color=(0.10, 0.12, 0.16), roughness=0.25)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+# White medic cap perched on forehead with bright red cross emblem
+head_cap = box(0.18, 0.12, 0.09, at=(0, 0.08, 0.70)) | bevel(all, 0.02, segs=2)
+  | mat("medic_white", color=(0.97, 0.97, 0.96), roughness=0.45)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+head_cross = box(0.062, 0.022, 0.020, at=(0, 0.145, 0.705))
+  | add(box(0.020, 0.022, 0.062, at=(0, 0.145, 0.705)))
+  | mat("medic_red", color=(0.90, 0.18, 0.16), roughness=0.45)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+# Arms from shoulders (+/-0.15, 0, 0.28) to steering wheel grips (+/-0.13, 0.31, 0.25)
+arm_l_sleeve = tube([(-0.15, 0.0, 0.28), (-0.16, 0.15, 0.24), (-0.13, 0.27, 0.25)], r=0.042)
+  | add(sphere(0.044, segs=12, at=(-0.15, 0.0, 0.28)))
+  | mat("scrub_mint", color=(0.26, 0.74, 0.64), roughness=0.5)
+  | smooth(55)
+  | pivot((-0.15, 0.0, 0.28))
+
+arm_l_paw = sphere(0.044, segs=14, at=(-0.13, 0.31, 0.25))
+  | mat("hog_tan", color=(0.94, 0.80, 0.62), roughness=0.55)
+  | smooth(55)
+  | pivot((-0.15, 0.0, 0.28))
+
+arm_r_sleeve = tube([(0.15, 0.0, 0.28), (0.16, 0.15, 0.24), (0.13, 0.27, 0.25)], r=0.042)
+  | add(sphere(0.044, segs=12, at=(0.15, 0.0, 0.28)))
+  | mat("scrub_mint", color=(0.26, 0.74, 0.64), roughness=0.5)
+  | smooth(55)
+  | pivot((0.15, 0.0, 0.28))
+
+arm_r_paw = sphere(0.044, segs=14, at=(0.13, 0.31, 0.25))
+  | mat("hog_tan", color=(0.94, 0.80, 0.62), roughness=0.55)
+  | smooth(55)
+  | pivot((0.15, 0.0, 0.28))
