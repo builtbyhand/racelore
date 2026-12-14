@@ -65,6 +65,9 @@ func _apply_closeup_camera(mode: String) -> void:
 			cam.global_position = Vector3(0.0, 0.85, 3.6)
 		"iso":
 			cam.global_position = Vector3(2.8, 1.85, -2.8)
+		"driver_front":
+			target_pt = Vector3(0.0, 0.90, 0.10)
+			cam.global_position = Vector3(0.0, 1.05, -2.1)
 	cam.look_at(target_pt, Vector3.UP)
 
 
@@ -76,6 +79,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			switch_car(idx)
 		elif key_event.keycode == KEY_TAB:
 			switch_car((_current_car_index + 1) % _car_tunings.size())
+		elif key_event.keycode == KEY_C and _car != null:
+			_car.trigger_driver_cheer()
+		elif key_event.keycode == KEY_H and _car != null:
+			_car.trigger_driver_hit()
 
 
 func switch_car(index: int) -> void:
@@ -94,7 +101,7 @@ func _process(_delta: float) -> void:
 		drift_str = "LVL %d" % _car.get_drift_level()
 	var boost_str: String = "ACTIVE (%.1fs)" % _car.get_boost_time_remaining() if _car.is_boosting() else "OFF"
 	var car_name: String = _car.tuning.display_name if _car.tuning != null else "Car"
-	_hud_label.text = "Car: %s (%d/%d)\nSpeed: %d km/h\nDrift: %s\nBoost: %s\nWheels: %d/4\nControls: WASD/Arrows, Space=Hop/Drift, R=Reset, 1-6/Tab=Switch Car" % [
+	_hud_label.text = "Car: %s (%d/%d)\nSpeed: %d km/h\nDrift: %s\nBoost: %s\nWheels: %d/4\nControls: WASD/Arrows, Space=Hop/Drift, R=Reset, 1-6/Tab=Switch Car, C=Cheer, H=Hit" % [
 		car_name,
 		_current_car_index + 1,
 		_car_tunings.size(),

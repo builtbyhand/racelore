@@ -21,6 +21,7 @@ var _body_pivot: Node3D
 var _model_instance: Node3D
 var _steering_wheel: Node3D
 var _steering_wheel_base_basis: Basis = Basis.IDENTITY
+var _driver: Driver = null
 var _outline_material: ShaderMaterial
 
 var _drift_glow_mesh: MeshInstance3D
@@ -140,6 +141,31 @@ func _load_model() -> void:
 	_body_pivot.add_child(_model_instance)
 	_apply_toon_shaders(_model_instance)
 	_bind_model_parts(_model_instance)
+	_ensure_driver()
+
+
+func _ensure_driver() -> void:
+	if _body_pivot == null:
+		return
+	if _driver == null or not is_instance_valid(_driver):
+		_driver = Driver.new()
+		_driver.name = "Driver"
+		_body_pivot.add_child(_driver)
+	_driver.position = tuning.driver_seat_offset
+
+
+func get_driver() -> Driver:
+	return _driver
+
+
+func trigger_driver_cheer() -> void:
+	if _driver != null:
+		_driver.trigger_cheer()
+
+
+func trigger_driver_hit() -> void:
+	if _driver != null:
+		_driver.trigger_hit()
 
 
 func _clear_old_model() -> void:
@@ -630,6 +656,10 @@ func _update_visuals(delta: float) -> void:
 		var tilt: float = deg_to_rad(90.0 - tuning.steering_column_pitch_deg)
 		var col_axis: Vector3 = Vector3(0.0, sin(tilt), cos(tilt)).normalized()
 		_steering_wheel.basis = Basis(col_axis, _steer_input * 0.65) * _steering_wheel_base_basis
+
+	if _driver != null:
+		var speed_ratio: float = absf(get_forward_speed()) / maxf(tuning.max_speed, 1.0)
+		_driver.update_animation(delta, _steer_input, speed_ratio)
 
 	if _body_pivot != null:
 		var speed_factor: float = clampf(absf(get_forward_speed()) / tuning.steer_full_speed, 0.0, 1.0)

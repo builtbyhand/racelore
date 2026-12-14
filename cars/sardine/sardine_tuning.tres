@@ -18,6 +18,7 @@ rear_wheel_radius = 0.3
 front_axle_offset = Vector2(0.7, -0.86)
 rear_axle_offset = Vector2(0.74, 0.8)
 steering_column_pitch_deg = 60.0
+driver_seat_offset = Vector3(0, 0.415, 0.14)
 rest_length = 0.55
 suspension_stiffness = 1020.0
 suspension_damping = 195.0
