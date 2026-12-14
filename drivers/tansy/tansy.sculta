@@ -38,27 +38,29 @@ tail_puff = sphere(0.048, segs=12, at=(0.0, -0.10, 0.08))
   | smooth(55)
   | pivot((0.0, -0.10, 0.08))
 
-# Hedgehog head with spiky chestnut quill crown, pointed snout, round ears & medic cap (pivot (0, 0, 0.35))
-_face_ball = sphere(0.18, segs=22) | scale(1.06, 0.98, 0.90) | move(0, 0.03, 0.52)
-_snout = cone(0.085, 0.032, 0.14, segs=16) | rot(-90, 0, 0) | move(0, 0.21, 0.49)
-_ear_l = sphere(0.052, segs=14) | scale(0.85, 0.45, 1.0) | move(-0.14, 0.03, 0.62)
+# Hedgehog head with pointed snout, small round ears, spiky crown & back spines, and medic cap (pivot (0, 0, 0.35))
+_face_ball = sphere(0.17, segs=22) | scale(1.04, 0.96, 0.88) | move(0, 0.03, 0.52)
+_snout = cone(0.068, 0.018, 0.16, segs=16) | rot(-96, 0, 0) | move(0, 0.22, 0.49)
+_ear_l = sphere(0.048, segs=14) | scale(0.9, 0.45, 1.0) | move(-0.145, 0.04, 0.61)
 _ear_r = _ear_l | mirror(x)
 head_face = _face_ball | add(_snout) | add(_ear_l) | add(_ear_r)
   | mat("hog_tan", color=(0.94, 0.80, 0.62), roughness=0.55)
   | smooth(55)
   | pivot((0, 0, 0.35))
 
-# Spiky hedgehog quill crown radiating behind head
-_quill_hood = sphere(0.19, segs=20) | scale(1.12, 0.96, 0.96) | move(0, -0.03, 0.54)
-_spikes_top = [cone(0.052, 0.010, 0.16, segs=10) | rot(-35, (i - 2) * 26, 0) | move((i - 2) * 0.065, -0.12, 0.65) for i in range(5)]
-_spikes_mid = [cone(0.052, 0.010, 0.16, segs=10) | rot(-65, (i - 2) * 30, 0) | move((i - 2) * 0.072, -0.15, 0.55) for i in range(5)]
-_spikes_low = [cone(0.048, 0.010, 0.15, segs=10) | rot(-85, (i - 1.5) * 32, 0) | move((i - 1.5) * 0.075, -0.15, 0.44) for i in range(4)]
-head_quills = _quill_hood | add(_spikes_top) | add(_spikes_mid) | add(_spikes_low)
+# Crown and back of large pointed hedgehog spines visible from front and side
+_quill_hood = sphere(0.18, segs=20) | scale(1.12, 0.96, 0.96) | move(0, -0.04, 0.54)
+_crown_spikes_l = [cone(0.046, 0.004, 0.24, segs=8) | rot(-18 - i * 16, 52 + i * 8, 0) | move(-0.16 - i * 0.01, -0.02 - i * 0.02, 0.64 - i * 0.07) for i in range(4)]
+_crown_spikes_r = [cone(0.046, 0.004, 0.24, segs=8) | rot(-18 - i * 16, -(52 + i * 8), 0) | move(0.16 + i * 0.01, -0.02 - i * 0.02, 0.64 - i * 0.07) for i in range(4)]
+_top_spikes = [cone(0.048, 0.004, 0.24, segs=8) | rot(-28, (i - 1.5) * 24, 0) | move((i - 1.5) * 0.075, -0.08, 0.70) for i in range(4)]
+_back_spikes = [cone(0.050, 0.004, 0.24, segs=8) | rot(-68, (i - 1.5) * 28, 0) | move((i - 1.5) * 0.085, -0.15, 0.53) for i in range(4)]
+head_quills = _quill_hood | add(_crown_spikes_l) | add(_crown_spikes_r) | add(_top_spikes) | add(_back_spikes)
   | mat("quill_brown", color=(0.44, 0.24, 0.14), roughness=0.6)
-  | smooth(55)
+  | smooth(30)
   | pivot((0, 0, 0.35))
 
-head_nose = sphere(0.030, segs=12, at=(0, 0.285, 0.495))
+# Tiny dark nose tip at end of pointed snout (clean, no round "O" mouth)
+head_nose = sphere(0.022, segs=12, at=(0, 0.295, 0.48))
   | mat("nose_dark", color=(0.14, 0.10, 0.10), roughness=0.35)
   | smooth(55)
   | pivot((0, 0, 0.35))
