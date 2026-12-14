@@ -52,6 +52,8 @@ func _apply_closeup_camera(mode: String) -> void:
 			cam.global_position = Vector3(0.0, 0.85, -3.6)
 		"rear":
 			cam.global_position = Vector3(0.0, 0.85, 3.6)
+		"iso":
+			cam.global_position = Vector3(2.8, 1.85, -2.8)
 	cam.look_at(target_pt, Vector3.UP)
 
 

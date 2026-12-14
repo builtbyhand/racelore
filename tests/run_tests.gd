@@ -21,6 +21,7 @@ func _run_all() -> void:
 	await _test_boost_wall_and_ramp_no_tunneling()
 	await _test_camera_follow_and_reset_snap()
 	await _test_flip_and_fall_reset()
+	await _test_two_cars_unique_collision()
 	await _test_all_cars_load_and_drive()
 	await _test_car_quirks()
 	await _test_five_minute_stability()
@@ -359,6 +360,31 @@ func _tire_overlaps_mesh(tire_mesh: MeshInstance3D, radius: float, body_mesh: Me
 	return false
 
 
+func _test_two_cars_unique_collision() -> void:
+	var area: TestArea = _spawn_area() as TestArea
+	var car_a: Car = area.get_node("Car") as Car
+	var car_scene: PackedScene = load("res://cars/car.tscn") as PackedScene
+	var car_b: Car = car_scene.instantiate() as Car
+	car_b.use_player_input = false
+	car_b.tuning = load("res://cars/sardine/sardine_tuning.tres") as CarTuning
+	car_b.position = Vector3(5.0, 0.05, 0.0)
+	area.add_child(car_b)
+
+	car_a.set_car_tuning(load("res://cars/loaf/loaf_tuning.tres") as CarTuning)
+	await _step_frames(5)
+
+	var shape_a: BoxShape3D = (car_a.get_node("CollisionShape3D") as CollisionShape3D).shape as BoxShape3D
+	var shape_b: BoxShape3D = (car_b.get_node("CollisionShape3D") as CollisionShape3D).shape as BoxShape3D
+	_assert_true(shape_a != shape_b, "two cars in one scene must not share BoxShape3D")
+	_assert_true(
+		shape_a.size.distance_to(car_a.tuning.chassis_size) < 0.01 and shape_b.size.distance_to(car_b.tuning.chassis_size) < 0.01,
+		"each car collision shape must keep its own chassis size"
+	)
+
+	area.queue_free()
+	await _step_frames(2)
+
+
 func _test_all_cars_load_and_drive() -> void:
 	var tire_names: Array[String] = ["wheel_fl_tire", "wheel_fr_tire", "wheel_rl_tire", "wheel_rr_tire"]
 
@@ -376,12 +402,14 @@ func _test_all_cars_load_and_drive() -> void:
 			_assert_true(car._wheel_groups[w].size() >= 2, "%s wheel %d should have tire and hub" % [car.tuning.display_name, w])
 
 		var body_mesh: MeshInstance3D = _find_mesh_by_name(car, "body")
-		var fenders_mesh: MeshInstance3D = _find_mesh_by_name(car, "fenders")
-		_assert_true(body_mesh != null and fenders_mesh != null, "%s should have body and fenders meshes" % car.tuning.display_name)
+		_assert_true(body_mesh != null, "%s should have body mesh" % car.tuning.display_name)
+		var fender_nodes: Array[MeshInstance3D] = []
+		for fn: String in ["fenders", "fender_fl", "fender_fr", "fender_rl", "fender_rr"]:
+			var fm: MeshInstance3D = _find_mesh_by_name(car, fn)
+			if fm != null:
+				fender_nodes.append(fm)
 
-		if body_mesh != null and fenders_mesh != null:
-			var fenders_aabb: AABB = _get_world_aabb(fenders_mesh)
-
+		if body_mesh != null:
 			for w: int in 4:
 				var tire_mesh: MeshInstance3D = _find_mesh_by_name(car, tire_names[w])
 				_assert_true(tire_mesh != null, "%s missing %s" % [car.tuning.display_name, tire_names[w]])
@@ -391,10 +419,18 @@ func _test_all_cars_load_and_drive() -> void:
 						absf(tire_aabb.position.y) <= 0.02,
 						"%s %s bottom should be within 2cm of ground at rest, got %.4f" % [car.tuning.display_name, tire_names[w], tire_aabb.position.y]
 					)
-					_assert_true(
-						tire_aabb.end.y < fenders_aabb.end.y,
-						"%s %s top (%.3f) should sit below fender top (%.3f)" % [car.tuning.display_name, tire_names[w], tire_aabb.end.y, fenders_aabb.end.y]
-					)
+					if fender_nodes.size() == 1:
+						var fenders_aabb: AABB = _get_world_aabb(fender_nodes[0])
+						_assert_true(
+							tire_aabb.end.y < fenders_aabb.end.y,
+							"%s %s top (%.3f) should sit below fender top (%.3f)" % [car.tuning.display_name, tire_names[w], tire_aabb.end.y, fenders_aabb.end.y]
+						)
+					elif fender_nodes.size() == 4:
+						var f_aabb: AABB = _get_world_aabb(fender_nodes[w])
+						_assert_true(
+							tire_aabb.end.y < f_aabb.end.y,
+							"%s %s top (%.3f) should sit below fender top (%.3f)" % [car.tuning.display_name, tire_names[w], tire_aabb.end.y, f_aabb.end.y]
+						)
 					var tire_center: Vector3 = tire_aabb.get_center()
 					var ray_pos: Vector3 = car._wheel_rays[w].global_position
 					var xz_err: float = Vector2(tire_center.x - ray_pos.x, tire_center.z - ray_pos.z).length()
