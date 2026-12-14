@@ -13,6 +13,7 @@ var _wheel_rays: Array[RayCast3D] = []
 var _wheel_groups: Array[Array] = [[], [], [], []]
 var _wheel_base_y: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
+var _collision_shape: CollisionShape3D
 var _visual_root: Node3D
 var _body_pivot: Node3D
 var _model_instance: Node3D
@@ -33,7 +34,8 @@ var _reset_queued: bool = false
 var _grounded_count: int = 0
 var _ground_normal: Vector3 = Vector3.UP
 var _hop_cooldown_timer: float = 0.0
-var _wheel_spin_angle: float = 0.0
+var _front_spin_angle: float = 0.0
+var _rear_spin_angle: float = 0.0
 
 var _drifting: bool = false
 var _drift_direction: float = 0.0
@@ -59,6 +61,7 @@ func _ready() -> void:
 	can_sleep = false
 	_last_safe_transform = global_transform
 
+	_collision_shape = $CollisionShape3D as CollisionShape3D
 	_visual_root = $VisualRoot as Node3D
 	_body_pivot = $VisualRoot/BodyPivot as Node3D
 
@@ -103,6 +106,20 @@ func _apply_tuning_and_model() -> void:
 	mass = tuning.mass
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = tuning.center_of_mass_offset
+
+	if _collision_shape != null:
+		_collision_shape.position = tuning.chassis_offset
+		var box: BoxShape3D = _collision_shape.shape as BoxShape3D
+		if box != null:
+			box.size = tuning.chassis_size
+
+	var eq_comp: float = clampf((tuning.mass * 9.8 / 4.0) / tuning.suspension_stiffness, 0.05, 0.6)
+	var ray_y: float = tuning.rest_length * (1.0 - eq_comp)
+	_wheel_rays[0].position = Vector3(-tuning.front_axle_offset.x, ray_y, tuning.front_axle_offset.y)
+	_wheel_rays[1].position = Vector3(tuning.front_axle_offset.x, ray_y, tuning.front_axle_offset.y)
+	_wheel_rays[2].position = Vector3(-tuning.rear_axle_offset.x, ray_y, tuning.rear_axle_offset.y)
+	_wheel_rays[3].position = Vector3(tuning.rear_axle_offset.x, ray_y, tuning.rear_axle_offset.y)
+
 	for ray: RayCast3D in _wheel_rays:
 		ray.target_position = Vector3(0.0, -tuning.rest_length, 0.0)
 	_load_model()
@@ -312,9 +329,9 @@ func _update_suspension(delta: float) -> void:
 			# Apply at body plane height so suspension bumps do not induce pitch/roll wobble.
 			var force_pos: Vector3 = Vector3(offset.x, 0.0, offset.z)
 			apply_force(up * total_force, force_pos)
-			wheel_y_offset = (ray.position.y - dist + tuning.wheel_radius) - _wheel_base_y[i]
+			wheel_y_offset = ray.position.y - dist
 		else:
-			wheel_y_offset = (ray.position.y - tuning.rest_length + tuning.wheel_radius) - _wheel_base_y[i]
+			wheel_y_offset = ray.position.y - tuning.rest_length
 
 		for part: Node3D in _wheel_groups[i]:
 			part.position.y = _wheel_base_y[i] + wheel_y_offset
@@ -327,7 +344,8 @@ func _update_suspension(delta: float) -> void:
 		_ground_normal = Vector3.UP
 
 	var forward_speed: float = get_forward_speed()
-	_wheel_spin_angle = wrapf(_wheel_spin_angle - (forward_speed / tuning.wheel_radius) * delta, -PI, PI)
+	_front_spin_angle = wrapf(_front_spin_angle - (forward_speed / tuning.front_wheel_radius) * delta, -PI, PI)
+	_rear_spin_angle = wrapf(_rear_spin_angle - (forward_speed / tuning.rear_wheel_radius) * delta, -PI, PI)
 
 
 func _handle_landing(was_airborne: bool, delta: float) -> void:
@@ -564,11 +582,13 @@ func _update_visuals(delta: float) -> void:
 
 	for i: int in 4:
 		var yaw: float = steer_visual if i < 2 else 0.0
+		var spin: float = _front_spin_angle if i < 2 else _rear_spin_angle
 		for part: Node3D in _wheel_groups[i]:
-			part.rotation = Vector3(_wheel_spin_angle, yaw, 0.0)
+			part.rotation = Vector3(spin, yaw, 0.0)
 
 	if _steering_wheel != null:
-		var col_axis: Vector3 = Vector3(0.0, 0.5, 0.866).normalized()
+		var tilt: float = deg_to_rad(90.0 - tuning.steering_column_pitch_deg)
+		var col_axis: Vector3 = Vector3(0.0, sin(tilt), cos(tilt)).normalized()
 		_steering_wheel.basis = Basis(col_axis, _steer_input * 0.65) * _steering_wheel_base_basis
 
 	if _body_pivot != null:

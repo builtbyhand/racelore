@@ -8,8 +8,14 @@ extends Resource
 
 @export_group("Body")
 @export var mass: float = 120.0
-@export var center_of_mass_offset: Vector3 = Vector3(0.0, -0.25, 0.0)
-@export var wheel_radius: float = 0.32
+@export var center_of_mass_offset: Vector3 = Vector3(0.0, 0.25, 0.0)
+@export var chassis_size: Vector3 = Vector3(1.2, 0.5, 2.55)
+@export var chassis_offset: Vector3 = Vector3(0.0, 0.43, 0.0)
+@export var front_wheel_radius: float = 0.30
+@export var rear_wheel_radius: float = 0.36
+@export var front_axle_offset: Vector2 = Vector2(0.76, -0.86)
+@export var rear_axle_offset: Vector2 = Vector2(0.82, 0.80)
+@export var steering_column_pitch_deg: float = 60.0
 
 @export_group("Suspension")
 @export var rest_length: float = 0.55
