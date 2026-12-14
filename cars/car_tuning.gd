@@ -26,7 +26,7 @@ extends Resource
 @export var air_angular_damp: float = 4.0
 
 @export_group("Hop and Drift")
-@export var hop_impulse: float = 5.5
+@export var hop_impulse: float = 2.8
 @export var hop_cooldown: float = 0.25
 @export var min_drift_speed: float = 10.0
 @export var drift_lateral_grip: float = 4.2
