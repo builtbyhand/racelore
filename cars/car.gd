@@ -272,6 +272,10 @@ func _trigger_boost(level: int) -> void:
 
 
 func _apply_drive_and_grip(delta: float) -> void:
+	if _brake_input > 0.0:
+		_boost_timer = 0.0
+		_boost_speed_bonus = 0.0
+
 	if _grounded_count == 0:
 		return
 
@@ -284,16 +288,16 @@ func _apply_drive_and_grip(delta: float) -> void:
 	var accel_mult: float = tuning.boost_acceleration_multiplier if is_boosting() else 1.0
 	var effective_throttle: float = 1.0 if is_boosting() else _throttle_input
 
-	if effective_throttle > 0.0:
-		var speed_ratio: float = clampf(forward_speed / current_max_speed, 0.0, 1.0)
-		var accel: float = tuning.acceleration * accel_mult * effective_throttle * (1.0 - speed_ratio * 0.85)
-		if forward_speed < current_max_speed:
-			apply_central_force(forward * accel * mass)
-	elif _brake_input > 0.0:
+	if _brake_input > 0.0:
 		if forward_speed > 1.0:
 			apply_central_force(-forward * tuning.brake_force * _brake_input * mass)
 		elif forward_speed > -tuning.reverse_max_speed:
 			apply_central_force(-forward * tuning.reverse_acceleration * _brake_input * mass)
+	elif effective_throttle > 0.0:
+		var speed_ratio: float = clampf(forward_speed / current_max_speed, 0.0, 1.0)
+		var accel: float = tuning.acceleration * accel_mult * effective_throttle * (1.0 - speed_ratio * 0.85)
+		if forward_speed < current_max_speed:
+			apply_central_force(forward * accel * mass)
 	else:
 		var drag_dv: float = clampf(-forward_speed * tuning.coast_drag * delta, -absf(forward_speed), absf(forward_speed))
 		if delta > 0.0:
