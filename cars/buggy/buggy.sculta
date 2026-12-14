@@ -1,0 +1,150 @@
+# Buggy: balanced cartoon off-road dune buggy (Z-up, facing +Y)
+
+# Shared wheel dimensions
+fr = 0.30
+fw = 0.24
+fx = 0.76
+fy = 0.86
+
+rr = 0.36
+rw = 0.30
+rx = 0.82
+ry = -0.80
+
+def make_tire(r, w, cx, cy, cz) = cyl(r, w, segs=24, axis=x, at=(cx, cy, cz))
+  | bevel(outer_rim, 0.045, segs=2)
+  | cut(cyl(r * 0.56, w + 0.08, segs=20, axis=x, at=(cx, cy, cz)))
+  | mat("tire", color=(0.14, 0.15, 0.18), roughness=0.85)
+  | pivot((cx, cy, cz))
+
+def make_hub(r, w, cx, cy, cz, side) = cyl(r * 0.58, w * 0.65, segs=20, axis=x, at=(cx, cy, cz))
+  | add(cyl(r * 0.24, w * 0.95, segs=12, axis=x, at=(cx + side * 0.02, cy, cz)))
+  | add([box(w * 0.75, r * 0.14, r * 0.42, at=(cx + side * 0.03, cy + r * 0.28 * cos(2 * pi * i / 5), cz + r * 0.28 * sin(2 * pi * i / 5)), rot=(i * 72, 0, 0)) for i in range(5)])
+  | mat("hub", color=(0.82, 0.85, 0.88), metallic=0.5, roughness=0.35)
+  | pivot((cx, cy, cz))
+
+# Wheels (separate named nodes with axle pivots)
+wheel_fl_tire = make_tire(fr, fw, -fx, fy, fr)
+wheel_fl_hub = make_hub(fr, fw, -fx, fy, fr, -1)
+wheel_fr_tire = make_tire(fr, fw, fx, fy, fr)
+wheel_fr_hub = make_hub(fr, fw, fx, fy, fr, 1)
+
+wheel_rl_tire = make_tire(rr, rw, -rx, ry, rr)
+wheel_rl_hub = make_hub(rr, rw, -rx, ry, rr, -1)
+wheel_rr_tire = make_tire(rr, rw, rx, ry, rr)
+wheel_rr_hub = make_hub(rr, rw, rx, ry, rr, 1)
+
+# Shaped, lofted buggy body with tapered nose, flared side pods, and engine deck
+_cockpit_cut = loft([
+  (0.32, [(-0.26, -0.34), (0.26, -0.34), (0.30, 0.28), (-0.30, 0.28)]),
+  (0.88, [(-0.36, -0.44), (0.36, -0.44), (0.38, 0.36), (-0.38, 0.36)])
+], segs=20)
+
+_hull = loft([
+  (0.18, [(0.0, 1.24), (0.24, 1.12), (0.32, 0.65), (0.50, 0.20), (0.52, -0.45), (0.44, -1.05), (0.28, -1.22), (-0.28, -1.22), (-0.44, -1.05), (-0.52, -0.45), (-0.50, 0.20), (-0.32, 0.65), (-0.24, 1.12)]),
+  (0.36, [(0.0, 1.32), (0.30, 1.16), (0.38, 0.65), (0.58, 0.20), (0.60, -0.48), (0.50, -1.10), (0.32, -1.26), (-0.32, -1.26), (-0.50, -1.10), (-0.60, -0.48), (-0.58, 0.20), (-0.38, 0.65), (-0.30, 1.16)]),
+  (0.56, [(0.0, 1.20), (0.26, 1.02), (0.34, 0.58), (0.52, 0.16), (0.54, -0.48), (0.44, -1.05), (0.26, -1.20), (-0.26, -1.20), (-0.44, -1.05), (-0.54, -0.48), (-0.52, 0.16), (-0.34, 0.58), (-0.26, 1.02)]),
+  (0.70, [(0.0, 0.92), (0.20, 0.72), (0.28, 0.42), (0.42, 0.10), (0.44, -0.48), (0.36, -0.98), (0.20, -1.12), (-0.20, -1.12), (-0.36, -0.98), (-0.44, -0.48), (-0.42, 0.10), (-0.28, 0.42), (-0.20, 0.72)])
+], segs=24) | cut(_cockpit_cut)
+
+_engine_hump = loft([
+  (0.62, [(-0.28, -0.50), (0.28, -0.50), (0.24, -1.06), (-0.24, -1.06)]),
+  (0.84, [(-0.20, -0.56), (0.20, -0.56), (0.16, -0.98), (-0.16, -0.98)])
+], segs=16)
+
+body = _hull | add(_engine_hump)
+  | mat("buggy_orange", color=(0.96, 0.40, 0.12), roughness=0.45)
+
+# Hood racing stripe
+hood_stripe = box(0.22, 0.56, 0.05, at=(0, 0.72, 0.66), rot=(-12, 0, 0))
+  | bevel(all, 0.02, segs=1)
+  | mat("cream", color=(0.98, 0.92, 0.74), roughness=0.45)
+
+# Cockpit tub & bucket seat
+cockpit_tub = box(0.62, 0.76, 0.10, at=(0, -0.04, 0.28))
+  | bevel(all, 0.03, segs=1)
+  | mat("charcoal", color=(0.18, 0.19, 0.22), roughness=0.8)
+
+seat = box(0.42, 0.36, 0.10, at=(0, -0.14, 0.37))
+  | bevel(all, 0.03, segs=2)
+  | add(box(0.40, 0.11, 0.44, at=(0, -0.32, 0.56), rot=(-16, 0, 0)) | bevel(all, 0.03, segs=2))
+  | add(box(0.08, 0.28, 0.24, at=(-0.21, -0.18, 0.46)) | bevel(all, 0.02, segs=1))
+  | add(box(0.08, 0.28, 0.24, at=(0.21, -0.18, 0.46)) | bevel(all, 0.02, segs=1))
+  | mat("seat_dark", color=(0.22, 0.23, 0.27), roughness=0.75)
+
+# Steering column and pivoting steering wheel
+steering_column = cyl(0.032, 0.24, segs=12, at=(0, 0.28, 0.60), rot=(60, 0, 0))
+  | mat("charcoal", color=(0.18, 0.19, 0.22), roughness=0.7)
+
+steering_wheel = torus(0.14, 0.024, segs=20, rings=10)
+  | add(cyl(0.045, 0.04, segs=12))
+  | add(box(0.24, 0.026, 0.02, at=(0, 0, 0)))
+  | add(box(0.026, 0.12, 0.02, at=(0, -0.06, 0)))
+  | rot(60, 0, 0)
+  | move(0, 0.18, 0.66)
+  | mat("steering", color=(0.16, 0.17, 0.20), roughness=0.6)
+  | pivot((0, 0.18, 0.66))
+
+# Roll cage bars
+_bar_l = tube([(-0.34, 0.36, 0.64), (-0.30, 0.12, 1.08), (-0.26, -0.36, 1.10), (-0.26, -0.78, 0.72)], r=0.04)
+_bar_r = tube([(0.34, 0.36, 0.64), (0.30, 0.12, 1.08), (0.26, -0.36, 1.10), (0.26, -0.78, 0.72)], r=0.04)
+_cross_top = tube([(-0.28, -0.36, 1.10), (0.28, -0.36, 1.10)], r=0.038)
+_cross_front = tube([(-0.30, 0.12, 1.08), (0.30, 0.12, 1.08)], r=0.035)
+roll_cage = _bar_l | add(_bar_r) | add(_cross_top) | add(_cross_front)
+  | mat("cage_cream", color=(0.98, 0.90, 0.56), roughness=0.45)
+
+# Smooth curved fenders + suspension struts connecting wheels to body
+_arch_r = extrude2d([
+  (-0.34, 0.56), (-0.22, 0.72), (0.0, 0.78), (0.22, 0.72), (0.34, 0.56),
+  (0.28, 0.51), (0.18, 0.65), (0.0, 0.70), (-0.18, 0.65), (-0.28, 0.51)
+], -0.14, 0.14) | rot(90, 0, 90) | bevel(all, 0.008, segs=1)
+_fender_rl = _arch_r | move(-rx, ry, 0.0)
+_fender_rr = _arch_r | move(rx, ry, 0.0)
+
+_arch_f = extrude2d([
+  (-0.28, 0.46), (-0.18, 0.60), (0.0, 0.65), (0.18, 0.60), (0.28, 0.46),
+  (0.22, 0.41), (0.14, 0.53), (0.0, 0.57), (-0.14, 0.53), (-0.22, 0.41)
+], -0.11, 0.11) | rot(90, 0, 90) | bevel(all, 0.008, segs=1)
+_fender_fl = _arch_f | move(-fx, fy, 0.0)
+_fender_fr = _arch_f | move(fx, fy, 0.0)
+
+fenders = _fender_rl | add(_fender_rr) | add(_fender_fl) | add(_fender_fr)
+  | mat("fender_dark", color=(0.24, 0.26, 0.30), roughness=0.65)
+
+# Suspension wishbone arms & axles
+_arm_fl = tube([(-0.30, fy, 0.32), (-fx + 0.06, fy, fr)], r=0.042)
+  | add(tube([(-0.32, fy - 0.14, 0.34), (-fx + 0.06, fy, fr)], r=0.032))
+_arm_fr = _arm_fl | mirror(x)
+_arm_rl = tube([(-0.44, ry, 0.36), (-rx + 0.08, ry, rr)], r=0.048)
+  | add(tube([(-0.46, ry + 0.16, 0.38), (-rx + 0.08, ry, rr)], r=0.036))
+_arm_rr = _arm_rl | mirror(x)
+suspension_arms = _arm_fl | add(_arm_fr) | add(_arm_rl) | add(_arm_rr)
+  | mat("arm_steel", color=(0.45, 0.48, 0.54), metallic=0.5, roughness=0.45)
+
+# Front and rear tubular bumpers
+_fb = tube([(-0.46, 1.18, 0.30), (-0.36, 1.38, 0.34), (0.36, 1.38, 0.34), (0.46, 1.18, 0.30)], r=0.045)
+  | add(tube([(-0.30, 1.38, 0.34), (-0.22, 1.32, 0.50), (0.22, 1.32, 0.50), (0.30, 1.38, 0.34)], r=0.036))
+_rb = tube([(-0.48, -1.16, 0.34), (-0.38, -1.34, 0.38), (0.38, -1.34, 0.38), (0.48, -1.16, 0.34)], r=0.045)
+bumpers = _fb | add(_rb)
+  | mat("bumper_steel", color=(0.76, 0.80, 0.84), metallic=0.6, roughness=0.35)
+
+# Twin upswept exhaust pipes
+_ex_l = tube([(-0.20, -0.96, 0.68), (-0.26, -1.24, 0.78), (-0.28, -1.36, 0.94)], r=0.042)
+_ex_r = _ex_l | mirror(x)
+exhausts = _ex_l | add(_ex_r)
+  | mat("exhaust_steel", color=(0.62, 0.66, 0.70), metallic=0.7, roughness=0.35)
+
+# Headlights and tail lights
+_hl_pod = cyl(0.095, 0.14, segs=16, axis=y) | bevel(outer_rim, 0.02, segs=1)
+_hl_l = _hl_pod | move(-0.34, 1.06, 0.58)
+_hl_r = _hl_pod | move(0.34, 1.06, 0.58)
+headlight_housings = _hl_l | add(_hl_r)
+  | mat("charcoal", color=(0.18, 0.19, 0.22), roughness=0.6)
+
+headlights = cyl(0.075, 0.04, segs=16, axis=y, at=(-0.34, 1.13, 0.58))
+  | add(cyl(0.075, 0.04, segs=16, axis=y, at=(0.34, 1.13, 0.58)))
+  | mat("headlight_glow", color=(1.0, 0.94, 0.68), emissive=(1.0, 0.90, 0.55), emissive_strength=1.5)
+
+taillights = box(0.16, 0.06, 0.09, at=(-0.34, -1.21, 0.56)) | bevel(all, 0.02, segs=1)
+  | add(box(0.16, 0.06, 0.09, at=(0.34, -1.21, 0.56)) | bevel(all, 0.02, segs=1))
+  | mat("taillight_glow", color=(0.95, 0.16, 0.12), emissive=(1.0, 0.15, 0.10), emissive_strength=1.2)

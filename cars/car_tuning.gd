@@ -1,6 +1,11 @@
 class_name CarTuning
 extends Resource
 
+@export_group("Identity")
+@export var car_id: String = "buggy"
+@export var display_name: String = "Buggy"
+@export var model_scene: PackedScene
+
 @export_group("Body")
 @export var mass: float = 120.0
 @export var center_of_mass_offset: Vector3 = Vector3(0.0, -0.25, 0.0)
@@ -31,6 +36,13 @@ extends Resource
 @export var visual_drift_base_angle: float = 0.45
 @export var visual_drift_steer_angle: float = 0.15
 
+@export_group("Visual Animation")
+@export var body_lean_roll: float = 0.09
+@export var body_lean_pitch: float = 0.045
+@export var lean_stiffness: float = 10.0
+@export var squash_amount: float = 0.18
+@export var squash_recovery: float = 12.0
+
 @export_group("Hop and Drift")
 @export var hop_impulse: float = 2.8
 @export var hop_cooldown: float = 0.25
@@ -54,6 +66,14 @@ extends Resource
 @export var boost_level_2_speed_bonus: float = 11.0
 @export var boost_level_3_speed_bonus: float = 15.0
 @export var boost_acceleration_multiplier: float = 1.8
+
+@export_group("Quirks")
+@export var landing_boost_duration: float = 0.0
+@export var landing_boost_speed_bonus: float = 0.0
+@export var landing_boost_min_air_time: float = 0.25
+@export var steam_charge_time: float = 0.0
+@export var steam_boost_duration: float = 0.0
+@export var steam_boost_speed_bonus: float = 0.0
 
 @export_group("Reset")
 @export var safe_surface_dot: float = 0.85

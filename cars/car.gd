@@ -3,11 +3,23 @@ extends RigidBody3D
 
 signal was_reset
 
+const TOON_SHADER: Shader = preload("res://shaders/toon.gdshader")
+const OUTLINE_SHADER: Shader = preload("res://shaders/outline.gdshader")
+
 @export var tuning: CarTuning
 @export var use_player_input: bool = true
 
 var _wheel_rays: Array[RayCast3D] = []
-var _wheel_meshes: Array[Node3D] = []
+var _wheel_groups: Array[Array] = [[], [], [], []]
+var _wheel_base_y: Array[float] = [0.0, 0.0, 0.0, 0.0]
+
+var _visual_root: Node3D
+var _body_pivot: Node3D
+var _model_instance: Node3D
+var _steering_wheel: Node3D
+var _steering_wheel_base_basis: Basis = Basis.IDENTITY
+var _outline_material: ShaderMaterial
+
 var _drift_glow_mesh: MeshInstance3D
 var _drift_glow_mat: StandardMaterial3D
 
@@ -33,16 +45,22 @@ var _boost_speed_bonus: float = 0.0
 var _flip_timer: float = 0.0
 var _last_safe_transform: Transform3D
 
+var _air_time: float = 0.0
+var _lean_roll: float = 0.0
+var _lean_pitch: float = 0.0
+var _squash_amount: float = 0.0
+var _steam_timer: float = 0.0
+
 
 func _ready() -> void:
 	if tuning == null:
-		tuning = load("res://cars/default_car_tuning.tres") as CarTuning
-	mass = tuning.mass
-	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = tuning.center_of_mass_offset
+		tuning = load("res://cars/buggy/buggy_tuning.tres") as CarTuning
 	continuous_cd = true
 	can_sleep = false
 	_last_safe_transform = global_transform
+
+	_visual_root = $VisualRoot as Node3D
+	_body_pivot = $VisualRoot/BodyPivot as Node3D
 
 	_wheel_rays = [
 		$WheelFL as RayCast3D,
@@ -50,22 +68,124 @@ func _ready() -> void:
 		$WheelRL as RayCast3D,
 		$WheelRR as RayCast3D,
 	]
-	_wheel_meshes = [
-		$MeshFL as Node3D,
-		$MeshFR as Node3D,
-		$MeshRL as Node3D,
-		$MeshRR as Node3D,
-	]
 	for ray: RayCast3D in _wheel_rays:
 		ray.add_exception(self)
-		ray.target_position = Vector3(0.0, -tuning.rest_length, 0.0)
 
-	_drift_glow_mesh = get_node_or_null("DriftGlow") as MeshInstance3D
+	_outline_material = ShaderMaterial.new()
+	_outline_material.shader = OUTLINE_SHADER
+
+	_drift_glow_mesh = get_node_or_null("VisualRoot/DriftGlow") as MeshInstance3D
 	if _drift_glow_mesh != null:
 		_drift_glow_mat = StandardMaterial3D.new()
 		_drift_glow_mat.emission_enabled = true
 		_drift_glow_mesh.material_override = _drift_glow_mat
 		_drift_glow_mesh.visible = false
+
+	_apply_tuning_and_model()
+
+
+func set_car_tuning(new_tuning: CarTuning) -> void:
+	if new_tuning == null:
+		return
+	tuning = new_tuning
+	_boost_timer = 0.0
+	_boost_speed_bonus = 0.0
+	_steam_timer = 0.0
+	_air_time = 0.0
+	_squash_amount = 0.0
+	_lean_roll = 0.0
+	_lean_pitch = 0.0
+	_cancel_drift()
+	_apply_tuning_and_model()
+
+
+func _apply_tuning_and_model() -> void:
+	mass = tuning.mass
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = tuning.center_of_mass_offset
+	for ray: RayCast3D in _wheel_rays:
+		ray.target_position = Vector3(0.0, -tuning.rest_length, 0.0)
+	_load_model()
+
+
+func _load_model() -> void:
+	_clear_old_model()
+	if tuning.model_scene == null or _body_pivot == null:
+		return
+
+	_model_instance = tuning.model_scene.instantiate() as Node3D
+	_body_pivot.add_child(_model_instance)
+	_apply_toon_shaders(_model_instance)
+	_bind_model_parts(_model_instance)
+
+
+func _clear_old_model() -> void:
+	for group: Array in _wheel_groups:
+		for node: Node3D in group:
+			if is_instance_valid(node):
+				node.queue_free()
+		group.clear()
+	_steering_wheel = null
+	if _model_instance != null and is_instance_valid(_model_instance):
+		_model_instance.queue_free()
+		_model_instance = null
+
+
+func _apply_toon_shaders(root_node: Node) -> void:
+	if root_node is MeshInstance3D:
+		var mesh_inst: MeshInstance3D = root_node as MeshInstance3D
+		if mesh_inst.mesh != null:
+			for i: int in mesh_inst.mesh.get_surface_count():
+				var base_mat: Material = mesh_inst.get_active_material(i)
+				var toon_mat: ShaderMaterial = ShaderMaterial.new()
+				toon_mat.shader = TOON_SHADER
+				var albedo: Color = Color.WHITE
+				var emission: Color = Color.BLACK
+				var emission_str: float = 0.0
+				if base_mat is StandardMaterial3D:
+					var std: StandardMaterial3D = base_mat as StandardMaterial3D
+					albedo = std.albedo_color
+					if std.emission_enabled:
+						emission = std.emission
+						emission_str = std.emission_energy_multiplier
+				toon_mat.set_shader_parameter("albedo_color", albedo)
+				toon_mat.set_shader_parameter("emission_color", emission)
+				toon_mat.set_shader_parameter("emission_strength", emission_str)
+				if DisplayServer.get_name() != "headless":
+					toon_mat.next_pass = _outline_material
+				mesh_inst.set_surface_override_material(i, toon_mat)
+
+	for child: Node in root_node.get_children():
+		_apply_toon_shaders(child)
+
+
+func _bind_model_parts(root_node: Node) -> void:
+	var prefixes: Array[String] = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"]
+	var nodes_to_reparent: Array[Array] = [[], [], [], []]
+	_collect_parts(root_node, prefixes, nodes_to_reparent)
+
+	for i: int in 4:
+		for part: Node3D in nodes_to_reparent[i]:
+			part.reparent(_visual_root, false)
+			_wheel_groups[i].append(part)
+		if not _wheel_groups[i].is_empty():
+			_wheel_base_y[i] = (_wheel_groups[i][0] as Node3D).position.y
+
+
+func _collect_parts(node: Node, prefixes: Array[String], out_groups: Array[Array]) -> void:
+	if node is Node3D:
+		var lower: String = node.name.to_lower()
+		if lower == "steering_wheel":
+			_steering_wheel = node as Node3D
+			_steering_wheel_base_basis = _steering_wheel.basis
+		else:
+			for i: int in 4:
+				if lower.begins_with(prefixes[i]):
+					out_groups[i].append(node)
+					break
+
+	for child: Node in node.get_children():
+		_collect_parts(child, prefixes, out_groups)
 
 
 func set_controls(
@@ -110,19 +230,36 @@ func get_boost_time_remaining() -> float:
 	return _boost_timer
 
 
+func get_body_lean_roll() -> float:
+	return _lean_roll
+
+
+func get_body_squash() -> float:
+	return _squash_amount
+
+
+func get_steam_charge_ratio() -> float:
+	if tuning.steam_charge_time <= 0.0:
+		return 0.0
+	return clampf(_steam_timer / tuning.steam_charge_time, 0.0, 1.0)
+
+
 func _physics_process(delta: float) -> void:
 	if use_player_input:
 		_read_player_input()
 
+	var was_airborne: bool = _grounded_count < 2
 	_update_timers(delta)
 	_update_suspension(delta)
+	_handle_landing(was_airborne, delta)
 	_handle_hop()
 	_update_drift(delta)
+	_update_steam_quirk(delta)
 	_apply_drive_and_grip(delta)
 	_apply_steering(delta)
 	_update_air_stability(delta)
 	_check_reset(delta)
-	_update_visuals()
+	_update_visuals(delta)
 
 	_hop_queued = false
 	_reset_queued = false
@@ -158,7 +295,7 @@ func _update_suspension(delta: float) -> void:
 		ray.target_position = Vector3(0.0, -tuning.rest_length, 0.0)
 		ray.force_raycast_update()
 
-		var mesh: Node3D = _wheel_meshes[i]
+		var wheel_y_offset: float = 0.0
 		if ray.is_colliding():
 			_grounded_count += 1
 			var hit_point: Vector3 = ray.get_collision_point()
@@ -173,9 +310,12 @@ func _update_suspension(delta: float) -> void:
 			# Apply at body plane height so suspension bumps do not induce pitch/roll wobble.
 			var force_pos: Vector3 = Vector3(offset.x, 0.0, offset.z)
 			apply_force(up * total_force, force_pos)
-			mesh.position.y = ray.position.y - dist + tuning.wheel_radius
+			wheel_y_offset = (ray.position.y - dist + tuning.wheel_radius) - _wheel_base_y[i]
 		else:
-			mesh.position.y = ray.position.y - tuning.rest_length + tuning.wheel_radius
+			wheel_y_offset = (ray.position.y - tuning.rest_length + tuning.wheel_radius) - _wheel_base_y[i]
+
+		for part: Node3D in _wheel_groups[i]:
+			part.position.y = _wheel_base_y[i] + wheel_y_offset
 
 	if _grounded_count > 0:
 		_ground_normal = normal_sum.normalized()
@@ -186,6 +326,18 @@ func _update_suspension(delta: float) -> void:
 
 	var forward_speed: float = get_forward_speed()
 	_wheel_spin_angle = wrapf(_wheel_spin_angle - (forward_speed / tuning.wheel_radius) * delta, -PI, PI)
+
+
+func _handle_landing(was_airborne: bool, delta: float) -> void:
+	if _grounded_count < 2:
+		_air_time += delta
+		return
+
+	if was_airborne and _air_time > 0.12:
+		_squash_amount = clampf(_air_time * 0.35, 0.06, tuning.squash_amount)
+		if tuning.landing_boost_duration > 0.0 and _air_time >= tuning.landing_boost_min_air_time:
+			_apply_boost(tuning.landing_boost_duration, tuning.landing_boost_speed_bonus)
+	_air_time = 0.0
 
 
 func _handle_hop() -> void:
@@ -224,6 +376,19 @@ func _update_drift(delta: float) -> void:
 		_drift_level = _compute_drift_level(_drift_charge_time)
 
 
+func _update_steam_quirk(delta: float) -> void:
+	if tuning.steam_charge_time <= 0.0:
+		return
+	var straight: bool = absf(_steer_input) < 0.15 and not _drifting
+	if _grounded_count >= 2 and _throttle_input > 0.5 and straight and get_forward_speed() > tuning.max_speed * 0.7:
+		_steam_timer += delta
+		if _steam_timer >= tuning.steam_charge_time:
+			_apply_boost(tuning.steam_boost_duration, tuning.steam_boost_speed_bonus)
+			_steam_timer = 0.0
+	else:
+		_steam_timer = maxf(0.0, _steam_timer - delta * 1.5)
+
+
 func _compute_drift_level(charge_time: float) -> int:
 	if charge_time >= tuning.drift_level_3_time:
 		return 3
@@ -260,7 +425,10 @@ func _trigger_boost(level: int) -> void:
 		3:
 			duration = tuning.boost_level_3_duration
 			bonus = tuning.boost_level_3_speed_bonus
+	_apply_boost(duration, bonus)
 
+
+func _apply_boost(duration: float, bonus: float) -> void:
 	_boost_timer = maxf(_boost_timer, duration)
 	_boost_speed_bonus = maxf(_boost_speed_bonus, bonus)
 
@@ -387,15 +555,36 @@ func _reset_upright_in_place() -> void:
 	was_reset.emit()
 
 
-func _update_visuals() -> void:
+func _update_visuals(delta: float) -> void:
 	var steer_visual: float = _steer_input * tuning.visual_steer_angle
 	if _drifting:
 		steer_visual = _drift_direction * tuning.visual_drift_base_angle + _steer_input * tuning.visual_drift_steer_angle
 
-	for i: int in _wheel_meshes.size():
-		var mesh: Node3D = _wheel_meshes[i]
+	for i: int in 4:
 		var yaw: float = steer_visual if i < 2 else 0.0
-		mesh.rotation = Vector3(_wheel_spin_angle, yaw, 0.0)
+		for part: Node3D in _wheel_groups[i]:
+			part.rotation = Vector3(_wheel_spin_angle, yaw, 0.0)
+
+	if _steering_wheel != null:
+		var col_axis: Vector3 = Vector3(0.0, 0.5, 0.866).normalized()
+		_steering_wheel.basis = Basis(col_axis, _steer_input * 0.65) * _steering_wheel_base_basis
+
+	if _body_pivot != null:
+		var speed_factor: float = clampf(absf(get_forward_speed()) / tuning.steer_full_speed, 0.0, 1.0)
+		var target_roll: float = _steer_input * tuning.body_lean_roll * speed_factor
+		if _drifting:
+			target_roll = (_drift_direction * 0.8 + _steer_input * 0.4) * tuning.body_lean_roll
+		var target_pitch: float = (_brake_input - _throttle_input) * tuning.body_lean_pitch
+		if is_boosting():
+			target_pitch = -tuning.body_lean_pitch * 1.4
+		var lean_alpha: float = 1.0 - exp(-tuning.lean_stiffness * delta)
+		_lean_roll = lerpf(_lean_roll, target_roll, lean_alpha)
+		_lean_pitch = lerpf(_lean_pitch, target_pitch, lean_alpha)
+		_body_pivot.rotation = Vector3(-_lean_pitch, 0.0, -_lean_roll)
+
+		_squash_amount = lerpf(_squash_amount, 0.0, 1.0 - exp(-tuning.squash_recovery * delta))
+		var xz_scale: float = 1.0 + _squash_amount * 0.5
+		_body_pivot.scale = Vector3(xz_scale, 1.0 - _squash_amount, xz_scale)
 
 	if _drift_glow_mesh == null or _drift_glow_mat == null:
 		return
