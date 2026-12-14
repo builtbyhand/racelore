@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DriverProfile" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://drivers/driver_profile.gd" id="1_profile"]
+[ext_resource type="PackedScene" path="res://drivers/pip/pip.glb" id="2_model"]
+
+[resource]
+script = ExtResource("1_profile")
+driver_id = "pip"
+display_name = "Pip"
+model_scene = ExtResource("2_model")
+head_pivot_pos = Vector3(0, 0.31, 0)
+arm_l_pivot_pos = Vector3(-0.135, 0.25, 0)
+arm_r_pivot_pos = Vector3(0.135, 0.25, 0)
+tail_pivot_pos = Vector3(0, 0.06, 0.09)
+seat_offset_adjust = Vector3(0, 0.04, 0)

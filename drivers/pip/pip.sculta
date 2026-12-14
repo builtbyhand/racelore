@@ -1,0 +1,104 @@
+# Pip: small frog chemist in white lab coat with top-mounted eyes & bubbling flask (Z-up, facing +Y)
+
+# Compact frog torso + white lab coat
+_pelvis = sphere(0.125, segs=18) | scale(1.12, 0.95, 0.72) | move(0, 0.0, 0.05)
+_coat = loft([
+  (0.05, [(-0.11, -0.09), (0.11, -0.09), (0.11, 0.08), (-0.11, 0.08)]),
+  (0.16, [(-0.125, -0.095), (0.125, -0.095), (0.125, 0.095), (-0.125, 0.095)]),
+  (0.26, [(-0.12, -0.085), (0.12, -0.085), (0.12, 0.09), (-0.12, 0.09)]),
+  (0.31, [(-0.075, -0.055), (0.075, -0.055), (0.075, 0.055), (-0.075, 0.055)])
+], segs=18)
+_thigh_l = tube([(-0.075, 0.03, 0.05), (-0.085, 0.20, 0.06)], r=0.048) | add(sphere(0.046, segs=12, at=(-0.085, 0.20, 0.06)))
+_thigh_r = _thigh_l | mirror(x)
+body_labcoat = _pelvis | add(_coat) | add(_thigh_l) | add(_thigh_r)
+  | mat("lab_white", color=(0.95, 0.95, 0.93), roughness=0.55)
+  | smooth(55)
+
+_shin_l = tube([(-0.085, 0.20, 0.06), (-0.085, 0.26, -0.04)], r=0.038)
+  | add(sphere(0.046, segs=12) | scale(1.15, 1.35, 0.65) | move(-0.085, 0.28, -0.05))
+_shin_r = _shin_l | mirror(x)
+feet = _shin_l | add(_shin_r)
+  | mat("frog_green", color=(0.26, 0.78, 0.28), roughness=0.5)
+  | smooth(55)
+
+# Cream-yellow frog belly & throat
+belly = sphere(0.085, segs=14) | scale(0.95, 0.68, 1.25) | move(0, 0.055, 0.18)
+  | mat("frog_belly", color=(0.95, 0.92, 0.56), roughness=0.6)
+  | smooth(55)
+
+# Glowing magenta chemist flask strapped at left hip
+flask_glow = sphere(0.058, segs=14, at=(-0.145, 0.0, 0.13))
+  | add(cyl(0.022, 0.06, segs=12, at=(-0.145, 0.0, 0.19)))
+  | mat("flask_purple", color=(0.86, 0.24, 0.92), emissive=(0.75, 0.18, 0.85), emissive_strength=0.9, roughness=0.25)
+  | smooth(55)
+
+flask_cork = cyl(0.020, 0.024, segs=10, at=(-0.145, 0.0, 0.225))
+  | mat("cork_tan", color=(0.72, 0.52, 0.30), roughness=0.7)
+  | smooth(55)
+
+# Tiny tail stub (anchor for Driver tail pivot)
+tail_stub = sphere(0.03, segs=10, at=(0, -0.09, 0.06))
+  | mat("frog_green", color=(0.26, 0.78, 0.28), roughness=0.5)
+
+# Wide squat frog head with top-mounted bulging eyes & chemist spectacles (pivot (0, 0, 0.31))
+_head_dome = sphere(0.185, segs=22) | scale(1.22, 1.02, 0.72) | move(0, 0.03, 0.45)
+_eye_bump_l = sphere(0.072, segs=16, at=(-0.095, 0.09, 0.57))
+_eye_bump_r = _eye_bump_l | mirror(x)
+head_frog = _head_dome | add(_eye_bump_l) | add(_eye_bump_r)
+  | mat("frog_green", color=(0.26, 0.78, 0.28), roughness=0.5)
+  | smooth(55)
+  | pivot((0, 0, 0.31))
+
+head_cheeks = sphere(0.145, segs=18) | scale(1.28, 0.98, 0.45) | move(0, 0.05, 0.39)
+  | mat("frog_belly", color=(0.95, 0.92, 0.56), roughness=0.55)
+  | smooth(55)
+  | pivot((0, 0, 0.31))
+
+head_eyes = sphere(0.056, segs=16, at=(-0.095, 0.135, 0.57))
+  | add(sphere(0.056, segs=16, at=(0.095, 0.135, 0.57)))
+  | mat("eye_white", color=(0.98, 0.98, 0.98), roughness=0.2)
+  | smooth(55)
+  | pivot((0, 0, 0.31))
+
+head_pupils = sphere(0.030, segs=12, at=(-0.095, 0.175, 0.57))
+  | add(sphere(0.030, segs=12, at=(0.095, 0.175, 0.57)))
+  | mat("pupil_dark", color=(0.10, 0.10, 0.14), roughness=0.25)
+  | smooth(55)
+  | pivot((0, 0, 0.31))
+
+# Brass chemist spectacles & wide frog smile
+_spec_l = torus(0.062, 0.012, segs=16, rings=8) | rot(90, 0, 0) | move(-0.095, 0.145, 0.57)
+_spec_r = _spec_l | mirror(x)
+_bridge = box(0.08, 0.015, 0.012, at=(0, 0.16, 0.57))
+head_specs = _spec_l | add(_spec_r) | add(_bridge)
+  | mat("brass_gold", color=(0.94, 0.74, 0.24), metallic=0.6, roughness=0.3)
+  | smooth(55)
+  | pivot((0, 0, 0.31))
+
+head_smile = tube([(-0.11, 0.17, 0.42), (0.0, 0.21, 0.40), (0.11, 0.17, 0.42)], r=0.009)
+  | mat("pupil_dark", color=(0.12, 0.18, 0.12), roughness=0.5)
+  | smooth(55)
+  | pivot((0, 0, 0.31))
+
+# Arms from narrow shoulders (+/-0.135, 0, 0.25) reaching forward to wheel grips (+/-0.13, 0.31, 0.25)
+arm_l_sleeve = tube([(-0.135, 0.0, 0.25), (-0.15, 0.15, 0.23), (-0.13, 0.27, 0.25)], r=0.038)
+  | add(sphere(0.040, segs=12, at=(-0.135, 0.0, 0.25)))
+  | mat("lab_white", color=(0.95, 0.95, 0.93), roughness=0.55)
+  | smooth(55)
+  | pivot((-0.135, 0.0, 0.25))
+
+arm_l_paw = sphere(0.042, segs=14, at=(-0.13, 0.31, 0.25))
+  | mat("frog_green", color=(0.26, 0.78, 0.28), roughness=0.5)
+  | smooth(55)
+  | pivot((-0.135, 0.0, 0.25))
+
+arm_r_sleeve = tube([(0.135, 0.0, 0.25), (0.15, 0.15, 0.23), (0.13, 0.27, 0.25)], r=0.038)
+  | add(sphere(0.040, segs=12, at=(0.135, 0.0, 0.25)))
+  | mat("lab_white", color=(0.95, 0.95, 0.93), roughness=0.55)
+  | smooth(55)
+  | pivot((0.135, 0.0, 0.25))
+
+arm_r_paw = sphere(0.042, segs=14, at=(0.13, 0.31, 0.25))
+  | mat("frog_green", color=(0.26, 0.78, 0.28), roughness=0.5)
+  | smooth(55)
+  | pivot((0.135, 0.0, 0.25))
