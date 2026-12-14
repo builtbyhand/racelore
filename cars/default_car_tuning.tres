@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="CarTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://cars/car_tuning.gd" id="1_tuning"]
+
+[resource]
+script = ExtResource("1_tuning")
+mass = 120.0
+center_of_mass_offset = Vector3(0, -0.25, 0)
+rest_length = 0.55
+suspension_stiffness = 1400.0
+suspension_damping = 260.0
+max_suspension_force = 2400.0
+acceleration = 28.0
+max_speed = 30.0
+brake_force = 45.0
+reverse_acceleration = 18.0
+reverse_max_speed = 12.0
+coast_drag = 3.0
+turn_speed = 2.4
+turn_response = 10.0
+lateral_grip = 12.0
+air_angular_damp = 4.0
+hop_impulse = 5.5
+hop_cooldown = 0.25
+min_drift_speed = 10.0
+drift_lateral_grip = 4.2
+drift_turn_speed = 2.6
+drift_counter_steer_factor = 0.45
+drift_into_turn_factor = 1.35
+drift_charge_rate = 1.0
+drift_level_1_time = 0.6
+drift_level_2_time = 1.4
+drift_level_3_time = 2.3
+boost_level_1_duration = 0.65
+boost_level_2_duration = 1.15
+boost_level_3_duration = 1.75
+boost_level_1_speed_bonus = 7.0
+boost_level_2_speed_bonus = 11.0
+boost_level_3_speed_bonus = 15.0
+boost_acceleration_multiplier = 1.8
+fall_reset_y = -12.0
+flip_dot_threshold = 0.25
+flip_reset_delay = 0.9
+reset_lift = 1.0

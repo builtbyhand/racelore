@@ -1,0 +1,54 @@
+class_name CarTuning
+extends Resource
+
+@export_group("Body")
+@export var mass: float = 120.0
+@export var center_of_mass_offset: Vector3 = Vector3(0.0, -0.25, 0.0)
+
+@export_group("Suspension")
+@export var rest_length: float = 0.55
+@export var suspension_stiffness: float = 1400.0
+@export var suspension_damping: float = 260.0
+@export var max_suspension_force: float = 2400.0
+
+@export_group("Engine")
+@export var acceleration: float = 28.0
+@export var max_speed: float = 30.0
+@export var brake_force: float = 45.0
+@export var reverse_acceleration: float = 18.0
+@export var reverse_max_speed: float = 12.0
+@export var coast_drag: float = 3.0
+
+@export_group("Steering and Grip")
+@export var turn_speed: float = 2.4
+@export var turn_response: float = 10.0
+@export var lateral_grip: float = 12.0
+@export var air_angular_damp: float = 4.0
+
+@export_group("Hop and Drift")
+@export var hop_impulse: float = 5.5
+@export var hop_cooldown: float = 0.25
+@export var min_drift_speed: float = 10.0
+@export var drift_lateral_grip: float = 4.2
+@export var drift_turn_speed: float = 2.6
+@export var drift_counter_steer_factor: float = 0.45
+@export var drift_into_turn_factor: float = 1.35
+@export var drift_charge_rate: float = 1.0
+
+@export_group("Drift Boost Levels")
+@export var drift_level_1_time: float = 0.6
+@export var drift_level_2_time: float = 1.4
+@export var drift_level_3_time: float = 2.3
+@export var boost_level_1_duration: float = 0.65
+@export var boost_level_2_duration: float = 1.15
+@export var boost_level_3_duration: float = 1.75
+@export var boost_level_1_speed_bonus: float = 7.0
+@export var boost_level_2_speed_bonus: float = 11.0
+@export var boost_level_3_speed_bonus: float = 15.0
+@export var boost_acceleration_multiplier: float = 1.8
+
+@export_group("Reset")
+@export var fall_reset_y: float = -12.0
+@export var flip_dot_threshold: float = 0.25
+@export var flip_reset_delay: float = 0.9
+@export var reset_lift: float = 1.0
