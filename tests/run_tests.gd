@@ -624,33 +624,53 @@ func _test_driver_nib() -> void:
 		"res://cars/comet/comet_tuning.tres",
 		"res://cars/beetle/beetle_tuning.tres",
 	]
+	var driver_paths: Array[String] = [
+		"res://drivers/nib/nib_profile.tres",
+		"res://drivers/brom/brom_profile.tres",
+		"res://drivers/pip/pip_profile.tres",
+		"res://drivers/zuzu/zuzu_profile.tres",
+		"res://drivers/rook/rook_profile.tres",
+		"res://drivers/tansy/tansy_profile.tres",
+	]
+	var tunings: Array[CarTuning] = []
 	for path: String in tuning_paths:
-		var t: CarTuning = load(path) as CarTuning
-		car.set_car_tuning(t)
-		await _step_frames(2)
-		var drv: Driver = car.get_driver()
-		_assert_true(drv != null, "%s: driver instance missing" % t.car_id)
-		if drv != null:
-			_assert_true(drv.position.distance_to(t.driver_seat_offset) < 0.005, "%s: driver seat offset mismatch" % t.car_id)
-			_assert_true(drv.get_head_pivot() != null and drv.get_head_pivot().get_child_count() > 0, "%s: driver head pivot empty" % t.car_id)
-			_assert_true(drv.get_arm_l_pivot() != null and drv.get_arm_l_pivot().get_child_count() > 0, "%s: driver arm_l pivot empty" % t.car_id)
-			_assert_true(drv.get_arm_r_pivot() != null and drv.get_arm_r_pivot().get_child_count() > 0, "%s: driver arm_r pivot empty" % t.car_id)
+		tunings.append(load(path) as CarTuning)
+	var profiles: Array[DriverProfile] = []
+	for path: String in driver_paths:
+		var p: DriverProfile = load(path) as DriverProfile
+		_assert_true(p != null and p.model_scene != null, "driver profile failed to load: %s" % path)
+		profiles.append(p)
 
-	# Steering head turn + steering hands
+	for t: CarTuning in tunings:
+		car.set_car_tuning(t)
+		for p: DriverProfile in profiles:
+			car.set_driver_profile(p)
+			await _step_frames(1)
+			var drv: Driver = car.get_driver()
+			_assert_true(drv != null, "%s + %s: driver instance missing" % [p.driver_id, t.car_id])
+			if drv != null:
+				var expected_pos: Vector3 = t.driver_seat_offset + p.seat_offset_adjust
+				_assert_true(drv.position.distance_to(expected_pos) < 0.005, "%s + %s: seat offset mismatch" % [p.driver_id, t.car_id])
+				_assert_true(drv.get_head_pivot() != null and drv.get_head_pivot().get_child_count() > 0, "%s + %s: head pivot empty" % [p.driver_id, t.car_id])
+				_assert_true(drv.get_arm_l_pivot() != null and drv.get_arm_l_pivot().get_child_count() > 0, "%s + %s: arm_l pivot empty" % [p.driver_id, t.car_id])
+				_assert_true(drv.get_arm_r_pivot() != null and drv.get_arm_r_pivot().get_child_count() > 0, "%s + %s: arm_r pivot empty" % [p.driver_id, t.car_id])
+
+	# Steering head turn + steering hands, cheer, hit reaction
+	car.set_car_tuning(tunings[0])
+	car.set_driver_profile(profiles[0])
+	await _step_frames(2)
 	var driver: Driver = car.get_driver()
 	car.set_controls(0.8, 0.0, 1.0, false)
 	await _step_frames(25)
 	_assert_true(driver.get_head_pivot().rotation.y > 0.15, "driver head should turn into left corner")
 	_assert_true(absf(driver.get_arm_l_pivot().rotation.x) > 0.10 and absf(driver.get_arm_r_pivot().rotation.x) > 0.10, "driver steering hands should rotate with wheel")
 
-	# Cheer animation
 	car.set_controls(0.0, 0.0, 0.0, false)
 	car.trigger_driver_cheer()
 	_assert_true(driver.is_cheering(), "driver should enter cheer state")
 	await _step_frames(30)
 	_assert_true(driver.get_arm_l_pivot().rotation.x > 0.45 and driver.get_arm_r_pivot().rotation.x > 0.45, "driver arms should raise on cheer")
 
-	# Hit reaction
 	car.trigger_driver_hit()
 	_assert_true(driver.is_hit_reacting(), "driver should enter hit reaction state")
 	await _step_frames(15)
