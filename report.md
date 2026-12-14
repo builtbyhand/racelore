@@ -1,24 +1,23 @@
-# Phase 2 Report
+# Phase 3 Report
 
 1. Phase and latest commit hash:
-   - Phase 2: cars — all six cars redone per review (`beb60a3` on `main`, with per-car commits `cfd0036`..`18edb5a`).
+   - Phase 2 Loaf fix (`d500e02`) and Phase 3: drivers — Nib only (`5297398` on `main`, with `bbb036c`..`5297398`).
 2. What was built:
-   - **Loaf** (`cfd0036`, `cars/loaf/loaf.sculta`, `cars/loaf/loaf.glb`): golden-tan lower loaf body with single puffy domed dark-brown crust top overhanging the sides, 3 diagonal score cuts revealing pale bread inside, open cockpit with visible seat & `steer_ring`, small chrome toaster lever recessed into a rear slot, 5 cm hugging suspension-following fenders (`fender_fl/fr/rl/rr`), rounded treaded tires, and 6-rivet steelie hubs.
-   - **Sardine** (`b685672`, `cars/sardine/sardine.sculta`, `cars/sardine/sardine.glb`): replaced gill sticks and side rail with 3 curved gill slits set into the body, integrated mouth notch into the nose and moved headlights into sleek flank lamp pods, and cleaned up wheel hubs into a 6-blade turbine shape.
-   - **Buggy** (`1f969ad`, `cars/buggy/buggy.sculta`, `cars/buggy/buggy.glb`): rounded treaded off-road tires, 5-spoke beadlock alloy hubs, ~5 cm hugging `fender_fl/fr/rl/rr` (no stick struts), side intake vent louvers & rocker nerf bars, tall/wide roll cage, and `smooth(55)` normals.
-   - **Teapot** (`3c8217c`, `cars/teapot/teapot.sculta`, `cars/teapot/teapot.glb`): kept spout & arched handle, added rolled open-top porcelain rim, porcelain waist belly band & brass side medallions, 8-spoke brass wire hubs with knock-off spinners, rounded treaded tires, and ~5 cm hugging porcelain fenders (`fender_fl/fr/rl/rr`, no stick struts).
-   - **Comet** (`91494a5`, `cars/comet/comet.sculta`, `cars/comet/comet.glb`): swept pointed rocket-wedge profile with headrest cowl & side intake scoops/gold trim, real hollow rocket nozzle bell with recessed glowing cyan core, 5-point gold star hubs, rounded treaded tires, and ~5 cm hugging fenders (`fender_fl/fr/rl/rr`, no stick struts).
-   - **Beetle** (`18edb5a`, `cars/beetle/beetle.sculta`, `cars/beetle/beetle.glb`): split wing shell with central groove, separate rounded head capsule with collar band, curved clubbed antennae, lofted tapered curved rhino horn, glowing eye headlights, 6-stud carapace hubs, rounded treaded tires, and ~5 cm hugging fenders (`fender_fl/fr/rl/rr`, no stick struts).
-   - **Test Area** (`beb60a3`, `tracks/test_area/test_area.gd`): added `--shot=<path>` CLI flag for deterministic in-game Vulkan viewport captures.
+   - **Loaf fix** (`d500e02`, `cars/loaf/loaf.sculta`, `cars/loaf/loaf.glb`): rebuilt Loaf as one continuous baked-bread silhouette where golden-tan sides rise from the bottom (`z = 0.18..0.90`) and blend into a rounded darker crust top (`z = 0.87..1.13`) with only a slight overhang, plus 3 large pale diagonal score cuts across the hood while keeping the cockpit open.
+   - **Nib model** (`bbb036c`, `drivers/nib/nib.sculta`, `drivers/nib/nib.glb`): fox courier with big rounded head, expressive eyes and brows, tall pointed fox ears, cream cheek ruffs and tapered muzzle, courier cap with gold badge, red scarf, crossbody leather satchel with brass buckle, fluffy curled tail, and separate `head_*`, `arm_l_*`, `arm_r_*`, and `tail_*` parts.
+   - **Driver system & per-car seating** (`3af67ba`, `drivers/driver.gd`, `cars/car.gd`, `cars/car_tuning.gd`, `cars/*/*_tuning.tres`, `tracks/test_area/test_area.gd`):
+     - Added `Driver` node with toon + outline shaders, neck/shoulder/tail pivots, and procedural animations for steering hands, head turning into corners, cheer (`C` key), and hit reaction (`H` key).
+     - Added per-car `driver_seat_offset` in `CarTuning` and tuned all six `*_tuning.tres` resources so Nib sits cleanly with hands gripping the steering wheel and no clipping.
+   - **Driver tests** (`5297398`, `tests/run_tests.gd`): added `_test_driver_nib()` verifying driver seating offsets across all six cars, head/arm pivots, cornering head turn, steering hand motion, cheer arm raise, and hit reaction.
 3. Commands run and their real output:
    - `godot --headless --import --quit`: exited 0.
    - `godot --headless --path . --script res://tests/run_tests.gd`:
      ```
      Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-     SUMMARY: 252 tests run, 0 failures
+     SUMMARY: 288 tests run, 0 failures
      ```
      (exited 0)
-   - In-game Vulkan viewport screenshots captured and visually inspected for all six cars (`screenshots/final_{buggy,teapot,sardine,loaf,comet,beetle}_{side,iso}.png`, untracked per `.gitignore`).
+   - In-game Vulkan screenshots captured and visually inspected: `screenshots/loaf_iso.png`, `screenshots/loaf_side.png`, `screenshots/nib_front.png`, `screenshots/nib_buggy.png`, `screenshots/nib_teapot.png`, `screenshots/nib_sardine.png`, `screenshots/nib_loaf.png`, `screenshots/nib_comet.png`, `screenshots/nib_beetle.png` (untracked per `.gitignore`).
 4. Known problems:
-   - None.
+   - None. Remaining five drivers await Nib review approval before starting.
