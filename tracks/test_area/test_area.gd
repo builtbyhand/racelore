@@ -36,6 +36,17 @@ func _ready() -> void:
 		elif arg.begins_with("--cam="):
 			var cam_mode: String = arg.trim_prefix("--cam=")
 			_apply_closeup_camera(cam_mode)
+		elif arg.begins_with("--shot="):
+			var shot_path: String = arg.trim_prefix("--shot=")
+			_take_screenshot_and_quit(shot_path)
+
+
+func _take_screenshot_and_quit(shot_path: String) -> void:
+	for _i: int in 4:
+		await get_tree().process_frame
+	var img: Image = get_viewport().get_texture().get_image()
+	img.save_png(shot_path)
+	get_tree().quit()
 
 
 func _apply_closeup_camera(mode: String) -> void:
