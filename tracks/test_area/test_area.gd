@@ -10,11 +10,22 @@ const CAR_TUNING_PATHS: Array[String] = [
 	"res://cars/beetle/beetle_tuning.tres",
 ]
 
+const DRIVER_PROFILE_PATHS: Array[String] = [
+	"res://drivers/nib/nib_profile.tres",
+	"res://drivers/brom/brom_profile.tres",
+	"res://drivers/pip/pip_profile.tres",
+	"res://drivers/zuzu/zuzu_profile.tres",
+	"res://drivers/rook/rook_profile.tres",
+	"res://drivers/tansy/tansy_profile.tres",
+]
+
 @onready var _car: Car = $Car as Car
 @onready var _hud_label: Label = $Hud/StatusLabel as Label
 
 var _car_tunings: Array[CarTuning] = []
 var _current_car_index: int = 0
+var _driver_profiles: Array[DriverProfile] = []
+var _current_driver_index: int = 0
 
 
 func _ready() -> void:
@@ -23,6 +34,11 @@ func _ready() -> void:
 		var t: CarTuning = load(path) as CarTuning
 		if t != null:
 			_car_tunings.append(t)
+	for path: String in DRIVER_PROFILE_PATHS:
+		if ResourceLoader.exists(path):
+			var p: DriverProfile = load(path) as DriverProfile
+			if p != null:
+				_driver_profiles.append(p)
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--car="):
 			var val: String = arg.trim_prefix("--car=")
@@ -32,6 +48,15 @@ func _ready() -> void:
 				for i: int in _car_tunings.size():
 					if _car_tunings[i].car_id == val:
 						switch_car(i)
+						break
+		elif arg.begins_with("--driver="):
+			var dval: String = arg.trim_prefix("--driver=")
+			if dval.is_valid_int():
+				switch_driver(dval.to_int())
+			else:
+				for i: int in _driver_profiles.size():
+					if _driver_profiles[i].driver_id == dval:
+						switch_driver(i)
 						break
 		elif arg.begins_with("--cam="):
 			var cam_mode: String = arg.trim_prefix("--cam=")
@@ -83,6 +108,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_car.trigger_driver_cheer()
 		elif key_event.keycode == KEY_H and _car != null:
 			_car.trigger_driver_hit()
+		elif key_event.keycode == KEY_D and not _driver_profiles.is_empty():
+			switch_driver((_current_driver_index + 1) % _driver_profiles.size())
 
 
 func switch_car(index: int) -> void:
@@ -90,6 +117,13 @@ func switch_car(index: int) -> void:
 		return
 	_current_car_index = index
 	_car.set_car_tuning(_car_tunings[index])
+
+
+func switch_driver(index: int) -> void:
+	if index < 0 or index >= _driver_profiles.size() or _car == null:
+		return
+	_current_driver_index = index
+	_car.set_driver_profile(_driver_profiles[index])
 
 
 func _process(_delta: float) -> void:
@@ -101,10 +135,14 @@ func _process(_delta: float) -> void:
 		drift_str = "LVL %d" % _car.get_drift_level()
 	var boost_str: String = "ACTIVE (%.1fs)" % _car.get_boost_time_remaining() if _car.is_boosting() else "OFF"
 	var car_name: String = _car.tuning.display_name if _car.tuning != null else "Car"
-	_hud_label.text = "Car: %s (%d/%d)\nSpeed: %d km/h\nDrift: %s\nBoost: %s\nWheels: %d/4\nControls: WASD/Arrows, Space=Hop/Drift, R=Reset, 1-6/Tab=Switch Car, C=Cheer, H=Hit" % [
+	var drv_name: String = _car.driver_profile.display_name if _car.driver_profile != null else "Driver"
+	_hud_label.text = "Car: %s (%d/%d) | Driver: %s (%d/%d)\nSpeed: %d km/h\nDrift: %s\nBoost: %s\nWheels: %d/4\nControls: WASD/Arrows, Space=Hop/Drift, R=Reset, 1-6/Tab=Car, D=Driver, C=Cheer, H=Hit" % [
 		car_name,
 		_current_car_index + 1,
 		_car_tunings.size(),
+		drv_name,
+		_current_driver_index + 1,
+		maxi(_driver_profiles.size(), 1),
 		kmh,
 		drift_str,
 		boost_str,

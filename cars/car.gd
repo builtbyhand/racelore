@@ -3,10 +3,10 @@ extends RigidBody3D
 
 signal was_reset
 
-const TOON_SHADER: Shader = preload("res://shaders/toon.gdshader")
 const OUTLINE_SHADER: Shader = preload("res://shaders/outline.gdshader")
 
 @export var tuning: CarTuning
+@export var driver_profile: DriverProfile
 @export var use_player_input: bool = true
 
 var _wheel_rays: Array[RayCast3D] = []
@@ -60,6 +60,8 @@ var _steam_timer: float = 0.0
 func _ready() -> void:
 	if tuning == null:
 		tuning = load("res://cars/buggy/buggy_tuning.tres") as CarTuning
+	if driver_profile == null:
+		driver_profile = load("res://drivers/nib/nib_profile.tres") as DriverProfile
 	continuous_cd = true
 	can_sleep = false
 	_last_safe_transform = global_transform
@@ -139,8 +141,15 @@ func _load_model() -> void:
 
 	_model_instance = tuning.model_scene.instantiate() as Node3D
 	_body_pivot.add_child(_model_instance)
-	_apply_toon_shaders(_model_instance)
+	ToonShaderHelper.apply_toon_shaders(_model_instance, _outline_material)
 	_bind_model_parts(_model_instance)
+	_ensure_driver()
+
+
+func set_driver_profile(new_profile: DriverProfile) -> void:
+	if new_profile == null:
+		return
+	driver_profile = new_profile
 	_ensure_driver()
 
 
@@ -151,7 +160,12 @@ func _ensure_driver() -> void:
 		_driver = Driver.new()
 		_driver.name = "Driver"
 		_body_pivot.add_child(_driver)
-	_driver.position = tuning.driver_seat_offset
+	if driver_profile != null:
+		if _driver.profile != driver_profile:
+			_driver.set_driver_profile(driver_profile)
+		_driver.position = tuning.driver_seat_offset + driver_profile.seat_offset_adjust
+	else:
+		_driver.position = tuning.driver_seat_offset
 
 
 func get_driver() -> Driver:
@@ -189,36 +203,6 @@ func _clear_old_model() -> void:
 			_model_instance.get_parent().remove_child(_model_instance)
 		_model_instance.queue_free()
 		_model_instance = null
-
-
-func _apply_toon_shaders(root_node: Node) -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	if root_node is MeshInstance3D:
-		var mesh_inst: MeshInstance3D = root_node as MeshInstance3D
-		if mesh_inst.mesh != null:
-			for i: int in mesh_inst.mesh.get_surface_count():
-				var base_mat: Material = mesh_inst.get_active_material(i)
-				var toon_mat: ShaderMaterial = ShaderMaterial.new()
-				toon_mat.shader = TOON_SHADER
-				var albedo: Color = Color.WHITE
-				var emission: Color = Color.BLACK
-				var emission_str: float = 0.0
-				if base_mat is StandardMaterial3D:
-					var std: StandardMaterial3D = base_mat as StandardMaterial3D
-					albedo = std.albedo_color
-					if std.emission_enabled:
-						emission = std.emission
-						emission_str = std.emission_energy_multiplier
-				toon_mat.set_shader_parameter("albedo_color", albedo)
-				toon_mat.set_shader_parameter("emission_color", emission)
-				toon_mat.set_shader_parameter("emission_strength", emission_str)
-				if DisplayServer.get_name() != "headless":
-					toon_mat.next_pass = _outline_material
-				mesh_inst.set_surface_override_material(i, toon_mat)
-
-	for child: Node in root_node.get_children():
-		_apply_toon_shaders(child)
 
 
 func _bind_model_parts(root_node: Node) -> void:

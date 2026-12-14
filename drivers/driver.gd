@@ -1,13 +1,9 @@
 class_name Driver
 extends Node3D
 
-const TOON_SHADER: Shader = preload("res://shaders/toon.gdshader")
 const OUTLINE_SHADER: Shader = preload("res://shaders/outline.gdshader")
-const DEFAULT_NIB_SCENE: PackedScene = preload("res://drivers/nib/nib.glb")
 
-@export var driver_id: String = "nib"
-@export var display_name: String = "Nib"
-@export var model_scene: PackedScene = DEFAULT_NIB_SCENE
+@export var profile: DriverProfile
 
 var _model_instance: Node3D = null
 var _outline_material: ShaderMaterial = null
@@ -28,10 +24,8 @@ func _ready() -> void:
 	_load_model()
 
 
-func set_driver_model(scene: PackedScene, id_name: String = "nib", pretty_name: String = "Nib") -> void:
-	model_scene = scene
-	driver_id = id_name
-	display_name = pretty_name
+func set_driver_profile(new_profile: DriverProfile) -> void:
+	profile = new_profile
 	_load_model()
 
 
@@ -74,22 +68,21 @@ func _load_model() -> void:
 	_arm_r_pivot = null
 	_tail_pivot = null
 
-	if model_scene == null:
+	if profile == null or profile.model_scene == null:
 		return
-	_model_instance = model_scene.instantiate() as Node3D
+	_model_instance = profile.model_scene.instantiate() as Node3D
 	if _model_instance == null:
 		return
 	add_child(_model_instance)
 	_setup_pivots()
-	if DisplayServer.get_name() != "headless":
-		_apply_shaders(_model_instance)
+	ToonShaderHelper.apply_toon_shaders(_model_instance, _outline_material)
 
 
 func _setup_pivots() -> void:
-	_head_pivot = _group_parts_into_pivot("head_", "HeadPivot", Vector3(0.0, 0.36, 0.0))
-	_arm_l_pivot = _group_parts_into_pivot("arm_l_", "ArmLPivot", Vector3(-0.16, 0.29, 0.0))
-	_arm_r_pivot = _group_parts_into_pivot("arm_r_", "ArmRPivot", Vector3(0.16, 0.29, 0.0))
-	_tail_pivot = _group_parts_into_pivot("tail_", "TailPivot", Vector3(0.06, 0.08, 0.09))
+	_head_pivot = _group_parts_into_pivot("head_", "HeadPivot", profile.head_pivot_pos)
+	_arm_l_pivot = _group_parts_into_pivot("arm_l_", "ArmLPivot", profile.arm_l_pivot_pos)
+	_arm_r_pivot = _group_parts_into_pivot("arm_r_", "ArmRPivot", profile.arm_r_pivot_pos)
+	_tail_pivot = _group_parts_into_pivot("tail_", "TailPivot", profile.tail_pivot_pos)
 
 
 func _group_parts_into_pivot(prefix: String, pivot_name: String, default_pos: Vector3) -> Node3D:
@@ -120,27 +113,6 @@ func _collect_matching_nodes(root: Node, prefix: String, out: Array[Node3D]) -> 
 		if child is Node3D and child.name.to_lower().begins_with(prefix):
 			out.append(child as Node3D)
 		_collect_matching_nodes(child, prefix, out)
-
-
-func _apply_shaders(node: Node) -> void:
-	if node is MeshInstance3D:
-		var mi: MeshInstance3D = node as MeshInstance3D
-		if mi.mesh != null:
-			for s_idx: int in mi.mesh.get_surface_count():
-				var base_mat: Material = mi.get_active_material(s_idx)
-				if base_mat is StandardMaterial3D:
-					var std: StandardMaterial3D = base_mat as StandardMaterial3D
-					var toon: ShaderMaterial = ShaderMaterial.new()
-					toon.shader = TOON_SHADER
-					toon.set_shader_parameter("albedo_color", std.albedo_color)
-					toon.set_shader_parameter("specular_strength", clampf(1.0 - std.roughness, 0.05, 0.6))
-					if std.emission_enabled:
-						toon.set_shader_parameter("emission_color", std.emission)
-						toon.set_shader_parameter("emission_strength", std.emission_energy_multiplier)
-					toon.next_pass = _outline_material
-					mi.set_surface_override_material(s_idx, toon)
-	for child: Node in node.get_children():
-		_apply_shaders(child)
 
 
 func update_animation(delta: float, steer_input: float, speed_ratio: float) -> void:
