@@ -6,9 +6,6 @@ signal was_reset
 @export var tuning: CarTuning
 @export var use_player_input: bool = true
 
-const WHEEL_RADIUS: float = 0.32
-const SAFE_SURFACE_DOT: float = 0.85
-
 var _wheel_rays: Array[RayCast3D] = []
 var _wheel_meshes: Array[Node3D] = []
 var _drift_glow_mesh: MeshInstance3D
@@ -125,7 +122,7 @@ func _physics_process(delta: float) -> void:
 	_apply_steering(delta)
 	_update_air_stability(delta)
 	_check_reset(delta)
-	_update_visuals(delta)
+	_update_visuals()
 
 	_hop_queued = false
 	_reset_queued = false
@@ -176,19 +173,19 @@ func _update_suspension(delta: float) -> void:
 			# Apply at body plane height so suspension bumps do not induce pitch/roll wobble.
 			var force_pos: Vector3 = Vector3(offset.x, 0.0, offset.z)
 			apply_force(up * total_force, force_pos)
-			mesh.position.y = ray.position.y - dist + WHEEL_RADIUS
+			mesh.position.y = ray.position.y - dist + tuning.wheel_radius
 		else:
-			mesh.position.y = ray.position.y - tuning.rest_length + WHEEL_RADIUS
+			mesh.position.y = ray.position.y - tuning.rest_length + tuning.wheel_radius
 
 	if _grounded_count > 0:
 		_ground_normal = normal_sum.normalized()
-		if _grounded_count == 4 and _ground_normal.dot(Vector3.UP) >= SAFE_SURFACE_DOT:
+		if _grounded_count == 4 and _ground_normal.dot(Vector3.UP) >= tuning.safe_surface_dot:
 			_last_safe_transform = global_transform
 	else:
 		_ground_normal = Vector3.UP
 
 	var forward_speed: float = get_forward_speed()
-	_wheel_spin_angle = wrapf(_wheel_spin_angle - (forward_speed / WHEEL_RADIUS) * delta, -PI, PI)
+	_wheel_spin_angle = wrapf(_wheel_spin_angle - (forward_speed / tuning.wheel_radius) * delta, -PI, PI)
 
 
 func _handle_hop() -> void:
@@ -205,7 +202,7 @@ func _update_drift(delta: float) -> void:
 	var grounded: bool = _grounded_count >= 2
 
 	if not _drifting:
-		if _drift_held and grounded and forward_speed >= tuning.min_drift_speed and absf(_steer_input) > 0.15:
+		if _drift_held and grounded and forward_speed >= tuning.min_drift_speed and absf(_steer_input) > tuning.drift_start_steer_threshold:
 			_drifting = true
 			_drift_direction = 1.0 if _steer_input > 0.0 else -1.0
 			_drift_charge_time = 0.0
@@ -222,7 +219,7 @@ func _update_drift(delta: float) -> void:
 
 	if grounded:
 		var into_turn: float = clampf(_steer_input * _drift_direction, -1.0, 1.0)
-		var charge_mult: float = 1.0 + 0.45 * maxf(0.0, into_turn)
+		var charge_mult: float = 1.0 + tuning.drift_charge_into_turn_bonus * maxf(0.0, into_turn)
 		_drift_charge_time += delta * tuning.drift_charge_rate * charge_mult
 		_drift_level = _compute_drift_level(_drift_charge_time)
 
@@ -316,8 +313,8 @@ func _apply_steering(delta: float) -> void:
 		return
 
 	var forward_speed: float = get_forward_speed()
-	var speed_factor: float = clampf(absf(forward_speed) / 6.0, 0.0, 1.0)
-	var reverse_sign: float = -1.0 if forward_speed < -0.5 else 1.0
+	var speed_factor: float = clampf(absf(forward_speed) / tuning.steer_full_speed, 0.0, 1.0)
+	var reverse_sign: float = -1.0 if forward_speed < -tuning.reverse_steer_threshold else 1.0
 
 	var target_yaw_rate: float = 0.0
 	if _drifting:
@@ -390,10 +387,10 @@ func _reset_upright_in_place() -> void:
 	was_reset.emit()
 
 
-func _update_visuals(delta: float) -> void:
-	var steer_visual: float = _steer_input * 0.4
+func _update_visuals() -> void:
+	var steer_visual: float = _steer_input * tuning.visual_steer_angle
 	if _drifting:
-		steer_visual = _drift_direction * 0.45 + _steer_input * 0.15
+		steer_visual = _drift_direction * tuning.visual_drift_base_angle + _steer_input * tuning.visual_drift_steer_angle
 
 	for i: int in _wheel_meshes.size():
 		var mesh: Node3D = _wheel_meshes[i]
@@ -420,4 +417,3 @@ func _update_visuals(delta: float) -> void:
 		_drift_glow_mat.emission_energy_multiplier = 2.0 + float(_drift_level) * 0.5
 	else:
 		_drift_glow_mesh.visible = false
-	var _unused_delta: float = delta

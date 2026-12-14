@@ -4,6 +4,7 @@ extends Resource
 @export_group("Body")
 @export var mass: float = 120.0
 @export var center_of_mass_offset: Vector3 = Vector3(0.0, -0.25, 0.0)
+@export var wheel_radius: float = 0.32
 
 @export_group("Suspension")
 @export var rest_length: float = 0.55
@@ -22,18 +23,25 @@ extends Resource
 @export_group("Steering and Grip")
 @export var turn_speed: float = 2.4
 @export var turn_response: float = 10.0
+@export var steer_full_speed: float = 6.0
+@export var reverse_steer_threshold: float = 0.5
 @export var lateral_grip: float = 12.0
 @export var air_angular_damp: float = 4.0
+@export var visual_steer_angle: float = 0.4
+@export var visual_drift_base_angle: float = 0.45
+@export var visual_drift_steer_angle: float = 0.15
 
 @export_group("Hop and Drift")
 @export var hop_impulse: float = 2.8
 @export var hop_cooldown: float = 0.25
 @export var min_drift_speed: float = 10.0
+@export var drift_start_steer_threshold: float = 0.15
 @export var drift_lateral_grip: float = 4.2
 @export var drift_turn_speed: float = 2.6
 @export var drift_counter_steer_factor: float = 0.45
 @export var drift_into_turn_factor: float = 1.35
 @export var drift_charge_rate: float = 1.0
+@export var drift_charge_into_turn_bonus: float = 0.45
 
 @export_group("Drift Boost Levels")
 @export var drift_level_1_time: float = 0.6
@@ -48,6 +56,7 @@ extends Resource
 @export var boost_acceleration_multiplier: float = 1.8
 
 @export_group("Reset")
+@export var safe_surface_dot: float = 0.85
 @export var fall_reset_y: float = -12.0
 @export var flip_dot_threshold: float = 0.25
 @export var flip_reset_delay: float = 0.9
