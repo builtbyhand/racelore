@@ -24,6 +24,7 @@ func _run_all() -> void:
 	await _test_two_cars_unique_collision()
 	await _test_all_cars_load_and_drive()
 	await _test_car_quirks()
+	await _test_driver_nib()
 	await _test_five_minute_stability()
 
 	print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -606,5 +607,54 @@ func _test_five_minute_stability() -> void:
 
 	_assert_true(stable, "5-minute stability soak failed: %s" % fail_reason)
 	_assert_true(reset_count == 0, "expected 0 automatic resets in soak, got %d" % reset_count)
+	area.queue_free()
+	await _step_frames(2)
+
+
+func _test_driver_nib() -> void:
+	var area: Node3D = _spawn_area()
+	var car: Car = area.get_node("Car") as Car
+	await _step_frames(5)
+
+	var tuning_paths: Array[String] = [
+		"res://cars/buggy/buggy_tuning.tres",
+		"res://cars/teapot/teapot_tuning.tres",
+		"res://cars/sardine/sardine_tuning.tres",
+		"res://cars/loaf/loaf_tuning.tres",
+		"res://cars/comet/comet_tuning.tres",
+		"res://cars/beetle/beetle_tuning.tres",
+	]
+	for path: String in tuning_paths:
+		var t: CarTuning = load(path) as CarTuning
+		car.set_car_tuning(t)
+		await _step_frames(2)
+		var drv: Driver = car.get_driver()
+		_assert_true(drv != null, "%s: driver instance missing" % t.car_id)
+		if drv != null:
+			_assert_true(drv.position.distance_to(t.driver_seat_offset) < 0.005, "%s: driver seat offset mismatch" % t.car_id)
+			_assert_true(drv.get_head_pivot() != null and drv.get_head_pivot().get_child_count() > 0, "%s: driver head pivot empty" % t.car_id)
+			_assert_true(drv.get_arm_l_pivot() != null and drv.get_arm_l_pivot().get_child_count() > 0, "%s: driver arm_l pivot empty" % t.car_id)
+			_assert_true(drv.get_arm_r_pivot() != null and drv.get_arm_r_pivot().get_child_count() > 0, "%s: driver arm_r pivot empty" % t.car_id)
+
+	# Steering head turn + steering hands
+	var driver: Driver = car.get_driver()
+	car.set_controls(0.8, 0.0, 1.0, false)
+	await _step_frames(25)
+	_assert_true(driver.get_head_pivot().rotation.y > 0.15, "driver head should turn into left corner")
+	_assert_true(absf(driver.get_arm_l_pivot().rotation.x) > 0.10 and absf(driver.get_arm_r_pivot().rotation.x) > 0.10, "driver steering hands should rotate with wheel")
+
+	# Cheer animation
+	car.set_controls(0.0, 0.0, 0.0, false)
+	car.trigger_driver_cheer()
+	_assert_true(driver.is_cheering(), "driver should enter cheer state")
+	await _step_frames(30)
+	_assert_true(driver.get_arm_l_pivot().rotation.x > 0.45 and driver.get_arm_r_pivot().rotation.x > 0.45, "driver arms should raise on cheer")
+
+	# Hit reaction
+	car.trigger_driver_hit()
+	_assert_true(driver.is_hit_reacting(), "driver should enter hit reaction state")
+	await _step_frames(15)
+	_assert_true(driver.get_head_pivot().rotation.x < -0.10, "driver head should snap back on hit")
+
 	area.queue_free()
 	await _step_frames(2)
