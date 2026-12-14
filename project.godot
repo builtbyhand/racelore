@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Racelore"
-run/main_scene="res://tracks/test_area/test_area.tscn"
+run/main_scene="res://tracks/meadow_loop/meadow_loop.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/show_image=false
 config/icon=""
