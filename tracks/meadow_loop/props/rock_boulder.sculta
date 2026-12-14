@@ -1,0 +1,10 @@
+# Cartoon Meadow Boulder Cluster (Z-up, base at z=0)
+
+rock_main = sphere(1.2, segs=12) | scale(1.25, 0.95, 0.78) | move(0, 0, 0.62)
+  | add(sphere(0.75, segs=10) | scale(1.1, 1.0, 0.75) | move(1.05, 0.35, 0.40))
+  | mat("rock_warm", color=(0.56, 0.54, 0.50), roughness=0.85)
+  | smooth(30)
+
+moss_cap = sphere(0.78, segs=10) | scale(1.15, 0.85, 0.28) | move(-0.08, 0.05, 1.18)
+  | mat("moss_green", color=(0.30, 0.64, 0.26), roughness=0.75)
+  | smooth(45)

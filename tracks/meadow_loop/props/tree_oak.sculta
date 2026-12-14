@@ -1,0 +1,18 @@
+# Cartoon Oak Tree (Z-up, base at z=0)
+
+trunk = cone(0.45, 0.28, 2.8, segs=12) | move(0, 0, 1.4)
+  | add(cone(0.24, 0.12, 1.2, segs=10) | rot(0, 35, 0) | move(0.42, 0.0, 2.3))
+  | add(cone(0.22, 0.12, 1.1, segs=10) | rot(28, -28, 0) | move(-0.34, 0.24, 2.2))
+  | mat("bark_brown", color=(0.48, 0.28, 0.14), roughness=0.8)
+  | smooth(55)
+
+canopy_main = sphere(1.65, segs=18) | scale(1.05, 1.05, 0.88) | move(0, 0, 3.85)
+  | add(sphere(1.20, segs=16, at=(-0.95, 0.35, 3.35)))
+  | add(sphere(1.15, segs=16, at=(0.95, -0.25, 3.40)))
+  | add(sphere(1.10, segs=16, at=(0.15, 0.95, 3.30)))
+  | mat("leaf_green", color=(0.24, 0.68, 0.26), roughness=0.65)
+  | smooth(55)
+
+canopy_crown = sphere(1.05, segs=16) | scale(1.05, 1.05, 0.85) | move(0.0, 0.0, 4.75)
+  | mat("leaf_bright", color=(0.38, 0.80, 0.30), roughness=0.6)
+  | smooth(55)

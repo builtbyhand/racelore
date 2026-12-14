@@ -1,0 +1,14 @@
+# Cartoon Chevron Turn Sign (Z-up, facing -Y / +Y, base at z=0)
+
+post = cyl(0.10, 2.4, segs=10, at=(0, 0, 1.2))
+  | mat("wood_post", color=(0.48, 0.30, 0.16), roughness=0.75)
+  | smooth(55)
+
+board = box(1.5, 0.14, 1.2, at=(0, 0, 2.35)) | bevel(all, 0.04, segs=1)
+  | mat("sign_yellow", color=(0.98, 0.80, 0.14), roughness=0.4)
+  | smooth(45)
+
+chevron = extrude2d([(-0.42, 0.34), (0.05, 0.34), (0.42, 0.0), (0.05, -0.34), (-0.42, -0.34), (-0.05, 0.0)], -0.10, 0.10)
+  | rot(90, 0, 0) | move(0, 0, 2.35) | bevel(all, 0.01, segs=1)
+  | mat("sign_red", color=(0.90, 0.18, 0.14), roughness=0.45)
+  | smooth(45)

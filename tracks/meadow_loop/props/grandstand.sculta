@@ -1,0 +1,22 @@
+# Cartoon Spectator Grandstand (16m wide along X, Z-up, facing -Y, base at z=0)
+
+deck_base = box(16.0, 6.4, 1.4, at=(0, 0, 0.7)) | bevel(all, 0.1, segs=1)
+  | add(box(16.0, 4.4, 1.4, at=(0, 1.0, 2.1)) | bevel(all, 0.1, segs=1))
+  | add(box(16.0, 2.4, 1.4, at=(0, 2.0, 3.5)) | bevel(all, 0.1, segs=1))
+  | mat("wood_warm", color=(0.56, 0.36, 0.18), roughness=0.75)
+  | smooth(45)
+
+seats_blue = box(15.2, 1.2, 0.35, at=(0, -2.0, 1.55))
+  | add(box(15.2, 1.2, 0.35, at=(0, 0.0, 2.95)))
+  | add(box(15.2, 1.2, 0.35, at=(0, 2.0, 4.35)))
+  | mat("stand_blue", color=(0.20, 0.50, 0.86), roughness=0.5)
+  | smooth(45)
+
+roof_posts = cyl(0.22, 6.6, segs=12, at=(-7.4, 2.8, 3.3))
+  | add(cyl(0.22, 6.6, segs=12, at=(7.4, 2.8, 3.3)))
+  | mat("steel", color=(0.74, 0.78, 0.82), metallic=0.5, roughness=0.35)
+  | smooth(55)
+
+awning = box(16.6, 6.8, 0.45, at=(0, 0.4, 6.8), rot=(10, 0, 0)) | bevel(all, 0.08, segs=1)
+  | mat("awning_red", color=(0.90, 0.22, 0.18), roughness=0.5)
+  | smooth(45)

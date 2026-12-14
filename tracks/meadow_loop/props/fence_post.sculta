@@ -1,0 +1,11 @@
+# Cartoon Meadow Ranch Fence Segment (4m span along X, Z-up, base at z=0)
+
+posts = box(0.22, 0.22, 1.35, at=(-1.8, 0, 0.675)) | bevel(all, 0.03, segs=1)
+  | add(box(0.22, 0.22, 1.35, at=(1.8, 0, 0.675)) | bevel(all, 0.03, segs=1))
+  | mat("wood_dark", color=(0.48, 0.30, 0.16), roughness=0.75)
+  | smooth(45)
+
+rails = box(4.0, 0.10, 0.18, at=(0, 0, 1.05)) | bevel(all, 0.02, segs=1)
+  | add(box(4.0, 0.10, 0.18, at=(0, 0, 0.58)) | bevel(all, 0.02, segs=1))
+  | mat("fence_cream", color=(0.94, 0.90, 0.80), roughness=0.6)
+  | smooth(45)
