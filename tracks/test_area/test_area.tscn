@@ -25,7 +25,7 @@ size = Vector3(200, 2, 200)
 size = Vector3(200, 2, 200)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_wall_ns"]
-size = Vector3(204, 4, 2)
+size = Vector3(204, 8, 2)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall"]
 albedo_color = Color(0.85, 0.32, 0.28, 1)
@@ -33,14 +33,14 @@ roughness = 0.7
 
 [sub_resource type="BoxMesh" id="BoxMesh_wall_ns"]
 material = SubResource("StandardMaterial3D_wall")
-size = Vector3(204, 4, 2)
+size = Vector3(204, 8, 2)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_wall_ew"]
-size = Vector3(2, 4, 200)
+size = Vector3(2, 8, 200)
 
 [sub_resource type="BoxMesh" id="BoxMesh_wall_ew"]
 material = SubResource("StandardMaterial3D_wall")
-size = Vector3(2, 4, 200)
+size = Vector3(2, 8, 200)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ramp"]
 size = Vector3(10, 0.5, 14)
@@ -86,7 +86,7 @@ mesh = SubResource("BoxMesh_floor")
 [node name="Walls" type="Node3D" parent="."]
 
 [node name="WallNorth" type="StaticBody3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -101)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, -101)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/WallNorth"]
 shape = SubResource("BoxShape3D_wall_ns")
@@ -95,7 +95,7 @@ shape = SubResource("BoxShape3D_wall_ns")
 mesh = SubResource("BoxMesh_wall_ns")
 
 [node name="WallSouth" type="StaticBody3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 101)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 101)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/WallSouth"]
 shape = SubResource("BoxShape3D_wall_ns")
@@ -104,7 +104,7 @@ shape = SubResource("BoxShape3D_wall_ns")
 mesh = SubResource("BoxMesh_wall_ns")
 
 [node name="WallEast" type="StaticBody3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 101, 2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 101, 4, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/WallEast"]
 shape = SubResource("BoxShape3D_wall_ew")
@@ -113,7 +113,7 @@ shape = SubResource("BoxShape3D_wall_ew")
 mesh = SubResource("BoxMesh_wall_ew")
 
 [node name="WallWest" type="StaticBody3D" parent="Walls"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -101, 2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -101, 4, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Walls/WallWest"]
 shape = SubResource("BoxShape3D_wall_ew")
