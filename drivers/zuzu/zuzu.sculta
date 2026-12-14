@@ -1,0 +1,117 @@
+# Zuzu: moth astronomer with feathered antennae, glowing amber eyes, astronomer cloak & folded wings (Z-up, facing +Y)
+
+# Seated torso in starry indigo astronomer coat
+_pelvis = sphere(0.135, segs=18) | scale(1.10, 0.92, 0.72) | move(0, 0.0, 0.06)
+_chest = loft([
+  (0.06, [(-0.115, -0.085), (0.115, -0.085), (0.115, 0.085), (-0.115, 0.085)]),
+  (0.18, [(-0.135, -0.095), (0.135, -0.095), (0.135, 0.10), (-0.135, 0.10)]),
+  (0.29, [(-0.14, -0.085), (0.14, -0.085), (0.14, 0.095), (-0.14, 0.095)]),
+  (0.35, [(-0.08, -0.055), (0.08, -0.055), (0.08, 0.055), (-0.08, 0.055)])
+], segs=18)
+_thigh_l = tube([(-0.08, 0.03, 0.06), (-0.085, 0.21, 0.07)], r=0.052) | add(sphere(0.050, segs=12, at=(-0.085, 0.21, 0.07)))
+_thigh_r = _thigh_l | mirror(x)
+body_cloak = _pelvis | add(_chest) | add(_thigh_l) | add(_thigh_r)
+  | mat("astro_indigo", color=(0.24, 0.22, 0.56), roughness=0.5)
+  | smooth(55)
+
+_shin_l = tube([(-0.085, 0.21, 0.07), (-0.085, 0.27, -0.05)], r=0.042)
+  | add(sphere(0.048, segs=12) | scale(0.95, 1.3, 0.8) | move(-0.085, 0.29, -0.06))
+_shin_r = _shin_l | mirror(x)
+boots = _shin_l | add(_shin_r)
+  | mat("boot_dark", color=(0.18, 0.16, 0.26), roughness=0.65)
+  | smooth(55)
+
+# Fluffy cream moth neck ruff
+neck_fluff = torus(0.11, 0.045, segs=20, rings=10) | move(0, 0.0, 0.34)
+  | add(sphere(0.085, segs=14) | scale(0.95, 0.6, 1.15) | move(0, 0.06, 0.23))
+  | mat("moth_cream", color=(0.96, 0.93, 0.86), roughness=0.65)
+  | smooth(55)
+
+# Brass astronomer spyglass across chest
+spyglass = cyl(0.026, 0.26, segs=14, at=(0.02, 0.09, 0.22), rot=(0, 50, 0))
+  | add(cyl(0.034, 0.08, segs=14, at=(0.10, 0.09, 0.28), rot=(0, 50, 0)))
+  | mat("brass_gold", color=(0.94, 0.76, 0.24), metallic=0.6, roughness=0.3)
+  | smooth(55)
+
+# Folded moth wings behind shoulders (pivot at upper back, tagged tail_ so they flutter!)
+_wing_l = extrude2d([(-0.04, 0.28), (-0.22, 0.34), (-0.24, 0.12), (-0.08, 0.08)], -0.014, 0.014)
+  | rot(90, 0, 0) | move(0, -0.14, 0.02) | bevel(all, 0.005, segs=1)
+_wing_r = _wing_l | mirror(x)
+tail_wings = _wing_l | add(_wing_r)
+  | mat("wing_lavender", color=(0.64, 0.56, 0.88), roughness=0.5)
+  | smooth(55)
+  | pivot((0.0, -0.12, 0.16))
+
+tail_wing_spots = cyl(0.042, 0.034, segs=14, axis=y, at=(-0.15, -0.14, 0.23))
+  | add(cyl(0.042, 0.034, segs=14, axis=y, at=(0.15, -0.14, 0.23)))
+  | mat("eye_amber", color=(0.98, 0.78, 0.22), emissive=(0.95, 0.72, 0.18), emissive_strength=0.4)
+  | smooth(55)
+  | pivot((0.0, -0.12, 0.16))
+
+# Rounded moth head, oversized amber eyes, and big feathered antennae (pivot (0, 0, 0.35))
+head_base = sphere(0.185, segs=22) | scale(1.06, 0.96, 0.92) | move(0, 0.01, 0.52)
+  | mat("wing_lavender", color=(0.64, 0.56, 0.88), roughness=0.55)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+head_face_tuft = sphere(0.11, segs=16) | scale(1.1, 0.7, 0.75) | move(0, 0.09, 0.44)
+  | mat("moth_cream", color=(0.96, 0.93, 0.86), roughness=0.6)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+# Oversized glowing amber compound moth eyes + pupils
+head_eyes = sphere(0.068, segs=18) | scale(0.92, 0.75, 1.18) | move(-0.095, 0.155, 0.54)
+  | add(sphere(0.068, segs=18) | scale(0.92, 0.75, 1.18) | move(0.095, 0.155, 0.54))
+  | mat("eye_amber", color=(0.98, 0.78, 0.22), emissive=(0.95, 0.72, 0.18), emissive_strength=0.45)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+head_pupils = sphere(0.026, segs=12, at=(-0.098, 0.198, 0.545))
+  | add(sphere(0.026, segs=12, at=(0.098, 0.198, 0.545)))
+  | mat("pupil_dark", color=(0.14, 0.10, 0.22), roughness=0.25)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+# Feathered moth antennae
+_ant_stalk_l = tube([(-0.07, 0.04, 0.66), (-0.16, 0.08, 0.78), (-0.24, 0.12, 0.86)], r=0.016)
+_ant_feathers_l = [box(0.075, 0.018, 0.016, at=(-0.11 - i * 0.028, 0.06 + i * 0.015, 0.72 + i * 0.032), rot=(0, -32, 0)) | bevel(all, 0.004, segs=1) for i in range(4)]
+_ant_l = _ant_stalk_l | add(_ant_feathers_l)
+_ant_r = _ant_l | mirror(x)
+head_antennae = _ant_l | add(_ant_r)
+  | mat("moth_cream", color=(0.96, 0.93, 0.86), roughness=0.55)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+# Astronomer headband with gold star pin
+head_band = torus(0.155, 0.024, segs=20, rings=8) | rot(-10, 0, 0) | move(0, 0.01, 0.63)
+  | mat("astro_indigo", color=(0.24, 0.22, 0.56), roughness=0.5)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+head_star = cyl(0.032, 0.022, segs=5, axis=y, at=(0, 0.15, 0.62))
+  | mat("brass_gold", color=(0.94, 0.76, 0.24), metallic=0.55, roughness=0.3)
+  | smooth(55)
+  | pivot((0, 0, 0.35))
+
+# Arms from shoulders (+/-0.15, 0, 0.28) to steering wheel grips (+/-0.13, 0.31, 0.25)
+arm_l_sleeve = tube([(-0.15, 0.0, 0.28), (-0.16, 0.15, 0.24), (-0.13, 0.27, 0.25)], r=0.042)
+  | add(sphere(0.044, segs=12, at=(-0.15, 0.0, 0.28)))
+  | mat("astro_indigo", color=(0.24, 0.22, 0.56), roughness=0.5)
+  | smooth(55)
+  | pivot((-0.15, 0.0, 0.28))
+
+arm_l_paw = sphere(0.044, segs=14, at=(-0.13, 0.31, 0.25))
+  | mat("moth_cream", color=(0.96, 0.93, 0.86), roughness=0.6)
+  | smooth(55)
+  | pivot((-0.15, 0.0, 0.28))
+
+arm_r_sleeve = tube([(0.15, 0.0, 0.28), (0.16, 0.15, 0.24), (0.13, 0.27, 0.25)], r=0.042)
+  | add(sphere(0.044, segs=12, at=(0.15, 0.0, 0.28)))
+  | mat("astro_indigo", color=(0.24, 0.22, 0.56), roughness=0.5)
+  | smooth(55)
+  | pivot((0.15, 0.0, 0.28))
+
+arm_r_paw = sphere(0.044, segs=14, at=(0.13, 0.31, 0.25))
+  | mat("moth_cream", color=(0.96, 0.93, 0.86), roughness=0.6)
+  | smooth(55)
+  | pivot((0.15, 0.0, 0.28))
