@@ -25,6 +25,8 @@ func _run_all() -> void:
 	await _test_all_cars_load_and_drive()
 	await _test_car_quirks()
 	await _test_driver_nib()
+	await _test_meadow_loop_layout_and_terrain()
+	await _test_meadow_loop_full_lap()
 	await _test_five_minute_stability()
 
 	print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -706,4 +708,128 @@ func _test_driver_nib() -> void:
 	_assert_true(driver.get_head_pivot().rotation.x < -0.10, "driver head should snap back on hit")
 
 	area.queue_free()
+	await _step_frames(2)
+
+
+func _test_meadow_loop_layout_and_terrain() -> void:
+	var track_scene: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
+	var track: Node3D = track_scene.instantiate() as Node3D
+	root.add_child(track)
+	await _step_frames(5)
+
+	var length: float = track.get_track_length()
+	_assert_true(length >= 1400.0 and length <= 2500.0, "meadow loop length should be 1400..2500m (got %.1f)" % length)
+	var terrain: Terrain3D = track.get_terrain()
+	_assert_true(terrain != null, "meadow loop Terrain3D missing")
+
+	var samples: Array[Transform3D] = track.get_road_samples()
+	_assert_true(samples.size() > 400, "meadow loop should have >400 road samples")
+	var poked_through: bool = false
+	var poke_info: String = ""
+	if terrain != null:
+		for i: int in samples.size():
+			var p: Vector3 = samples[i].origin
+			var th: float = terrain.data.get_height(p)
+			if th >= p.y - 0.15:
+				poked_through = true
+				poke_info = "sample %d at %s has terrain %.2f >= road %.2f" % [i, str(p), th, p.y]
+				break
+	_assert_true(not poked_through, "terrain poked through road: %s" % poke_info)
+
+	track.queue_free()
+	await _step_frames(2)
+
+
+func _test_meadow_loop_full_lap() -> void:
+	var track_scene: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
+	var track: Node3D = track_scene.instantiate() as Node3D
+	root.add_child(track)
+	var car: Car = track.get_node("Car") as Car
+	car.use_player_input = false
+	await _step_frames(5)
+
+	var reset_count: int = 0
+	car.was_reset.connect(func() -> void: reset_count += 1)
+
+	var curve: Curve3D = track.get_road_curve()
+	var samples: Array[Transform3D] = track.get_road_samples()
+	var n: int = samples.size()
+	var track_len: float = track.get_track_length()
+
+	Engine.physics_ticks_per_second = 60
+	Engine.time_scale = 1.0
+	Engine.max_physics_steps_per_frame = 8
+
+	var completed_lap: bool = false
+	var fail_reason: String = ""
+	var passed_halfway: bool = false
+	var lap_time: float = 0.0
+	var last_check_pos: Vector3 = car.global_position
+	var closest_idx: int = 0
+	var init_d2: float = 1e9
+	for idx: int in n:
+		var d2: float = car.global_position.distance_squared_to(samples[idx].origin)
+		if d2 < init_d2:
+			init_d2 = d2
+			closest_idx = idx
+
+	# Drive up to 105s (6300 ticks) at 60Hz
+	for frame: int in 6300:
+		var pos: Vector3 = car.global_position
+		var best_d2: float = 1e9
+		var base_idx: int = closest_idx
+		for off: int in range(-12, 24):
+			var idx: int = (base_idx + off + n) % n
+			var d2: float = pos.distance_squared_to(samples[idx].origin)
+			if d2 < best_d2:
+				best_d2 = d2
+				closest_idx = idx
+
+		var target_idx: int = (closest_idx + 10) % n
+		var target_pos: Vector3 = samples[target_idx].origin
+		var to_target: Vector3 = target_pos - pos
+		to_target.y = 0.0
+		var fwd: Vector3 = -car.global_basis.z
+		fwd.y = 0.0
+		var steer_cmd: float = 0.0
+		if to_target.length_squared() > 0.01 and fwd.length_squared() > 0.01:
+			var angle: float = fwd.normalized().signed_angle_to(to_target.normalized(), Vector3.UP)
+			steer_cmd = clampf(angle * 2.4, -1.0, 1.0)
+		car.set_controls(1.0, 0.0, steer_cmd, false)
+		await physics_frame
+
+		pos = car.global_position
+		if pos.y < -3.0:
+			fail_reason = "fell below map at frame %d" % frame
+			break
+		if absf(pos.x) > 420.0 or absf(pos.z) > 420.0:
+			fail_reason = "left map at frame %d (%s)" % [frame, str(pos)]
+			break
+		if reset_count > 0:
+			fail_reason = "unexpected automatic reset at frame %d" % frame
+			break
+		if frame > 0 and frame % 180 == 0:
+			if pos.distance_to(last_check_pos) < 2.0:
+				fail_reason = "car stuck at frame %d (%s)" % [frame, str(pos)]
+				break
+			last_check_pos = pos
+
+		var offset_along: float = curve.get_closest_offset(pos)
+		if offset_along > track_len * 0.45 and offset_along < track_len * 0.65:
+			passed_halfway = true
+		if passed_halfway and offset_along < 45.0 and frame > 1200:
+			completed_lap = true
+			lap_time = float(frame) / 60.0
+			break
+
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = 60
+	Engine.max_physics_steps_per_frame = 8
+
+	print("MEADOW LOOP BUGGY LAP TIME: %.2f s" % lap_time)
+	_assert_true(fail_reason == "", "meadow loop full lap stability failed: %s" % fail_reason)
+	_assert_true(completed_lap, "buggy did not complete full meadow loop lap")
+	_assert_true(lap_time >= 60.0 and lap_time <= 90.0, "meadow loop buggy lap time (%.2fs) outside 60..90s" % lap_time)
+
+	track.queue_free()
 	await _step_frames(2)
