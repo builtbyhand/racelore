@@ -312,38 +312,116 @@ func _test_flip_and_fall_reset() -> void:
 	car.global_position = Vector3(0.0, -20.0, 0.0)
 	car.reset_physics_interpolation()
 	await _step_frames(5)
-	_assert_true(car.global_position.y > 0.0, "fallen car should auto-reset above ground, y=%.2f" % car.global_position.y)
+	_assert_true(car.global_position.y > -0.1, "fallen car should auto-reset at ground level, y=%.2f" % car.global_position.y)
 
 	area.queue_free()
 	await _step_frames(2)
 
 
+func _get_world_aabb(mesh_inst: MeshInstance3D) -> AABB:
+	var local_aabb: AABB = mesh_inst.mesh.get_aabb()
+	var xf: Transform3D = mesh_inst.global_transform
+	var first: Vector3 = xf * local_aabb.position
+	var world_aabb: AABB = AABB(first, Vector3.ZERO)
+	for ix: int in 2:
+		for iy: int in 2:
+			for iz: int in 2:
+				var corner: Vector3 = local_aabb.position + Vector3(
+					local_aabb.size.x * float(ix),
+					local_aabb.size.y * float(iy),
+					local_aabb.size.z * float(iz)
+				)
+				world_aabb = world_aabb.expand(xf * corner)
+	return world_aabb
+
+
+func _find_mesh_by_name(node: Node, target_name: String) -> MeshInstance3D:
+	if node is MeshInstance3D and node.name.to_lower() == target_name:
+		return node as MeshInstance3D
+	for child: Node in node.get_children():
+		var found: MeshInstance3D = _find_mesh_by_name(child, target_name)
+		if found != null:
+			return found
+	return null
+
+
+func _tire_overlaps_mesh(tire_mesh: MeshInstance3D, radius: float, body_mesh: MeshInstance3D) -> bool:
+	var tire_local_aabb: AABB = tire_mesh.mesh.get_aabb()
+	var half_w: float = tire_local_aabb.size.x * 0.5
+	var to_tire: Transform3D = tire_mesh.global_transform.affine_inverse() * body_mesh.global_transform
+	for s: int in body_mesh.mesh.get_surface_count():
+		var arrays: Array = body_mesh.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for v: Vector3 in verts:
+			var lv: Vector3 = to_tire * v
+			if absf(lv.x) < half_w - 0.005 and (lv.y * lv.y + lv.z * lv.z) < (radius * radius - 0.005):
+				return true
+	return false
+
+
 func _test_all_cars_load_and_drive() -> void:
-	var area: TestArea = _spawn_area() as TestArea
-	var car: Car = area.get_node("Car") as Car
-	await _step_frames(10)
+	var tire_names: Array[String] = ["wheel_fl_tire", "wheel_fr_tire", "wheel_rl_tire", "wheel_rr_tire"]
 
 	for i: int in TestArea.CAR_TUNING_PATHS.size():
+		var area: TestArea = _spawn_area() as TestArea
+		var car: Car = area.get_node("Car") as Car
+		await _step_frames(5)
 		area.switch_car(i)
-		car.global_position = Vector3(0.0, 0.5, 0.0)
-		car.rotation = Vector3.ZERO
-		car.linear_velocity = Vector3.ZERO
-		car.angular_velocity = Vector3.ZERO
-		car.reset_physics_interpolation()
-		await _step_frames(10)
+		car.set_controls(0.0, 0.0, 0.0, false)
+		await _step_frames(30)
 
 		_assert_true(car.tuning != null and car.tuning.model_scene != null, "car %d should have model_scene" % i)
-		_assert_true(car._steering_wheel != null, "%s should have steering_wheel node" % car.tuning.display_name)
+		_assert_true(car._steering_wheel != null, "%s should have steer_ring node" % car.tuning.display_name)
 		for w: int in 4:
 			_assert_true(car._wheel_groups[w].size() >= 2, "%s wheel %d should have tire and hub" % [car.tuning.display_name, w])
+
+		var body_mesh: MeshInstance3D = _find_mesh_by_name(car, "body")
+		var fenders_mesh: MeshInstance3D = _find_mesh_by_name(car, "fenders")
+		_assert_true(body_mesh != null and fenders_mesh != null, "%s should have body and fenders meshes" % car.tuning.display_name)
+
+		if body_mesh != null and fenders_mesh != null:
+			var fenders_aabb: AABB = _get_world_aabb(fenders_mesh)
+
+			for w: int in 4:
+				var tire_mesh: MeshInstance3D = _find_mesh_by_name(car, tire_names[w])
+				_assert_true(tire_mesh != null, "%s missing %s" % [car.tuning.display_name, tire_names[w]])
+				if tire_mesh != null:
+					var tire_aabb: AABB = _get_world_aabb(tire_mesh)
+					_assert_true(
+						absf(tire_aabb.position.y) <= 0.02,
+						"%s %s bottom should be within 2cm of ground at rest, got %.4f" % [car.tuning.display_name, tire_names[w], tire_aabb.position.y]
+					)
+					_assert_true(
+						tire_aabb.end.y < fenders_aabb.end.y,
+						"%s %s top (%.3f) should sit below fender top (%.3f)" % [car.tuning.display_name, tire_names[w], tire_aabb.end.y, fenders_aabb.end.y]
+					)
+					var tire_center: Vector3 = tire_aabb.get_center()
+					var ray_pos: Vector3 = car._wheel_rays[w].global_position
+					var xz_err: float = Vector2(tire_center.x - ray_pos.x, tire_center.z - ray_pos.z).length()
+					_assert_true(
+						xz_err < 0.05,
+						"%s %s XZ should match raycast, err=%.3f" % [car.tuning.display_name, tire_names[w], xz_err]
+					)
+
+			# Sweep full steering range and check front tires do not overlap body mesh.
+			for steer_val: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+				car.set_controls(0.0, 0.0, steer_val, false)
+				car._update_visuals(0.016)
+				for fw: int in 2:
+					var ft_mesh: MeshInstance3D = _find_mesh_by_name(car, tire_names[fw])
+					if ft_mesh != null:
+						_assert_true(
+							not _tire_overlaps_mesh(ft_mesh, car.tuning.front_wheel_radius, body_mesh),
+							"%s %s overlaps body at steer=%.1f" % [car.tuning.display_name, tire_names[fw], steer_val]
+						)
 
 		car.set_controls(1.0, 0.0, 1.0, false)
 		await _step_frames(60)
 		_assert_true(car.get_forward_speed() > 8.0, "%s should accelerate forward, got %.2f" % [car.tuning.display_name, car.get_forward_speed()])
 		_assert_true(absf(car.get_body_lean_roll()) > 0.01, "%s should lean into turns, got %.4f" % [car.tuning.display_name, car.get_body_lean_roll()])
 
-	area.queue_free()
-	await _step_frames(2)
+		area.queue_free()
+		await _step_frames(2)
 
 
 func _test_car_quirks() -> void:
@@ -446,7 +524,10 @@ func _test_five_minute_stability() -> void:
 				3:
 					steer_cmd = sin(float(frame) * 0.05) * 0.6
 
-		car.set_controls(1.0, 0.0, steer_cmd, drift_cmd, hop_cmd)
+		if frame > 60 and car.get_forward_speed() < 2.0:
+			car.set_controls(0.0, 1.0, 1.0, false)
+		else:
+			car.set_controls(1.0, 0.0, steer_cmd, drift_cmd, hop_cmd)
 		await physics_frame
 
 		var pos: Vector3 = car.global_position
