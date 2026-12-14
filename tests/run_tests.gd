@@ -655,6 +655,35 @@ func _test_driver_nib() -> void:
 				_assert_true(drv.get_arm_l_pivot() != null and drv.get_arm_l_pivot().get_child_count() > 0, "%s + %s: arm_l pivot empty" % [p.driver_id, t.car_id])
 				_assert_true(drv.get_arm_r_pivot() != null and drv.get_arm_r_pivot().get_child_count() > 0, "%s + %s: arm_r pivot empty" % [p.driver_id, t.car_id])
 
+	# Verify no driver's horns, ears, or antennae pass through Buggy roll cage
+	car.set_car_tuning(tunings[0])
+	var cage_node: MeshInstance3D = car.find_child("roll_cage", true, false) as MeshInstance3D
+	_assert_true(cage_node != null, "buggy: roll_cage mesh missing")
+	if cage_node != null:
+		var body_pivot: Node3D = car.get_node("VisualRoot/BodyPivot") as Node3D
+		var cage_aabb: AABB = cage_node.get_aabb()
+		var cage_inner_top_y: float = (cage_node.transform * Vector3(0.0, cage_aabb.end.y, 0.0)).y - 0.08
+		var cage_inner_half_x: float = cage_aabb.size.x * 0.5 - 0.08
+		for p: DriverProfile in profiles:
+			car.set_driver_profile(p)
+			await _step_frames(1)
+			var drv: Driver = car.get_driver()
+			var head_pivot: Node3D = drv.get_head_pivot()
+			var max_head_y: float = -999.0
+			var max_head_x: float = 0.0
+			for child: Node in head_pivot.get_children():
+				if child is MeshInstance3D and (child as MeshInstance3D).mesh != null:
+					var mi: MeshInstance3D = child as MeshInstance3D
+					var to_pivot: Transform3D = body_pivot.global_transform.affine_inverse() * mi.global_transform
+					for s_idx: int in mi.mesh.get_surface_count():
+						var verts: PackedVector3Array = mi.mesh.surface_get_arrays(s_idx)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+						for v: Vector3 in verts:
+							var pv: Vector3 = to_pivot * v
+							max_head_y = maxf(max_head_y, pv.y)
+							max_head_x = maxf(max_head_x, absf(pv.x))
+			_assert_true(max_head_y < cage_inner_top_y, "%s: head/horns/ears (y=%.3f) pass through buggy roll cage top (%.3f)" % [p.driver_id, max_head_y, cage_inner_top_y])
+			_assert_true(max_head_x < cage_inner_half_x, "%s: head/horns/ears (|x|=%.3f) pass through buggy roll cage side (%.3f)" % [p.driver_id, max_head_x, cage_inner_half_x])
+
 	# Steering head turn + steering hands, cheer, hit reaction
 	car.set_car_tuning(tunings[0])
 	car.set_driver_profile(profiles[0])
