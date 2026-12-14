@@ -1,0 +1,121 @@
+# Brom: big burly yak mechanic, seated, Z-up, facing +Y
+
+# Broad barrel torso & denim mechanic overalls
+_pelvis = sphere(0.165, segs=20) | scale(1.18, 0.95, 0.72) | move(0, 0.0, 0.06)
+_chest = loft([
+  (0.06, [(-0.15, -0.11), (0.15, -0.11), (0.15, 0.11), (-0.15, 0.11)]),
+  (0.20, [(-0.18, -0.12), (0.18, -0.12), (0.18, 0.13), (-0.18, 0.13)]),
+  (0.32, [(-0.19, -0.11), (0.19, -0.11), (0.19, 0.12), (-0.19, 0.12)]),
+  (0.38, [(-0.10, -0.07), (0.10, -0.07), (0.10, 0.07), (-0.10, 0.07)])
+], segs=20)
+_thigh_l = tube([(-0.09, 0.03, 0.06), (-0.10, 0.22, 0.07)], r=0.068) | add(sphere(0.066, segs=12, at=(-0.10, 0.22, 0.07)))
+_thigh_r = _thigh_l | mirror(x)
+body_overalls = _pelvis | add(_chest) | add(_thigh_l) | add(_thigh_r)
+  | mat("denim_blue", color=(0.18, 0.32, 0.54), roughness=0.65)
+  | smooth(55)
+
+_shin_l = tube([(-0.10, 0.22, 0.07), (-0.10, 0.28, -0.05)], r=0.056)
+  | add(sphere(0.060, segs=12) | scale(1.0, 1.35, 0.85) | move(-0.10, 0.30, -0.06))
+_shin_r = _shin_l | mirror(x)
+boots = _shin_l | add(_shin_r)
+  | mat("boot_dark", color=(0.18, 0.16, 0.16), roughness=0.75)
+  | smooth(55)
+
+# Shaggy yak shoulder ruff + red mechanic bandana
+shoulder_ruff = sphere(0.18, segs=18) | scale(1.15, 0.78, 0.52) | move(0, -0.02, 0.32)
+  | mat("yak_brown", color=(0.32, 0.20, 0.14), roughness=0.7)
+  | smooth(55)
+
+bandana = torus(0.115, 0.035, segs=20, rings=10) | move(0, 0.0, 0.37)
+  | mat("scarf_red", color=(0.86, 0.22, 0.16), roughness=0.6)
+  | smooth(55)
+
+# Mechanic wrench strapped across back
+wrench = box(0.045, 0.024, 0.34, at=(0.06, -0.14, 0.24), rot=(0, -32, 0)) | bevel(all, 0.006, segs=1)
+  | add(torus(0.042, 0.012, segs=14, rings=6) | rot(90, 0, 0) | move(0.15, -0.14, 0.39))
+  | mat("wrench_steel", color=(0.76, 0.80, 0.84), metallic=0.65, roughness=0.35)
+  | smooth(55)
+
+# Yak tail tucked beside right hip
+tail_main = tube([(0.0, -0.12, 0.10), (0.15, -0.16, 0.12), (0.19, -0.18, 0.22)], r=0.032)
+  | mat("yak_brown", color=(0.32, 0.20, 0.14), roughness=0.7)
+  | smooth(55)
+  | pivot((0.0, -0.12, 0.10))
+
+# Big square yak head, curved horns, nose ring & forehead goggles (pivot (0, 0, 0.38))
+_skull = sphere(0.21, segs=22) | scale(1.12, 1.02, 0.96) | move(0, 0.01, 0.57)
+_shag_bangs = sphere(0.14, segs=16) | scale(1.25, 0.75, 0.55) | move(0, 0.09, 0.72)
+head_fur = _skull | add(_shag_bangs)
+  | mat("yak_brown", color=(0.32, 0.20, 0.14), roughness=0.7)
+  | smooth(55)
+  | pivot((0, 0, 0.38))
+
+_muzzle = box(0.24, 0.18, 0.16, at=(0, 0.20, 0.51)) | bevel(all, 0.05, segs=2)
+_beard = cone(0.08, 0.02, 0.12, segs=14) | rot(180, 0, 0) | move(0, 0.18, 0.41)
+head_muzzle = _muzzle | add(_beard)
+  | mat("yak_tan", color=(0.74, 0.56, 0.38), roughness=0.6)
+  | smooth(55)
+  | pivot((0, 0, 0.38))
+
+# Wide sweeping yak horns
+_horn_l = loft([
+  (0.68, [(-0.18, -0.02), (-0.12, -0.02), (-0.12, 0.05), (-0.18, 0.05)]),
+  (0.74, [(-0.34, 0.01), (-0.28, 0.01), (-0.28, 0.07), (-0.34, 0.07)]),
+  (0.88, [(-0.36, 0.08), (-0.32, 0.08), (-0.32, 0.12), (-0.36, 0.12)]),
+  (0.95, [(-0.30, 0.13), (-0.28, 0.13), (-0.28, 0.15), (-0.30, 0.15)])
+], segs=14)
+_horn_r = _horn_l | mirror(x)
+head_horns = _horn_l | add(_horn_r)
+  | mat("horn_ivory", color=(0.95, 0.90, 0.76), roughness=0.4)
+  | smooth(55)
+  | pivot((0, 0, 0.38))
+
+# Brass nose ring & goggle rims
+_nose_ring = torus(0.036, 0.010, segs=16, rings=8) | rot(75, 0, 0) | move(0, 0.28, 0.47)
+_gog_l = torus(0.055, 0.014, segs=16, rings=8) | rot(75, 0, 0) | move(-0.085, 0.19, 0.69)
+_gog_r = _gog_l | mirror(x)
+head_brass = _nose_ring | add(_gog_l) | add(_gog_r)
+  | mat("brass_gold", color=(0.94, 0.74, 0.24), metallic=0.55, roughness=0.32)
+  | smooth(55)
+  | pivot((0, 0, 0.38))
+
+head_goggle_lens = cyl(0.045, 0.02, segs=14, axis=y, at=(-0.085, 0.195, 0.69))
+  | add(cyl(0.045, 0.02, segs=14, axis=y, at=(0.085, 0.195, 0.69)))
+  | mat("lens_cyan", color=(0.35, 0.85, 0.95), roughness=0.2)
+  | smooth(55)
+  | pivot((0, 0, 0.38))
+
+head_eyes = sphere(0.044, segs=14, at=(-0.085, 0.19, 0.60))
+  | add(sphere(0.044, segs=14, at=(0.085, 0.19, 0.60)))
+  | mat("eye_white", color=(0.98, 0.98, 0.98), roughness=0.25)
+  | smooth(55)
+  | pivot((0, 0, 0.38))
+
+head_pupils = sphere(0.024, segs=12, at=(-0.085, 0.222, 0.60))
+  | add(sphere(0.024, segs=12, at=(0.085, 0.222, 0.60)))
+  | mat("pupil_dark", color=(0.10, 0.10, 0.12), roughness=0.3)
+  | smooth(55)
+  | pivot((0, 0, 0.38))
+
+# Thick arms reaching from wide shoulders (+/-0.20, 0, 0.31) to wheel grips (+/-0.14, 0.31, 0.25)
+arm_l_sleeve = tube([(-0.20, 0.0, 0.31), (-0.21, 0.15, 0.26), (-0.14, 0.27, 0.25)], r=0.056)
+  | add(sphere(0.058, segs=12, at=(-0.20, 0.0, 0.31)))
+  | mat("yak_brown", color=(0.32, 0.20, 0.14), roughness=0.7)
+  | smooth(55)
+  | pivot((-0.20, 0.0, 0.31))
+
+arm_l_paw = sphere(0.054, segs=14, at=(-0.14, 0.31, 0.25))
+  | mat("glove_dark", color=(0.20, 0.18, 0.20), roughness=0.65)
+  | smooth(55)
+  | pivot((-0.20, 0.0, 0.31))
+
+arm_r_sleeve = tube([(0.20, 0.0, 0.31), (0.21, 0.15, 0.26), (0.14, 0.27, 0.25)], r=0.056)
+  | add(sphere(0.058, segs=12, at=(0.20, 0.0, 0.31)))
+  | mat("yak_brown", color=(0.32, 0.20, 0.14), roughness=0.7)
+  | smooth(55)
+  | pivot((0.20, 0.0, 0.31))
+
+arm_r_paw = sphere(0.054, segs=14, at=(0.14, 0.31, 0.25))
+  | mat("glove_dark", color=(0.20, 0.18, 0.20), roughness=0.65)
+  | smooth(55)
+  | pivot((0.20, 0.0, 0.31))
