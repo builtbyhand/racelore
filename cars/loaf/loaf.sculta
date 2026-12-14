@@ -1,0 +1,117 @@
+# Loaf: chunky rounded bread-loaf racer with puffy crust crown and scored top (Z-up, facing +Y)
+
+fr = 0.32
+fw = 0.28
+fx = 0.80
+fy = 0.82
+
+rr = 0.34
+rw = 0.30
+rx = 0.82
+ry = -0.82
+
+def make_tire(r, w, cx, cy, cz) = cyl(r, w, segs=24, axis=x, at=(cx, cy, cz))
+  | bevel(outer_rim, 0.045, segs=2)
+  | cut(cyl(r * 0.56, w + 0.08, segs=20, axis=x, at=(cx, cy, cz)))
+  | mat("tire", color=(0.14, 0.15, 0.18), roughness=0.85)
+  | pivot((cx, cy, cz))
+
+def make_hub(r, w, cx, cy, cz, side) = cyl(r * 0.58, w * 0.65, segs=20, axis=x, at=(cx, cy, cz))
+  | add(cyl(r * 0.24, w * 0.95, segs=12, axis=x, at=(cx + side * 0.02, cy, cz)))
+  | add([box(w * 0.75, r * 0.14, r * 0.42, at=(cx + side * 0.03, cy + r * 0.28 * cos(2 * pi * i / 5), cz + r * 0.28 * sin(2 * pi * i / 5)), rot=(i * 72, 0, 0)) for i in range(5)])
+  | mat("hub", color=(0.94, 0.86, 0.68), metallic=0.3, roughness=0.45)
+  | pivot((cx, cy, cz))
+
+wheel_fl_tire = make_tire(fr, fw, -fx, fy, fr)
+wheel_fl_hub = make_hub(fr, fw, -fx, fy, fr, -1)
+wheel_fr_tire = make_tire(fr, fw, fx, fy, fr)
+wheel_fr_hub = make_hub(fr, fw, fx, fy, fr, 1)
+
+wheel_rl_tire = make_tire(rr, rw, -rx, ry, rr)
+wheel_rl_hub = make_hub(rr, rw, -rx, ry, rr, -1)
+wheel_rr_tire = make_tire(rr, rw, rx, ry, rr)
+wheel_rr_hub = make_hub(rr, rw, rx, ry, rr, 1)
+
+# Rounded puffy bread-loaf hull with open cockpit cutout
+_cockpit_cut = loft([
+  (0.40, [(-0.34, -0.34), (0.34, -0.34), (0.36, 0.32), (-0.36, 0.32)]),
+  (1.22, [(-0.42, -0.44), (0.42, -0.44), (0.44, 0.40), (-0.44, 0.40)])
+], segs=20)
+
+_loaf_hull = loft([
+  (0.20, [(-0.46, 1.18), (0.46, 1.18), (0.58, 0.86), (0.60, -0.86), (0.46, -1.18), (-0.46, -1.18), (-0.60, -0.86), (-0.58, 0.86)]),
+  (0.56, [(-0.54, 1.24), (0.54, 1.24), (0.66, 0.90), (0.68, -0.90), (0.54, -1.24), (-0.54, -1.24), (-0.68, -0.90), (-0.66, 0.90)]),
+  (0.88, [(-0.50, 1.16), (0.50, 1.16), (0.62, 0.82), (0.64, -0.82), (0.50, -1.16), (-0.50, -1.16), (-0.64, -0.82), (-0.62, 0.82)]),
+  (1.06, [(-0.38, 0.98), (0.38, 0.98), (0.48, 0.68), (0.50, -0.68), (0.38, -0.98), (-0.38, -0.98), (-0.50, -0.68), (-0.48, 0.68)])
+], segs=24) | cut(_cockpit_cut)
+
+body = _loaf_hull
+  | mat("crust_golden", color=(0.82, 0.52, 0.22), roughness=0.6)
+
+# Cream bread-crumb side belt & scored crust ridges on front/rear crown
+_belt_l = box(0.08, 1.88, 0.20, at=(-0.63, 0.0, 0.46)) | bevel(all, 0.03, segs=1)
+_belt_r = _belt_l | mirror(x)
+crumb_trim = _belt_l | add(_belt_r)
+  | add(box(0.52, 0.14, 0.08, at=(0, 0.72, 1.07), rot=(0, 0, 18)) | bevel(all, 0.025, segs=1))
+  | add(box(0.52, 0.14, 0.08, at=(0, -0.76, 1.07), rot=(0, 0, -18)) | bevel(all, 0.025, segs=1))
+  | mat("crumb_cream", color=(0.98, 0.90, 0.68), roughness=0.55)
+
+# Cockpit tub, seat, steering column & wheel
+cockpit_tub = box(0.66, 0.74, 0.10, at=(0, -0.02, 0.36)) | bevel(all, 0.02, segs=1)
+  | mat("charcoal", color=(0.18, 0.19, 0.22), roughness=0.8)
+
+seat = box(0.44, 0.36, 0.10, at=(0, -0.14, 0.45)) | bevel(all, 0.03, segs=2)
+  | add(box(0.42, 0.10, 0.46, at=(0, -0.32, 0.66), rot=(-12, 0, 0)) | bevel(all, 0.03, segs=2))
+  | mat("seat_brown", color=(0.42, 0.24, 0.14), roughness=0.75)
+
+steering_column = cyl(0.032, 0.24, segs=12, at=(0, 0.28, 0.70), rot=(60, 0, 0))
+  | mat("charcoal", color=(0.18, 0.19, 0.22), roughness=0.7)
+
+steering_wheel = torus(0.14, 0.024, segs=20, rings=10)
+  | add(cyl(0.045, 0.04, segs=12))
+  | add(box(0.24, 0.026, 0.02, at=(0, 0, 0)))
+  | add(box(0.026, 0.12, 0.02, at=(0, -0.06, 0)))
+  | rot(60, 0, 0)
+  | move(0, 0.18, 0.76)
+  | mat("steering", color=(0.16, 0.17, 0.20), roughness=0.6)
+  | pivot((0, 0.18, 0.76))
+
+# Curved fenders & heavy axles
+_arch_r = extrude2d([
+  (-0.33, 0.54), (-0.21, 0.69), (0.0, 0.75), (0.21, 0.69), (0.33, 0.54),
+  (0.27, 0.49), (0.17, 0.62), (0.0, 0.67), (-0.17, 0.62), (-0.27, 0.49)
+], -0.14, 0.14) | rot(90, 0, 90) | bevel(all, 0.006, segs=1)
+_arch_f = extrude2d([
+  (-0.31, 0.50), (-0.19, 0.64), (0.0, 0.70), (0.19, 0.64), (0.31, 0.50),
+  (0.25, 0.45), (0.15, 0.57), (0.0, 0.62), (-0.15, 0.57), (-0.25, 0.45)
+], -0.13, 0.13) | rot(90, 0, 90) | bevel(all, 0.006, segs=1)
+
+fenders = (_arch_r | move(-rx, ry, 0.0))
+  | add(_arch_r | move(rx, ry, 0.0))
+  | add(_arch_f | move(-fx, fy, 0.0))
+  | add(_arch_f | move(fx, fy, 0.0))
+  | mat("crust_dark", color=(0.56, 0.32, 0.14), roughness=0.65)
+
+_arm_fl = tube([(-0.46, fy, 0.34), (-fx + 0.06, fy, fr)], r=0.05)
+_arm_fr = _arm_fl | mirror(x)
+_arm_rl = tube([(-0.48, ry, 0.34), (-rx + 0.06, ry, rr)], r=0.055)
+_arm_rr = _arm_rl | mirror(x)
+suspension_arms = _arm_fl | add(_arm_fr) | add(_arm_rl) | add(_arm_rr)
+  | mat("steel", color=(0.66, 0.70, 0.74), metallic=0.6, roughness=0.35)
+
+# Beefy chrome bumpers & dual rear exhausts
+_fb = tube([(-0.52, 1.18, 0.32), (-0.42, 1.32, 0.32), (0.42, 1.32, 0.32), (0.52, 1.18, 0.32)], r=0.055)
+_rb = tube([(-0.52, -1.18, 0.32), (-0.42, -1.32, 0.32), (0.42, -1.32, 0.32), (0.52, -1.18, 0.32)], r=0.055)
+bumpers = _fb | add(_rb) | mat("chrome", color=(0.82, 0.85, 0.88), metallic=0.75, roughness=0.25)
+
+_ex_l = tube([(-0.30, -1.10, 0.56), (-0.36, -1.32, 0.64), (-0.38, -1.36, 0.86)], r=0.048)
+_ex_r = _ex_l | mirror(x)
+exhausts = _ex_l | add(_ex_r) | mat("exhaust_steel", color=(0.56, 0.60, 0.64), metallic=0.7, roughness=0.35)
+
+headlights = cyl(0.10, 0.06, segs=16, axis=y, at=(-0.38, 1.24, 0.62))
+  | add(cyl(0.10, 0.06, segs=16, axis=y, at=(0.38, 1.24, 0.62)))
+  | mat("headlight_glow", color=(1.0, 0.94, 0.68), emissive=(1.0, 0.90, 0.55), emissive_strength=1.5)
+
+taillights = box(0.18, 0.06, 0.10, at=(-0.38, -1.24, 0.46)) | bevel(all, 0.02, segs=1)
+  | add(box(0.18, 0.06, 0.10, at=(0.38, -1.24, 0.46)) | bevel(all, 0.02, segs=1))
+  | mat("taillight_glow", color=(0.95, 0.16, 0.12), emissive=(1.0, 0.15, 0.10), emissive_strength=1.2)
