@@ -5,6 +5,7 @@ extends Camera3D
 @export var tuning: ChaseCameraTuning
 
 var _smoothed_forward: Vector3 = Vector3.FORWARD
+var _smoothed_height: float = 0.0
 
 
 func _ready() -> void:
@@ -12,15 +13,26 @@ func _ready() -> void:
 		tuning = load("res://cars/default_camera_tuning.tres") as ChaseCameraTuning
 	fov = tuning.base_fov
 	if target != null:
+		if not target.was_reset.is_connected(_on_target_reset):
+			target.was_reset.connect(_on_target_reset)
 		snap_to_target()
 
 
 func snap_to_target() -> void:
-	if target == null:
+	if target == null or tuning == null:
 		return
 	_smoothed_forward = _get_flat_forward(target)
-	global_position = target.global_position - _smoothed_forward * tuning.distance + Vector3.UP * tuning.height
-	look_at(target.global_position + Vector3.UP * tuning.look_ahead_height, Vector3.UP)
+	_smoothed_height = target.global_position.y + tuning.height
+	var look_target: Vector3 = target.global_position + Vector3.UP * tuning.look_ahead_height
+	var desired_pos: Vector3 = _compute_desired_position()
+	global_position = _resolve_collision(look_target, desired_pos)
+	if global_position.distance_squared_to(look_target) > 0.01:
+		look_at(look_target, Vector3.UP)
+	fov = tuning.base_fov
+
+
+func _on_target_reset() -> void:
+	snap_to_target()
 
 
 func _physics_process(delta: float) -> void:
@@ -31,11 +43,13 @@ func _physics_process(delta: float) -> void:
 	var rot_alpha: float = 1.0 - exp(-tuning.rotation_stiffness * delta)
 	_smoothed_forward = _smoothed_forward.slerp(target_forward, rot_alpha).normalized()
 
-	var desired_pos: Vector3 = target.global_position - _smoothed_forward * tuning.distance + Vector3.UP * tuning.height
-	var pos_alpha: float = 1.0 - exp(-tuning.position_stiffness * delta)
-	global_position = global_position.lerp(desired_pos, pos_alpha)
+	var height_alpha: float = 1.0 - exp(-tuning.height_stiffness * delta)
+	_smoothed_height = lerpf(_smoothed_height, target.global_position.y + tuning.height, height_alpha)
 
 	var look_target: Vector3 = target.global_position + Vector3.UP * tuning.look_ahead_height
+	var desired_pos: Vector3 = _compute_desired_position()
+	global_position = _resolve_collision(look_target, desired_pos)
+
 	if global_position.distance_squared_to(look_target) > 0.01:
 		look_at(look_target, Vector3.UP)
 
@@ -45,6 +59,35 @@ func _physics_process(delta: float) -> void:
 		desired_fov += tuning.boost_fov_bonus
 	var fov_alpha: float = 1.0 - exp(-tuning.fov_stiffness * delta)
 	fov = lerpf(fov, desired_fov, fov_alpha)
+
+
+func _compute_desired_position() -> Vector3:
+	return Vector3(
+		target.global_position.x - _smoothed_forward.x * tuning.distance,
+		_smoothed_height,
+		target.global_position.z - _smoothed_forward.z * tuning.distance
+	)
+
+
+func _resolve_collision(from: Vector3, to: Vector3) -> Vector3:
+	var world: World3D = get_world_3d()
+	if world == null:
+		return to
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to)
+	query.exclude = [target.get_rid()]
+	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return to
+
+	var hit_pos: Vector3 = hit["position"] as Vector3
+	var to_cam: Vector3 = to - from
+	var full_dist: float = to_cam.length()
+	if full_dist < 0.001:
+		return to
+	var dir: Vector3 = to_cam / full_dist
+	var hit_dist: float = from.distance_to(hit_pos)
+	var clamped_dist: float = clampf(hit_dist - tuning.collision_margin, tuning.min_distance, full_dist)
+	return from + dir * clamped_dist
 
 
 func _get_flat_forward(car: Car) -> Vector3:

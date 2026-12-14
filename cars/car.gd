@@ -1,6 +1,8 @@
 class_name Car
 extends RigidBody3D
 
+signal was_reset
+
 @export var tuning: CarTuning
 @export var use_player_input: bool = true
 
@@ -365,6 +367,7 @@ func _reset_to_safe_transform() -> void:
 	angular_velocity = Vector3.ZERO
 	_flip_timer = 0.0
 	_cancel_drift()
+	was_reset.emit()
 
 
 func _reset_upright_in_place() -> void:
@@ -382,6 +385,7 @@ func _reset_upright_in_place() -> void:
 	angular_velocity = Vector3.ZERO
 	_flip_timer = 0.0
 	_cancel_drift()
+	was_reset.emit()
 
 
 func _update_visuals(delta: float) -> void:

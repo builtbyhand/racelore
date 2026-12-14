@@ -5,10 +5,12 @@
 [resource]
 script = ExtResource("1_cam_tuning")
 distance = 6.2
+min_distance = 1.6
 height = 2.6
 look_ahead_height = 1.0
-position_stiffness = 10.0
+height_stiffness = 10.0
 rotation_stiffness = 8.0
+collision_margin = 0.35
 base_fov = 65.0
 max_fov = 84.0
 boost_fov_bonus = 6.0
