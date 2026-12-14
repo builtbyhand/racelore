@@ -122,27 +122,27 @@ func _apply_preview_camera(mode: String) -> void:
 	match mode:
 		"top":
 			cam.fov = 55.0
-			cam.global_position = Vector3(15.0, 520.0, 10.0)
-			cam.look_at(Vector3(15.0, 0.0, 10.0), Vector3.FORWARD)
+			cam.global_position = Vector3(18.0, 640.0, 12.0)
+			cam.look_at(Vector3(18.0, 0.0, 12.0), Vector3.FORWARD)
 			var env_node: WorldEnvironment = $WorldEnvironment as WorldEnvironment
 			if env_node != null and env_node.environment != null:
 				env_node.environment.fog_enabled = false
 		"start":
 			cam.fov = 55.0
-			cam.global_position = Vector3(-164.0, 7.5, 118.0)
-			cam.look_at(Vector3(-180.0, 3.0, 72.0), Vector3.UP)
+			cam.global_position = Vector3(-208.0, 7.5, 146.0)
+			cam.look_at(Vector3(-225.0, 3.0, 95.0), Vector3.UP)
 		"jump":
 			cam.fov = 55.0
-			cam.global_position = Vector3(200.0, 14.0, 48.0)
-			cam.look_at(Vector3(230.0, 5.5, 12.0), Vector3.UP)
+			cam.global_position = Vector3(250.0, 14.0, 48.0)
+			cam.look_at(Vector3(287.0, 5.5, 12.0), Vector3.UP)
 		"shortcut":
 			cam.fov = 55.0
-			cam.global_position = Vector3(110.0, 22.0, 115.0)
-			cam.look_at(Vector3(45.0, 2.0, 175.0), Vector3.UP)
+			cam.global_position = Vector3(138.0, 22.0, 145.0)
+			cam.look_at(Vector3(56.0, 2.0, 222.0), Vector3.UP)
 		"landmark":
 			cam.fov = 55.0
-			cam.global_position = Vector3(-45.0, 22.0, -230.0)
-			cam.look_at(Vector3(25.0, 18.0, -295.0), Vector3.UP)
+			cam.global_position = Vector3(-48.0, 22.0, -285.0)
+			cam.look_at(Vector3(31.0, 18.0, -368.0), Vector3.UP)
 
 
 func get_track_length() -> float:
@@ -166,19 +166,19 @@ func _build_road_curve() -> void:
 	c.closed = true
 	c.bake_interval = 1.0
 	var pts: Array[Vector3] = [
-		Vector3(-180.0, 1.0, 130.0),
-		Vector3(-180.0, 1.0, 20.0),
-		Vector3(-175.0, 2.0, -105.0),
-		Vector3(-125.0, 7.5, -205.0),
-		Vector3(-10.0, 14.0, -245.0),
-		Vector3(130.0, 15.0, -205.0),
-		Vector3(215.0, 8.5, -105.0),
-		Vector3(230.0, 4.5, -5.0),
-		Vector3(222.0, 2.0, 125.0),
-		Vector3(120.0, 2.0, 230.0),
-		Vector3(5.0, 3.0, 185.0),
-		Vector3(-90.0, 2.5, 240.0),
-		Vector3(-172.0, 1.5, 205.0),
+		Vector3(-225.0, 1.0, 162.0),
+		Vector3(-225.0, 1.0, 25.0),
+		Vector3(-218.0, 2.0, -131.0),
+		Vector3(-156.0, 7.5, -256.0),
+		Vector3(-12.0, 14.0, -306.0),
+		Vector3(162.0, 15.0, -256.0),
+		Vector3(268.0, 8.5, -131.0),
+		Vector3(287.0, 4.5, -6.0),
+		Vector3(277.0, 2.0, 156.0),
+		Vector3(150.0, 2.0, 287.0),
+		Vector3(6.0, 3.0, 231.0),
+		Vector3(-112.0, 2.5, 300.0),
+		Vector3(-215.0, 1.5, 256.0),
 	]
 	for i: int in pts.size():
 		var prev_p: Vector3 = pts[(i - 1 + pts.size()) % pts.size()]
@@ -203,8 +203,8 @@ func _sample_tracks() -> void:
 		var right: Vector3 = fwd.cross(Vector3.UP).normalized()
 		var up: Vector3 = right.cross(fwd).normalized()
 		var origin: Vector3 = xform.origin
-		# Smooth raised jump kicker between x>200 and z in [-20..22]
-		if origin.x > 195.0 and origin.z > -18.0 and origin.z < 18.0:
+		# Smooth raised jump kicker between x>245 and z in [-20..22]
+		if origin.x > 245.0 and origin.z > -18.0 and origin.z < 18.0:
 			var ramp_t: float = clampf((origin.z + 18.0) / 36.0, 0.0, 1.0)
 			# Rise smoothly then drop after launch crest at z=10
 			if ramp_t < 0.78:
@@ -219,9 +219,9 @@ func _sample_tracks() -> void:
 	_shortcut_samples.clear()
 	var sc := Curve3D.new()
 	sc.bake_interval = 1.0
-	sc.add_point(Vector3(204.0, 2.0, 146.0), Vector3.ZERO, Vector3(-40.0, 0.0, 8.0))
-	sc.add_point(Vector3(45.0, 2.6, 178.0), Vector3(45.0, 0.0, -5.0), Vector3(-45.0, 0.0, 5.0))
-	sc.add_point(Vector3(-148.0, 1.8, 216.0), Vector3(40.0, 0.0, -8.0), Vector3.ZERO)
+	sc.add_point(Vector3(255.0, 2.0, 182.0), Vector3.ZERO, Vector3(-50.0, 0.0, 10.0))
+	sc.add_point(Vector3(56.0, 2.6, 222.0), Vector3(56.0, 0.0, -6.0), Vector3(-56.0, 0.0, 6.0))
+	sc.add_point(Vector3(-185.0, 1.8, 270.0), Vector3(50.0, 0.0, -10.0), Vector3.ZERO)
 	var sc_len: float = sc.get_baked_length()
 	var sc_count: int = maxi(int(floor(sc_len / SAMPLE_STEP)), 20)
 	for i: int in sc_count + 1:
@@ -376,7 +376,7 @@ func _build_terrain() -> void:
 	noise.fractal_octaves = 3
 
 	var size: int = 256
-	var spacing: float = 3.5
+	var spacing: float = 4.5
 	var origin_xz: float = -float(size) * 0.5 * spacing
 	_terrain.vertex_spacing = spacing
 	var img: Image = Image.create_empty(size, size, false, Image.FORMAT_RF)
@@ -400,14 +400,14 @@ func _build_terrain() -> void:
 		for px: int in size:
 			var wx: float = origin_xz + float(px) * spacing
 			var n_val: float = (noise.get_noise_2d(wx, wz) * 0.5 + 0.5) * 18.0 + 1.0
-			# Outer valley rim rises smoothly beyond 280m from center
+			# Outer valley rim rises smoothly beyond 350m from center
 			var radial: float = sqrt(wx * wx + wz * wz)
-			if radial > 280.0:
-				n_val += clampf((radial - 280.0) * 0.16, 0.0, 26.0)
+			if radial > 350.0:
+				n_val += clampf((radial - 350.0) * 0.16, 0.0, 28.0)
 			# Carve Meadow Pond / Brook basin in east/south-east meadow
-			var pond_d: float = Vector2(wx - 115.0, wz - 65.0).length()
-			if pond_d < 85.0:
-				var pt: float = clampf(1.0 - pond_d / 85.0, 0.0, 1.0)
+			var pond_d: float = Vector2(wx - 144.0, wz - 81.0).length()
+			if pond_d < 105.0:
+				var pt: float = clampf(1.0 - pond_d / 105.0, 0.0, 1.0)
 				n_val = lerpf(n_val, -2.5, pt * pt * (3.0 - 2.0 * pt))
 
 			# Exact distance to nearest road/shortcut sample (step 4 for fast init, then refine +/-3)
@@ -432,7 +432,7 @@ func _build_terrain() -> void:
 			var dist: float = sqrt(best_d2)
 			var road_y: float = road_pts_y[best_idx]
 			var flat_y: float = road_y - 1.35
-			if wx > 190.0 and wz > -26.0 and wz < 26.0:
+			if wx > 240.0 and wz > -26.0 and wz < 26.0:
 				flat_y = minf(flat_y, 2.5)
 			var final_h: float = n_val
 			if dist <= 15.0:
@@ -478,9 +478,9 @@ func _build_water() -> void:
 	var water := MeshInstance3D.new()
 	water.name = "MeadowPond"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(210.0, 210.0)
+	plane.size = Vector2(260.0, 260.0)
 	water.mesh = plane
-	water.position = Vector3(115.0, -0.35, 65.0)
+	water.position = Vector3(144.0, -0.35, 81.0)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.18, 0.68, 0.88, 0.86)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -490,23 +490,23 @@ func _build_water() -> void:
 
 
 func _build_landmarks_and_boost_pads() -> void:
-	# Start/Finish Arch at (-180, road_y, 90)
-	var arch_pos := Vector3(-180.0, 1.0, 90.0)
+	# Start/Finish Arch at (-225, road_y, 112)
+	var arch_pos := Vector3(-225.0, 1.0, 112.0)
 	var arch: Node3D = ARCH_SCENE.instantiate() as Node3D
 	arch.position = arch_pos
 	ToonShaderHelper.apply_toon_shaders(arch, _outline_material)
 	add_child(arch)
 
 	# Spectator Grandstands flanking Start straight
-	for gz: float in [55.0, 118.0]:
+	for gz: float in [68.0, 148.0]:
 		var stand: Node3D = STAND_SCENE.instantiate() as Node3D
-		stand.position = Vector3(-198.0, 1.0, gz)
+		stand.position = Vector3(-244.0, 1.0, gz)
 		stand.rotation.y = deg_to_rad(-90.0)
 		ToonShaderHelper.apply_toon_shaders(stand, _outline_material)
 		add_child(stand)
 
 	# Iconic Windmill landmark on Windmill Hill overlooking North Ridge
-	var wm_pos := Vector3(25.0, 0.0, -295.0)
+	var wm_pos := Vector3(31.0, 0.0, -368.0)
 	wm_pos.y = _terrain.data.get_height(wm_pos) - 0.3
 	var wm: Node3D = WINDMILL_SCENE.instantiate() as Node3D
 	wm.position = wm_pos
@@ -516,10 +516,10 @@ func _build_landmarks_and_boost_pads() -> void:
 	_windmill_sails = wm.find_child("windmill_sails", true, false) as Node3D
 
 	# 4 Boost Pads: Start straight, Hilltop plateau, Shortcut bridge, South S-curve
-	_spawn_boost_pad(Vector3(-180.0, 1.02, -15.0), 0.0)
-	_spawn_boost_pad(Vector3(105.0, 14.8, -214.0), deg_to_rad(-115.0))
-	_spawn_boost_pad(Vector3(45.0, 2.84, 178.0), deg_to_rad(80.0))
-	_spawn_boost_pad(Vector3(-85.0, 2.52, 239.0), deg_to_rad(110.0))
+	_spawn_boost_pad(Vector3(-225.0, 1.02, -18.0), 0.0)
+	_spawn_boost_pad(Vector3(131.0, 14.8, -267.0), deg_to_rad(-115.0))
+	_spawn_boost_pad(Vector3(56.0, 2.64, 222.0), deg_to_rad(80.0))
+	_spawn_boost_pad(Vector3(-106.0, 2.52, 298.0), deg_to_rad(110.0))
 
 
 func _spawn_boost_pad(pos: Vector3, yaw: float) -> void:
@@ -549,9 +549,9 @@ func _build_instanced_scenery() -> void:
 	var oak_xforms: Array[Transform3D] = []
 	var pine_xforms: Array[Transform3D] = []
 	var rock_xforms: Array[Transform3D] = []
-	for _i: int in 420:
-		var wx: float = rng.randf_range(-340.0, 340.0)
-		var wz: float = rng.randf_range(-340.0, 340.0)
+	for _i: int in 480:
+		var wx: float = rng.randf_range(-420.0, 420.0)
+		var wz: float = rng.randf_range(-420.0, 420.0)
 		if _is_near_any_road(wx, wz, 17.5):
 			continue
 		var wy: float = _terrain.data.get_height(Vector3(wx, 0.0, wz))
@@ -650,7 +650,7 @@ func _collect_meshes(node: Node, out: Array[MeshInstance3D]) -> void:
 func _place_car_at_start() -> void:
 	if _car == null:
 		return
-	_car.global_transform = Transform3D(Basis.IDENTITY, Vector3(-180.0, 1.02, 95.0))
+	_car.global_transform = Transform3D(Basis.IDENTITY, Vector3(-225.0, 1.02, 118.0))
 	_car.linear_velocity = Vector3.ZERO
 	_car.angular_velocity = Vector3.ZERO
 	_car.reset_physics_interpolation()

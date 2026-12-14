@@ -498,6 +498,10 @@ func _trigger_boost(level: int) -> void:
 	_apply_boost(duration, bonus)
 
 
+func apply_boost(duration: float, bonus: float) -> void:
+	_apply_boost(duration, bonus)
+
+
 func _apply_boost(duration: float, bonus: float) -> void:
 	_boost_timer = maxf(_boost_timer, duration)
 	_boost_speed_bonus = maxf(_boost_speed_bonus, bonus)
