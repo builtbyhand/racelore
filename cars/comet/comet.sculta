@@ -1,0 +1,121 @@
+# Comet: low-slung pointed rocket-wedge racer with swept tail fins and rear thruster (Z-up, facing +Y)
+
+fr = 0.27
+fw = 0.22
+fx = 0.78
+fy = 0.88
+
+rr = 0.34
+rw = 0.32
+rx = 0.84
+ry = -0.82
+
+def make_tire(r, w, cx, cy, cz) = cyl(r, w, segs=24, axis=x, at=(cx, cy, cz))
+  | bevel(outer_rim, 0.04, segs=2)
+  | cut(cyl(r * 0.56, w + 0.08, segs=20, axis=x, at=(cx, cy, cz)))
+  | mat("tire", color=(0.14, 0.15, 0.18), roughness=0.85)
+  | pivot((cx, cy, cz))
+
+def make_hub(r, w, cx, cy, cz, side) = cyl(r * 0.58, w * 0.65, segs=20, axis=x, at=(cx, cy, cz))
+  | add(cyl(r * 0.24, w * 0.95, segs=12, axis=x, at=(cx + side * 0.02, cy, cz)))
+  | add([box(w * 0.75, r * 0.14, r * 0.42, at=(cx + side * 0.03, cy + r * 0.28 * cos(2 * pi * i / 5), cz + r * 0.28 * sin(2 * pi * i / 5)), rot=(i * 72, 0, 0)) for i in range(5)])
+  | mat("hub", color=(0.98, 0.78, 0.22), metallic=0.55, roughness=0.3)
+  | pivot((cx, cy, cz))
+
+wheel_fl_tire = make_tire(fr, fw, -fx, fy, fr)
+wheel_fl_hub = make_hub(fr, fw, -fx, fy, fr, -1)
+wheel_fr_tire = make_tire(fr, fw, fx, fy, fr)
+wheel_fr_hub = make_hub(fr, fw, fx, fy, fr, 1)
+
+wheel_rl_tire = make_tire(rr, rw, -rx, ry, rr)
+wheel_rl_hub = make_hub(rr, rw, -rx, ry, rr, -1)
+wheel_rr_tire = make_tire(rr, rw, rx, ry, rr)
+wheel_rr_hub = make_hub(rr, rw, rx, ry, rr, 1)
+
+# Sleek wedge/bullet hull with open cockpit cutout
+_cockpit_cut = loft([
+  (0.28, [(-0.26, -0.34), (0.26, -0.34), (0.28, 0.28), (-0.28, 0.28)]),
+  (0.90, [(-0.34, -0.44), (0.34, -0.44), (0.36, 0.34), (-0.36, 0.34)])
+], segs=20)
+
+_wedge_hull = loft([
+  (0.16, [(0.0, 1.46), (0.20, 1.24), (0.42, 0.55), (0.50, -0.30), (0.44, -1.06), (0.26, -1.24), (-0.26, -1.24), (-0.44, -1.06), (-0.50, -0.30), (-0.42, 0.55), (-0.20, 1.24)]),
+  (0.36, [(0.0, 1.54), (0.26, 1.28), (0.50, 0.55), (0.58, -0.30), (0.50, -1.10), (0.30, -1.28), (-0.30, -1.28), (-0.50, -1.10), (-0.58, -0.30), (-0.50, 0.55), (-0.26, 1.28)]),
+  (0.58, [(0.0, 1.22), (0.20, 0.96), (0.40, 0.45), (0.48, -0.32), (0.40, -1.06), (0.24, -1.22), (-0.24, -1.22), (-0.40, -1.06), (-0.48, -0.32), (-0.40, 0.45), (-0.20, 0.96)]),
+  (0.70, [(0.0, 0.80), (0.14, 0.55), (0.30, 0.20), (0.36, -0.36), (0.28, -0.96), (0.16, -1.08), (-0.16, -1.08), (-0.28, -0.96), (-0.36, -0.36), (-0.30, 0.20), (-0.14, 0.55)])
+], segs=24) | cut(_cockpit_cut)
+
+body = _wedge_hull
+  | mat("comet_indigo", color=(0.24, 0.22, 0.62), roughness=0.35)
+
+# Swept star-gold delta tail fins & nose streak
+_fin_l = extrude2d([(-0.48, 0.60), (-1.14, 1.06), (-1.28, 0.96), (-0.98, 0.52)], -0.035, 0.035)
+  | rot(90, 0, 90) | move(-0.36, 0, 0) | bevel(all, 0.008, segs=1)
+_fin_r = _fin_l | mirror(x)
+_nose_streak = box(0.16, 0.66, 0.05, at=(0, 0.92, 0.56), rot=(-18, 0, 0)) | bevel(all, 0.015, segs=1)
+star_trim = _fin_l | add(_fin_r) | add(_nose_streak)
+  | mat("star_gold", color=(0.98, 0.78, 0.20), roughness=0.35)
+
+# Central rocket thruster cone + twin side exhausts
+thruster = cone(0.24, 0.16, 0.34, segs=20) | rot(90, 0, 0) | move(0, -1.26, 0.44)
+  | mat("thruster_cyan", color=(0.22, 0.84, 0.96), emissive=(0.15, 0.65, 0.90), emissive_strength=0.6, roughness=0.3)
+
+_ex_l = tube([(-0.28, -1.06, 0.52), (-0.34, -1.34, 0.56)], r=0.04)
+_ex_r = _ex_l | mirror(x)
+exhausts = _ex_l | add(_ex_r) | mat("exhaust_steel", color=(0.64, 0.68, 0.72), metallic=0.7, roughness=0.35)
+
+# Cockpit tub, seat, steering column & wheel
+cockpit_tub = box(0.58, 0.72, 0.10, at=(0, -0.04, 0.26)) | bevel(all, 0.02, segs=1)
+  | mat("charcoal", color=(0.18, 0.19, 0.22), roughness=0.8)
+
+seat = box(0.38, 0.32, 0.09, at=(0, -0.14, 0.35)) | bevel(all, 0.025, segs=2)
+  | add(box(0.36, 0.09, 0.40, at=(0, -0.32, 0.52), rot=(-18, 0, 0)) | bevel(all, 0.025, segs=2))
+  | mat("seat_dark", color=(0.22, 0.23, 0.27), roughness=0.75)
+
+steering_column = cyl(0.03, 0.22, segs=12, at=(0, 0.26, 0.56), rot=(60, 0, 0))
+  | mat("charcoal", color=(0.18, 0.19, 0.22), roughness=0.7)
+
+steering_wheel = torus(0.13, 0.022, segs=20, rings=10)
+  | add(cyl(0.04, 0.04, segs=12))
+  | add(box(0.22, 0.024, 0.02, at=(0, 0, 0)))
+  | add(box(0.024, 0.11, 0.02, at=(0, -0.055, 0)))
+  | rot(60, 0, 0)
+  | move(0, 0.16, 0.62)
+  | mat("steering", color=(0.16, 0.17, 0.20), roughness=0.6)
+  | pivot((0, 0.16, 0.62))
+
+# Swept fenders & suspension arms
+_arch_r = extrude2d([
+  (-0.32, 0.54), (-0.20, 0.69), (0.0, 0.74), (0.20, 0.69), (0.32, 0.54),
+  (0.26, 0.49), (0.16, 0.62), (0.0, 0.66), (-0.16, 0.62), (-0.26, 0.49)
+], -0.14, 0.14) | rot(90, 0, 90) | bevel(all, 0.006, segs=1)
+_arch_f = extrude2d([
+  (-0.25, 0.43), (-0.16, 0.55), (0.0, 0.60), (0.16, 0.55), (0.25, 0.43),
+  (0.19, 0.38), (0.12, 0.48), (0.0, 0.52), (-0.12, 0.48), (-0.19, 0.38)
+], -0.10, 0.10) | rot(90, 0, 90) | bevel(all, 0.006, segs=1)
+
+fenders = (_arch_r | move(-rx, ry, 0.0))
+  | add(_arch_r | move(rx, ry, 0.0))
+  | add(_arch_f | move(-fx, fy, 0.0))
+  | add(_arch_f | move(fx, fy, 0.0))
+  | mat("comet_trim", color=(0.18, 0.16, 0.46), roughness=0.4)
+
+_arm_fl = tube([(-0.34, fy, 0.28), (-fx + 0.06, fy, fr)], r=0.038)
+_arm_fr = _arm_fl | mirror(x)
+_arm_rl = tube([(-0.42, ry, 0.34), (-rx + 0.08, ry, rr)], r=0.044)
+_arm_rr = _arm_rl | mirror(x)
+suspension_arms = _arm_fl | add(_arm_fr) | add(_arm_rl) | add(_arm_rr)
+  | mat("steel", color=(0.70, 0.74, 0.78), metallic=0.6, roughness=0.35)
+
+# Front splitter bumper & rear bash bar
+_fb = tube([(-0.36, 1.12, 0.24), (-0.22, 1.58, 0.24), (0.22, 1.58, 0.24), (0.36, 1.12, 0.24)], r=0.04)
+_rb = tube([(-0.46, -1.08, 0.28), (-0.34, -1.26, 0.28), (0.34, -1.26, 0.28), (0.46, -1.08, 0.28)], r=0.04)
+bumpers = _fb | add(_rb) | mat("steel", color=(0.76, 0.80, 0.84), metallic=0.6, roughness=0.35)
+
+headlights = cyl(0.075, 0.05, segs=16, axis=y, at=(-0.26, 1.16, 0.46))
+  | add(cyl(0.075, 0.05, segs=16, axis=y, at=(0.26, 1.16, 0.46)))
+  | mat("headlight_glow", color=(1.0, 0.94, 0.68), emissive=(1.0, 0.90, 0.55), emissive_strength=1.5)
+
+taillights = box(0.14, 0.05, 0.07, at=(-0.38, -1.16, 0.44)) | bevel(all, 0.015, segs=1)
+  | add(box(0.14, 0.05, 0.07, at=(0.38, -1.16, 0.44)) | bevel(all, 0.015, segs=1))
+  | mat("taillight_glow", color=(0.95, 0.16, 0.12), emissive=(1.0, 0.15, 0.10), emissive_strength=1.2)
