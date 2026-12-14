@@ -1,0 +1,66 @@
+# local build notes
+RACELORE_BUILD_GUIDE.md
+
+# godot
+.godot/
+*.translation
+export_credentials.cfg
+/android/
+
+# exported builds and packages
+/builds/
+*.apk
+*.aab
+*.apks
+*.idsig
+*.ipa
+*.exe
+*.pck
+*.app/
+*.dmg
+*.x86_64
+*.arm64
+
+# signing keys and secrets
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+*.mobileprovision
+.env
+.env.*
+
+# downloads and archives
+*.zip
+*.7z
+*.rar
+*.tar.gz
+
+# tooling
+node_modules/
+target/
+__pycache__/
+
+# previews and screenshots
+/screenshots/
+/tools/previews/
+
+# os and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# agent scratch
+.agent/
+.agents/
+.gemini/
+
+# logs and temp
+*.log
+*.tmp
+*.bak
+*~
