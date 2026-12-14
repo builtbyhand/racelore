@@ -12,6 +12,8 @@ const OUTLINE_SHADER: Shader = preload("res://shaders/outline.gdshader")
 var _wheel_rays: Array[RayCast3D] = []
 var _wheel_groups: Array[Array] = [[], [], [], []]
 var _wheel_base_y: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _fender_groups: Array[Array] = [[], [], [], []]
+var _fender_base_y: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
 var _collision_shape: CollisionShape3D
 var _visual_root: Node3D
@@ -62,6 +64,8 @@ func _ready() -> void:
 	_last_safe_transform = global_transform
 
 	_collision_shape = $CollisionShape3D as CollisionShape3D
+	if _collision_shape != null and _collision_shape.shape != null:
+		_collision_shape.shape = _collision_shape.shape.duplicate()
 	_visual_root = $VisualRoot as Node3D
 	_body_pivot = $VisualRoot/BodyPivot as Node3D
 
@@ -122,6 +126,8 @@ func _apply_tuning_and_model() -> void:
 
 	for ray: RayCast3D in _wheel_rays:
 		ray.target_position = Vector3(0.0, -tuning.rest_length, 0.0)
+	if _drift_glow_mesh != null:
+		_drift_glow_mesh.position = tuning.drift_glow_offset
 	_load_model()
 
 
@@ -140,10 +146,21 @@ func _clear_old_model() -> void:
 	for group: Array in _wheel_groups:
 		for node: Node3D in group:
 			if is_instance_valid(node):
+				if node.get_parent() != null:
+					node.get_parent().remove_child(node)
+				node.queue_free()
+		group.clear()
+	for group: Array in _fender_groups:
+		for node: Node3D in group:
+			if is_instance_valid(node):
+				if node.get_parent() != null:
+					node.get_parent().remove_child(node)
 				node.queue_free()
 		group.clear()
 	_steering_wheel = null
 	if _model_instance != null and is_instance_valid(_model_instance):
+		if _model_instance.get_parent() != null:
+			_model_instance.get_parent().remove_child(_model_instance)
 		_model_instance.queue_free()
 		_model_instance = null
 
@@ -179,32 +196,53 @@ func _apply_toon_shaders(root_node: Node) -> void:
 
 
 func _bind_model_parts(root_node: Node) -> void:
-	var prefixes: Array[String] = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"]
-	var nodes_to_reparent: Array[Array] = [[], [], [], []]
-	_collect_parts(root_node, prefixes, nodes_to_reparent)
+	var wheel_prefixes: Array[String] = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"]
+	var fender_prefixes: Array[String] = ["fender_fl", "fender_fr", "fender_rl", "fender_rr"]
+	var wheels_to_reparent: Array[Array] = [[], [], [], []]
+	var fenders_to_reparent: Array[Array] = [[], [], [], []]
+	_collect_parts(root_node, wheel_prefixes, fender_prefixes, wheels_to_reparent, fenders_to_reparent)
 
 	for i: int in 4:
-		for part: Node3D in nodes_to_reparent[i]:
+		for part: Node3D in wheels_to_reparent[i]:
 			part.reparent(_visual_root, false)
 			_wheel_groups[i].append(part)
 		if not _wheel_groups[i].is_empty():
 			_wheel_base_y[i] = (_wheel_groups[i][0] as Node3D).position.y
 
+		for part: Node3D in fenders_to_reparent[i]:
+			part.reparent(_visual_root, false)
+			_fender_groups[i].append(part)
+		if not _fender_groups[i].is_empty():
+			_fender_base_y[i] = (_fender_groups[i][0] as Node3D).position.y
 
-func _collect_parts(node: Node, prefixes: Array[String], out_groups: Array[Array]) -> void:
+
+func _collect_parts(
+	node: Node,
+	wheel_prefixes: Array[String],
+	fender_prefixes: Array[String],
+	out_wheels: Array[Array],
+	out_fenders: Array[Array]
+) -> void:
 	if node is Node3D:
 		var lower: String = node.name.to_lower()
 		if lower.begins_with("steer_ring"):
 			_steering_wheel = node as Node3D
 			_steering_wheel_base_basis = _steering_wheel.basis
 		else:
+			var matched: bool = false
 			for i: int in 4:
-				if lower.begins_with(prefixes[i]):
-					out_groups[i].append(node)
+				if lower.begins_with(wheel_prefixes[i]):
+					out_wheels[i].append(node)
+					matched = true
 					break
+			if not matched:
+				for i: int in 4:
+					if lower.begins_with(fender_prefixes[i]):
+						out_fenders[i].append(node)
+						break
 
 	for child: Node in node.get_children():
-		_collect_parts(child, prefixes, out_groups)
+		_collect_parts(child, wheel_prefixes, fender_prefixes, out_wheels, out_fenders)
 
 
 func set_controls(
@@ -335,6 +373,8 @@ func _update_suspension(delta: float) -> void:
 
 		for part: Node3D in _wheel_groups[i]:
 			part.position.y = _wheel_base_y[i] + wheel_y_offset
+		for part: Node3D in _fender_groups[i]:
+			part.position.y = _fender_base_y[i] + wheel_y_offset
 
 	if _grounded_count > 0:
 		_ground_normal = normal_sum.normalized()

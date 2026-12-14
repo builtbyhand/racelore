@@ -11,6 +11,7 @@ extends Resource
 @export var center_of_mass_offset: Vector3 = Vector3(0.0, 0.25, 0.0)
 @export var chassis_size: Vector3 = Vector3(1.2, 0.5, 2.55)
 @export var chassis_offset: Vector3 = Vector3(0.0, 0.43, 0.0)
+@export var drift_glow_offset: Vector3 = Vector3(0.0, 0.28, 1.38)
 @export var front_wheel_radius: float = 0.30
 @export var rear_wheel_radius: float = 0.36
 @export var front_axle_offset: Vector2 = Vector2(0.76, -0.86)

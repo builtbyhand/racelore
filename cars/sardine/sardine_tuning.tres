@@ -12,6 +12,7 @@ mass = 85.0
 center_of_mass_offset = Vector3(0, 0.12, 0)
 chassis_size = Vector3(0.88, 0.5, 2.76)
 chassis_offset = Vector3(0, 0.45, 0)
+drift_glow_offset = Vector3(0, 0.36, 1.24)
 front_wheel_radius = 0.26
 rear_wheel_radius = 0.3
 front_axle_offset = Vector2(0.68, -0.88)
