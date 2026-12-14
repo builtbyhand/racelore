@@ -1,12 +1,45 @@
 class_name TestArea
 extends Node3D
 
+const CAR_TUNING_PATHS: Array[String] = [
+	"res://cars/buggy/buggy_tuning.tres",
+	"res://cars/teapot/teapot_tuning.tres",
+	"res://cars/sardine/sardine_tuning.tres",
+	"res://cars/loaf/loaf_tuning.tres",
+	"res://cars/comet/comet_tuning.tres",
+	"res://cars/beetle/beetle_tuning.tres",
+]
+
 @onready var _car: Car = $Car as Car
 @onready var _hud_label: Label = $Hud/StatusLabel as Label
+
+var _car_tunings: Array[CarTuning] = []
+var _current_car_index: int = 0
 
 
 func _ready() -> void:
 	_apply_ground_grid()
+	for path: String in CAR_TUNING_PATHS:
+		var t: CarTuning = load(path) as CarTuning
+		if t != null:
+			_car_tunings.append(t)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key_event: InputEventKey = event as InputEventKey
+		var idx: int = key_event.keycode - KEY_1
+		if idx >= 0 and idx < _car_tunings.size():
+			switch_car(idx)
+		elif key_event.keycode == KEY_TAB:
+			switch_car((_current_car_index + 1) % _car_tunings.size())
+
+
+func switch_car(index: int) -> void:
+	if index < 0 or index >= _car_tunings.size() or _car == null:
+		return
+	_current_car_index = index
+	_car.set_car_tuning(_car_tunings[index])
 
 
 func _process(_delta: float) -> void:
@@ -17,7 +50,11 @@ func _process(_delta: float) -> void:
 	if _car.is_drifting():
 		drift_str = "LVL %d" % _car.get_drift_level()
 	var boost_str: String = "ACTIVE (%.1fs)" % _car.get_boost_time_remaining() if _car.is_boosting() else "OFF"
-	_hud_label.text = "Speed: %d km/h\nDrift: %s\nBoost: %s\nWheels: %d/4\nControls: WASD/Arrows, Space=Hop/Drift, R=Reset" % [
+	var car_name: String = _car.tuning.display_name if _car.tuning != null else "Car"
+	_hud_label.text = "Car: %s (%d/%d)\nSpeed: %d km/h\nDrift: %s\nBoost: %s\nWheels: %d/4\nControls: WASD/Arrows, Space=Hop/Drift, R=Reset, 1-6/Tab=Switch Car" % [
+		car_name,
+		_current_car_index + 1,
+		_car_tunings.size(),
 		kmh,
 		drift_str,
 		boost_str,
