@@ -1,6 +1,6 @@
-# Rook: crow thief with curved beak, bandit mask, high thief collar, tail feathers & loot pouch (Z-up, facing +Y)
+# Rook: crow thief with large hooked grey-yellow beak, feather crest tuft, blue-purple plumage, thief mask & wing feathers (Z-up, facing +Y)
 
-# Sleek crow torso & feathered legs
+# Sleek crow torso in lighter blue-purple plumage + folded back wing feathers
 _pelvis = sphere(0.135, segs=18) | scale(1.10, 0.92, 0.72) | move(0, 0.0, 0.06)
 _chest = loft([
   (0.06, [(-0.115, -0.085), (0.115, -0.085), (0.115, 0.085), (-0.115, 0.085)]),
@@ -10,21 +10,24 @@ _chest = loft([
 ], segs=18)
 _thigh_l = tube([(-0.08, 0.03, 0.06), (-0.085, 0.21, 0.07)], r=0.050) | add(sphere(0.048, segs=12, at=(-0.085, 0.21, 0.07)))
 _thigh_r = _thigh_l | mirror(x)
-body_feathers = _pelvis | add(_chest) | add(_thigh_l) | add(_thigh_r)
-  | mat("crow_black", color=(0.14, 0.16, 0.22), roughness=0.45)
+_back_wing_l = extrude2d([(-0.04, 0.30), (-0.18, 0.22), (-0.16, 0.06), (-0.05, 0.10)], -0.015, 0.015)
+  | rot(85, 0, -14) | move(-0.04, -0.10, 0.04) | bevel(all, 0.005, segs=1)
+_back_wing_r = _back_wing_l | mirror(x)
+body_feathers = _pelvis | add(_chest) | add(_thigh_l) | add(_thigh_r) | add(_back_wing_l) | add(_back_wing_r)
+  | mat("crow_plum", color=(0.28, 0.30, 0.48), roughness=0.45)
   | smooth(55)
 
 _shin_l = tube([(-0.085, 0.21, 0.07), (-0.085, 0.27, -0.05)], r=0.036)
   | add(sphere(0.046, segs=12) | scale(0.95, 1.3, 0.7) | move(-0.085, 0.29, -0.06))
 _shin_r = _shin_l | mirror(x)
 talons = _shin_l | add(_shin_r)
-  | mat("beak_slate", color=(0.30, 0.32, 0.38), roughness=0.55)
+  | mat("beak_slate_gold", color=(0.76, 0.68, 0.34), roughness=0.45)
   | smooth(55)
 
-# Crimson thief scarf & upturned collar
+# Crimson thief scarf & collar
 cloak_scarf = torus(0.105, 0.036, segs=20, rings=10) | move(0, 0.0, 0.35)
-  | add(tube([(0.0, -0.08, 0.34), (0.04, -0.18, 0.40)], r=0.042))
-  | mat("cloak_crimson", color=(0.78, 0.16, 0.22), roughness=0.55)
+  | add(tube([(0.0, -0.08, 0.34), (0.04, -0.18, 0.40)], r=0.040))
+  | mat("cloak_crimson", color=(0.82, 0.18, 0.22), roughness=0.55)
   | smooth(55)
 
 # Loot sack & shiny gold coin strapped at left hip
@@ -36,67 +39,77 @@ loot_coin = cyl(0.036, 0.016, segs=14, axis=x, at=(-0.21, -0.02, 0.15))
   | mat("gold_coin", color=(0.98, 0.80, 0.20), metallic=0.65, roughness=0.28)
   | smooth(55)
 
-# Crow tail feathers tucked cleanly beside/behind hip
-tail_feathers = extrude2d([(-0.06, 0.08), (0.06, 0.08), (0.11, 0.26), (0.0, 0.30), (-0.11, 0.26)], -0.015, 0.015)
+# Crow tail feathers fanned beside/behind hip
+tail_feathers = extrude2d([(-0.06, 0.08), (0.06, 0.08), (0.12, 0.28), (0.0, 0.32), (-0.12, 0.28)], -0.015, 0.015)
   | rot(55, 0, 15) | move(0.12, -0.14, 0.10) | bevel(all, 0.005, segs=1)
-  | mat("crow_black", color=(0.14, 0.16, 0.22), roughness=0.45)
+  | mat("crow_plum", color=(0.28, 0.30, 0.48), roughness=0.45)
   | smooth(55)
   | pivot((0.0, -0.10, 0.08))
 
-# Crow head with swept crest feathers, curved beak & domino thief mask (pivot (0, 0, 0.36))
+# Crow head with prominent feather tuft, large hooked grey-yellow beak & bandit mask (pivot (0, 0, 0.36))
 _skull = sphere(0.185, segs=22) | scale(1.02, 1.02, 0.94) | move(0, 0.01, 0.54)
-_crest_1 = cone(0.055, 0.012, 0.18, segs=12) | rot(-58, 0, 0) | move(0, -0.12, 0.69)
-_crest_2 = cone(0.045, 0.010, 0.14, segs=12) | rot(-72, 0, 0) | move(0, -0.13, 0.63)
-head_plumage = _skull | add(_crest_1) | add(_crest_2)
-  | mat("crow_black", color=(0.14, 0.16, 0.22), roughness=0.45)
+_tuft_1 = cone(0.055, 0.012, 0.22, segs=12) | rot(-32, 0, 0) | move(0, -0.06, 0.74)
+_tuft_2 = cone(0.048, 0.010, 0.18, segs=12) | rot(-48, 18, 0) | move(-0.045, -0.08, 0.71)
+_tuft_3 = cone(0.048, 0.010, 0.18, segs=12) | rot(-48, -18, 0) | move(0.045, -0.08, 0.71)
+head_plumage = _skull | add(_tuft_1) | add(_tuft_2) | add(_tuft_3)
+  | mat("crow_plum", color=(0.28, 0.30, 0.48), roughness=0.45)
   | smooth(55)
   | pivot((0, 0, 0.36))
 
-# Sharp hooked crow beak
-_beak_upper = cone(0.072, 0.016, 0.22, segs=14) | scale(0.85, 0.72, 1.0) | rot(-98, 0, 0) | move(0, 0.24, 0.50)
-_beak_lower = cone(0.052, 0.014, 0.16, segs=12) | scale(0.75, 0.55, 1.0) | rot(-85, 0, 0) | move(0, 0.21, 0.47)
-head_beak = _beak_upper | add(_beak_lower)
-  | mat("beak_slate", color=(0.30, 0.32, 0.38), roughness=0.45)
+# Large hooked grey-yellow crow beak clearly visible from front and side
+_beak_base = loft([
+  (0.47, [(-0.075, 0.13), (0.075, 0.13), (0.055, 0.28), (-0.055, 0.28)]),
+  (0.51, [(-0.068, 0.14), (0.068, 0.14), (0.045, 0.34), (-0.045, 0.34)]),
+  (0.56, [(-0.048, 0.15), (0.048, 0.15), (0.024, 0.28), (-0.024, 0.28)])
+], segs=14)
+_beak_hook = cone(0.034, 0.008, 0.11, segs=12) | rot(-135, 0, 0) | move(0, 0.345, 0.47)
+head_beak = _beak_base | add(_beak_hook)
+  | mat("beak_slate_gold", color=(0.76, 0.68, 0.34), roughness=0.4)
   | smooth(55)
   | pivot((0, 0, 0.36))
 
-# Plum bandit domino mask
-head_mask = box(0.24, 0.08, 0.08, at=(0, 0.155, 0.57)) | bevel(all, 0.02, segs=1)
-  | mat("mask_plum", color=(0.46, 0.14, 0.48), roughness=0.55)
+# Dark bandit domino thief mask framing the eyes
+_mask_band = box(0.27, 0.09, 0.095, at=(0, 0.155, 0.575)) | bevel(all, 0.025, segs=2)
+head_mask = _mask_band
+  | mat("mask_bandit", color=(0.12, 0.10, 0.18), roughness=0.55)
   | smooth(55)
   | pivot((0, 0, 0.36))
 
-head_eyes = sphere(0.042, segs=14, at=(-0.078, 0.185, 0.57))
-  | add(sphere(0.042, segs=14, at=(0.078, 0.185, 0.57)))
+head_eyes = sphere(0.044, segs=14, at=(-0.082, 0.19, 0.575))
+  | add(sphere(0.044, segs=14, at=(0.082, 0.19, 0.575)))
   | mat("eye_white", color=(0.98, 0.96, 0.88), roughness=0.25)
   | smooth(55)
   | pivot((0, 0, 0.36))
 
-head_pupils = sphere(0.022, segs=12, at=(-0.080, 0.215, 0.57))
-  | add(sphere(0.022, segs=12, at=(0.080, 0.215, 0.57)))
+head_pupils = sphere(0.022, segs=12, at=(-0.084, 0.222, 0.575))
+  | add(sphere(0.022, segs=12, at=(0.084, 0.222, 0.575)))
   | mat("pupil_dark", color=(0.08, 0.08, 0.10), roughness=0.25)
   | smooth(55)
   | pivot((0, 0, 0.36))
 
-# Wing-arms reaching from shoulders (+/-0.15, 0, 0.29) to steering wheel grips (+/-0.13, 0.31, 0.25)
-arm_l_sleeve = tube([(-0.15, 0.0, 0.29), (-0.17, 0.15, 0.24), (-0.13, 0.27, 0.25)], r=0.044)
+# Feathered wing-arms with visible primary wing feathers reaching wheel grips (+/-0.13, 0.31, 0.25)
+_arm_l_core = tube([(-0.15, 0.0, 0.29), (-0.17, 0.15, 0.24), (-0.13, 0.27, 0.25)], r=0.044)
   | add(sphere(0.046, segs=12, at=(-0.15, 0.0, 0.29)))
-  | mat("crow_black", color=(0.14, 0.16, 0.22), roughness=0.45)
+_wing_feathers_l = [box(0.026, 0.13, 0.036, at=(-0.19, 0.08 + i * 0.04, 0.22 - i * 0.02), rot=(-18, 0, 12)) | bevel(all, 0.006, segs=1) for i in range(3)]
+arm_l_sleeve = _arm_l_core | add(_wing_feathers_l)
+  | mat("crow_plum", color=(0.28, 0.30, 0.48), roughness=0.45)
   | smooth(55)
   | pivot((-0.15, 0.0, 0.29))
 
 arm_l_paw = sphere(0.044, segs=14, at=(-0.13, 0.31, 0.25))
-  | mat("cloak_crimson", color=(0.78, 0.16, 0.22), roughness=0.55)
+  | mat("cloak_crimson", color=(0.82, 0.18, 0.22), roughness=0.55)
   | smooth(55)
   | pivot((-0.15, 0.0, 0.29))
 
-arm_r_sleeve = tube([(0.15, 0.0, 0.29), (0.17, 0.15, 0.24), (0.13, 0.27, 0.25)], r=0.044)
+_arm_r_core = tube([(0.15, 0.0, 0.29), (0.17, 0.15, 0.24), (0.13, 0.27, 0.25)], r=0.044)
   | add(sphere(0.046, segs=12, at=(0.15, 0.0, 0.29)))
-  | mat("crow_black", color=(0.14, 0.16, 0.22), roughness=0.45)
+_wing_feathers_r = [box(0.026, 0.13, 0.036, at=(0.19, 0.08 + i * 0.04, 0.22 - i * 0.02), rot=(-18, 0, -12)) | bevel(all, 0.006, segs=1) for i in range(3)]
+arm_r_sleeve = _arm_r_core | add(_wing_feathers_r)
+  | mat("crow_plum", color=(0.28, 0.30, 0.48), roughness=0.45)
   | smooth(55)
   | pivot((0.15, 0.0, 0.29))
 
 arm_r_paw = sphere(0.044, segs=14, at=(0.13, 0.31, 0.25))
-  | mat("cloak_crimson", color=(0.78, 0.16, 0.22), roughness=0.55)
+  | mat("cloak_crimson", color=(0.82, 0.18, 0.22), roughness=0.55)
   | smooth(55)
   | pivot((0.15, 0.0, 0.29))
