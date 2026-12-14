@@ -11,6 +11,7 @@ var _smoothed_height: float = 0.0
 func _ready() -> void:
 	if tuning == null:
 		tuning = load("res://cars/default_camera_tuning.tres") as ChaseCameraTuning
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	fov = tuning.base_fov
 	if target != null:
 		if not target.was_reset.is_connected(_on_target_reset):
@@ -21,10 +22,11 @@ func _ready() -> void:
 func snap_to_target() -> void:
 	if target == null or tuning == null:
 		return
-	_smoothed_forward = _get_flat_forward(target)
-	_smoothed_height = target.global_position.y + tuning.height
-	var look_target: Vector3 = target.global_position + Vector3.UP * tuning.look_ahead_height
-	var desired_pos: Vector3 = _compute_desired_position()
+	var target_xf: Transform3D = target.global_transform
+	_smoothed_forward = _get_flat_forward(target_xf)
+	_smoothed_height = target_xf.origin.y + tuning.height
+	var look_target: Vector3 = target_xf.origin + Vector3.UP * tuning.look_ahead_height
+	var desired_pos: Vector3 = _compute_desired_position(target_xf.origin)
 	global_position = _resolve_collision(look_target, desired_pos)
 	if global_position.distance_squared_to(look_target) > 0.01:
 		look_at(look_target, Vector3.UP)
@@ -36,19 +38,20 @@ func _on_target_reset() -> void:
 	snap_to_target()
 
 
-func _physics_process(delta: float) -> void:
+func _process(delta: float) -> void:
 	if target == null or tuning == null:
 		return
 
-	var target_forward: Vector3 = _get_flat_forward(target)
+	var target_xf: Transform3D = target.get_global_transform_interpolated()
+	var target_forward: Vector3 = _get_flat_forward(target_xf)
 	var rot_alpha: float = 1.0 - exp(-tuning.rotation_stiffness * delta)
 	_smoothed_forward = _smoothed_forward.slerp(target_forward, rot_alpha).normalized()
 
 	var height_alpha: float = 1.0 - exp(-tuning.height_stiffness * delta)
-	_smoothed_height = lerpf(_smoothed_height, target.global_position.y + tuning.height, height_alpha)
+	_smoothed_height = lerpf(_smoothed_height, target_xf.origin.y + tuning.height, height_alpha)
 
-	var look_target: Vector3 = target.global_position + Vector3.UP * tuning.look_ahead_height
-	var desired_pos: Vector3 = _compute_desired_position()
+	var look_target: Vector3 = target_xf.origin + Vector3.UP * tuning.look_ahead_height
+	var desired_pos: Vector3 = _compute_desired_position(target_xf.origin)
 	global_position = _resolve_collision(look_target, desired_pos)
 
 	if global_position.distance_squared_to(look_target) > 0.01:
@@ -62,11 +65,11 @@ func _physics_process(delta: float) -> void:
 	fov = lerpf(fov, desired_fov, fov_alpha)
 
 
-func _compute_desired_position() -> Vector3:
+func _compute_desired_position(target_pos: Vector3) -> Vector3:
 	return Vector3(
-		target.global_position.x - _smoothed_forward.x * tuning.distance,
+		target_pos.x - _smoothed_forward.x * tuning.distance,
 		_smoothed_height,
-		target.global_position.z - _smoothed_forward.z * tuning.distance
+		target_pos.z - _smoothed_forward.z * tuning.distance
 	)
 
 
@@ -91,8 +94,8 @@ func _resolve_collision(from: Vector3, to: Vector3) -> Vector3:
 	return from + dir * clamped_dist
 
 
-func _get_flat_forward(car: Car) -> Vector3:
-	var fwd: Vector3 = -car.global_basis.z
+func _get_flat_forward(xf: Transform3D) -> Vector3:
+	var fwd: Vector3 = -xf.basis.z
 	fwd.y = 0.0
 	if fwd.length_squared() < 0.001:
 		return _smoothed_forward
