@@ -10,16 +10,23 @@ rw = 0.28
 rx = 0.82
 ry = -0.78
 
-def make_tire(r, w, cx, cy, cz) = cyl(r, w, segs=24, axis=x, at=(cx, cy, cz))
-  | bevel(outer_rim, 0.04, segs=2)
-  | cut(cyl(r * 0.56, w + 0.08, segs=20, axis=x, at=(cx, cy, cz)))
+def make_tire(r, w, cx, cy, cz) = revolve([
+  (r * 0.56, -w * 0.44), (r * 0.89, -w * 0.48), (r * 0.97, -w * 0.32),
+  (r * 0.99, 0.0), (r * 0.97, w * 0.32), (r * 0.89, w * 0.48), (r * 0.56, w * 0.44)
+], segs=24) | rot(0, 90, 0)
+  | cut(cyl(r * 0.56, w + 0.12, segs=20, axis=x))
+  | add([box(w * 0.66, r * 0.09, 0.024, at=(0, r * 0.97 * cos(2 * pi * i / 10), r * 0.97 * sin(2 * pi * i / 10)), rot=(i * 36, 0, 0)) for i in range(10)])
+  | move(cx, cy, cz)
   | mat("tire", color=(0.14, 0.15, 0.18), roughness=0.85)
+  | smooth(55)
   | pivot((cx, cy, cz))
 
-def make_hub(r, w, cx, cy, cz, side) = cyl(r * 0.58, w * 0.65, segs=20, axis=x, at=(cx, cy, cz))
-  | add(cyl(r * 0.24, w * 0.95, segs=12, axis=x, at=(cx + side * 0.02, cy, cz)))
-  | add([box(w * 0.75, r * 0.14, r * 0.42, at=(cx + side * 0.03, cy + r * 0.28 * cos(2 * pi * i / 5), cz + r * 0.28 * sin(2 * pi * i / 5)), rot=(i * 72, 0, 0)) for i in range(5)])
+# Vintage 8-spoke brass wire hub with knock-off spinner
+def make_hub(r, w, cx, cy, cz, side) = cyl(r * 0.57, w * 0.72, segs=20, axis=x, at=(cx, cy, cz))
+  | add(cone(r * 0.22, r * 0.06, w * 0.28, segs=16) | rot(0, side * 90, 0) | move(cx + side * (w * 0.38), cy, cz))
+  | add([cyl(0.016, r * 0.44, segs=8, at=(cx + side * (w * 0.35), cy + r * 0.28 * cos(2 * pi * i / 8), cz + r * 0.28 * sin(2 * pi * i / 8)), rot=(i * 45, 0, 0)) for i in range(8)])
   | mat("hub", color=(0.86, 0.74, 0.38), metallic=0.6, roughness=0.35)
+  | smooth(55)
   | pivot((cx, cy, cz))
 
 wheel_fl_tire = make_tire(fr, fw, -fx, fy, fr)
@@ -41,19 +48,34 @@ _kettle = revolve([
 
 body = _kettle
   | mat("teapot_blue", color=(0.18, 0.46, 0.84), roughness=0.35)
+  | smooth(55)
 
-# Porcelain lid collar & rear handle
-lid_trim = torus(0.44, 0.045, segs=28, rings=10) | scale(1.0, 1.10, 1.0) | move(0, -0.04, 0.93)
+# Rolled open-top porcelain rim + waist belly band + brass side trim medallions
+lid_trim = torus(0.45, 0.055, segs=28, rings=12) | scale(1.0, 1.12, 1.0) | move(0, -0.04, 0.93)
+  | add(torus(0.73, 0.034, segs=28, rings=10) | scale(1.0, 1.32, 1.0) | move(0, 0.0, 0.56))
   | mat("porcelain_white", color=(0.96, 0.95, 0.92), roughness=0.3)
+  | smooth(55)
+
+side_medallions = cyl(0.09, 0.04, segs=16, axis=x, at=(-0.72, 0.0, 0.56))
+  | add(cyl(0.09, 0.04, segs=16, axis=x, at=(0.72, 0.0, 0.56)))
+  | add(cyl(0.055, 0.04, segs=14, axis=x, at=(-0.64, 0.42, 0.56)))
+  | add(cyl(0.055, 0.04, segs=14, axis=x, at=(0.64, 0.42, 0.56)))
+  | add(cyl(0.055, 0.04, segs=14, axis=x, at=(-0.64, -0.42, 0.56)))
+  | add(cyl(0.055, 0.04, segs=14, axis=x, at=(0.64, -0.42, 0.56)))
+  | mat("brass", color=(0.88, 0.72, 0.30), metallic=0.65, roughness=0.3)
+  | smooth(55)
 
 spout = tube([(0.0, 0.78, 0.54), (0.0, 1.12, 0.66), (0.0, 1.34, 0.88), (0.0, 1.44, 0.98)], r=0.11)
   | mat("teapot_blue", color=(0.18, 0.46, 0.84), roughness=0.35)
+  | smooth(55)
 
 spout_tip = torus(0.11, 0.03, segs=18, rings=10) | rot(-45, 0, 0) | move(0, 1.44, 0.98)
   | mat("brass", color=(0.88, 0.72, 0.30), metallic=0.65, roughness=0.3)
+  | smooth(55)
 
 handle = tube([(0.0, -0.82, 0.68), (0.0, -1.24, 0.86), (0.0, -1.28, 1.14), (0.0, -0.88, 1.22), (0.0, -0.44, 0.94)], r=0.065)
   | mat("porcelain_white", color=(0.96, 0.95, 0.92), roughness=0.3)
+  | smooth(55)
 
 # Cockpit tub, seat, steering column & wheel
 cockpit_tub = cyl(0.38, 0.10, segs=20, at=(0, -0.04, 0.34))
@@ -75,43 +97,44 @@ steer_ring = torus(0.13, 0.022, segs=20, rings=10)
   | mat("steering", color=(0.16, 0.17, 0.20), roughness=0.6)
   | pivot((0, 0.16, 0.74))
 
-# Curved fenders with suspension travel + steering clearance and struts
-def make_arch(r, hw, cx, cy, cz) = extrude2d([
-  (-(r + 0.14) * 0.76, cz + (r + 0.14) * 0.65),
-  (-(r + 0.20) * 0.78, cz + (r + 0.20) * 0.67),
-  (-(r + 0.20) * 0.45, cz + (r + 0.20) * 0.90),
-  (0.0, cz + r + 0.20),
-  ((r + 0.20) * 0.45, cz + (r + 0.20) * 0.90),
-  ((r + 0.20) * 0.78, cz + (r + 0.20) * 0.67),
-  ((r + 0.14) * 0.76, cz + (r + 0.14) * 0.65),
-  ((r + 0.14) * 0.44, cz + (r + 0.14) * 0.89),
-  (0.0, cz + r + 0.14),
-  (-(r + 0.14) * 0.44, cz + (r + 0.14) * 0.89)
-], -hw, hw) | rot(90, 0, 90) | bevel(all, 0.006, segs=1) | move(cx, cy, 0.0)
-
-fenders = make_arch(rr, rw * 0.5 + 0.03, -rx, ry, rr)
-  | add(make_arch(rr, rw * 0.5 + 0.03, rx, ry, rr))
-  | add(make_arch(fr, fw * 0.5 + 0.05, -fx, fy, fr))
-  | add(make_arch(fr, fw * 0.5 + 0.05, fx, fy, fr))
+# Hugging ~5cm gap fenders moving with suspension (fender_fl/fr/rl/rr), no stick struts
+def make_arch(r, hw, cx, cy, cz, inner_side) = extrude2d([
+  (-(r + 0.05) * 0.80, (r + 0.05) * 0.62),
+  (-(r + 0.10) * 0.82, (r + 0.10) * 0.64),
+  (-(r + 0.10) * 0.45, (r + 0.10) * 0.90),
+  (0.0, r + 0.10),
+  ((r + 0.10) * 0.45, (r + 0.10) * 0.90),
+  ((r + 0.10) * 0.82, (r + 0.10) * 0.64),
+  ((r + 0.05) * 0.80, (r + 0.05) * 0.62),
+  ((r + 0.05) * 0.44, (r + 0.05) * 0.89),
+  (0.0, r + 0.05),
+  (-(r + 0.05) * 0.44, (r + 0.05) * 0.89)
+], -hw, hw) | rot(90, 0, 90) | bevel(all, 0.006, segs=1) | move(cx - inner_side * 0.03, cy, cz)
   | mat("porcelain_white", color=(0.96, 0.95, 0.92), roughness=0.35)
+  | smooth(55)
+  | pivot((cx, cy, cz))
+
+fender_fl = make_arch(fr, fw * 0.5 + 0.04, -fx, fy, fr, -1)
+fender_fr = make_arch(fr, fw * 0.5 + 0.04, fx, fy, fr, 1)
+fender_rl = make_arch(rr, rw * 0.5 + 0.04, -rx, ry, rr, -1)
+fender_rr = make_arch(rr, rw * 0.5 + 0.04, rx, ry, rr, 1)
 
 _arm_fl = tube([(-0.42, fy, 0.32), (-fx + 0.06, fy, fr)], r=0.04)
-  | add(tube([(-0.40, fy, 0.48), (-fx + 0.04, fy, fr + fr + 0.15)], r=0.026))
 _arm_fr = _arm_fl | mirror(x)
 _arm_rl = tube([(-0.48, ry, 0.34), (-rx + 0.08, ry, rr)], r=0.045)
-  | add(tube([(-0.44, ry, 0.50), (-rx + 0.04, ry, rr + rr + 0.15)], r=0.028))
 _arm_rr = _arm_rl | mirror(x)
 suspension_arms = _arm_fl | add(_arm_fr) | add(_arm_rl) | add(_arm_rr)
   | mat("brass", color=(0.88, 0.72, 0.30), metallic=0.65, roughness=0.35)
+  | smooth(55)
 
 # Brass front/rear bumpers & twin steam exhaust stacks
 _fb = tube([(-0.44, 0.72, 0.30), (-0.34, 1.06, 0.32), (0.34, 1.06, 0.32), (0.44, 0.72, 0.30)], r=0.04)
 _rb = tube([(-0.44, -0.74, 0.32), (-0.34, -1.08, 0.34), (0.34, -1.08, 0.34), (0.44, -0.74, 0.32)], r=0.04)
-bumpers = _fb | add(_rb) | mat("brass", color=(0.88, 0.72, 0.30), metallic=0.65, roughness=0.3)
+bumpers = _fb | add(_rb) | mat("brass", color=(0.88, 0.72, 0.30), metallic=0.65, roughness=0.3) | smooth(55)
 
 _ex_l = tube([(-0.34, -0.78, 0.62), (-0.42, -1.04, 0.76), (-0.44, -1.10, 0.96)], r=0.042)
 _ex_r = _ex_l | mirror(x)
-exhausts = _ex_l | add(_ex_r) | mat("exhaust_steel", color=(0.62, 0.66, 0.70), metallic=0.7, roughness=0.35)
+exhausts = _ex_l | add(_ex_r) | mat("exhaust_steel", color=(0.62, 0.66, 0.70), metallic=0.7, roughness=0.35) | smooth(55)
 
 headlights = cyl(0.075, 0.05, segs=16, axis=y, at=(-0.38, 0.86, 0.56))
   | add(cyl(0.075, 0.05, segs=16, axis=y, at=(0.38, 0.86, 0.56)))
