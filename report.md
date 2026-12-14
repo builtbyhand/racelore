@@ -1,19 +1,23 @@
 # Phase 1 Report
 
 1. Phase and latest commit hash:
-   - Phase 1: project and driving feel (commit on `main` following `bb89fe9`, pushed with this report).
+   - Phase 1: project and driving feel (review fixes applied on `main`, following `0921039`).
 2. What was built:
-   - Project setup: `project.godot` configured for Godot 4.7.2-stable with Jolt Physics, keyboard and gamepad input map (`accelerate`, `brake`, `steer_left`, `steer_right`, `drift`, `reset`), no icon, boot splash disabled. `.gitignore` and `README.md` added.
-   - Arcade car: `cars/car_tuning.gd` (`CarTuning`) and `cars/default_car_tuning.tres` holding all physics/drift/reset tuning values; `cars/car.gd` (`Car` RigidBody3D) with four suspension raycasts, accelerate/brake/reverse, steering, lateral grip, hop, 3-level drift charge and boost, and flip/fall auto-reset; `cars/car.tscn` placeholder car with pivoting wheels and rear drift/boost glow indicator.
-   - Chase camera: `cars/chase_camera_tuning.gd` (`ChaseCameraTuning`), `cars/default_camera_tuning.tres`, `cars/chase_camera.gd` (`ChaseCamera`), and `cars/chase_camera.tscn` with smoothed follow and speed/boost-based FOV.
-   - Test area: `tracks/test_area/test_area.tscn` and `tracks/test_area/test_area.gd` with a 200m x 200m grid floor, perimeter walls, 3 ramps, 4 slalom pillars, lighting, sky, and minimal status HUD.
-   - Automated tests: `tests/run_tests.gd` covering Jolt selection, tuning resources, accelerate/brake/reverse, hop, all 3 drift boost levels, flip/fall reset, and a 5-minute (18,000 physics ticks) stability soak.
+   - Brake priority & boost cut (`cars/car.gd`): brake now takes priority over throttle and immediately cancels active boost.
+   - Chase camera (`cars/chase_camera.gd`, `cars/chase_camera_tuning.gd`, `cars/default_camera_tuning.tres`): maintains consistent horizontal follow distance at all speeds up to boost by smoothing height and yaw separately while tracking `target.get_global_transform_interpolated()` in `_process`; prevents wall/ramp clipping with a raycast from the car look target; snaps to the car on `Car.was_reset`.
+   - Physics interpolation (`project.godot`, `cars/car.gd`, `cars/chase_camera.gd`): enabled `physics/common/physics_interpolation=true` and called `reset_physics_interpolation()` on car and camera teleports/resets.
+   - Tuning cleanup (`cars/car.gd`, `cars/car_tuning.gd`, `cars/default_car_tuning.tres`): removed `_unused_delta` and unused `delta` parameter from `_update_visuals()`; moved `wheel_radius`, `safe_surface_dot`, `steer_full_speed`, `reverse_steer_threshold`, `drift_start_steer_threshold`, `drift_charge_into_turn_bonus`, `visual_steer_angle`, `visual_drift_base_angle`, and `visual_drift_steer_angle` into `CarTuning`.
+   - Test area & tests (`tracks/test_area/test_area.tscn`, `tests/run_tests.gd`): raised perimeter walls to 8m so ramp launches stay inside the arena; added tests for physics interpolation, brake priority with throttle held, brake cutting active boost, left/right steering direction, hitting walls and ramps at boost speed without tunneling, camera follow distance/wall collision/reset snap, and soak checks for unexpected automatic resets and stuck detection.
 3. Commands run and their real output:
+   - `godot --headless --path . --script res://tests/run_tests.gd`:
+     ```
+     Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+     SUMMARY: 40 tests run, 0 failures
+     ```
+     (exited 0)
    - `godot --headless --import --quit`: exited 0, no errors or warnings.
    - `godot --headless --quit-after 60`: exited 0, no errors or warnings.
-   - `godot --headless --path . --script res://tests/run_tests.gd`:
-     `SUMMARY: 26 tests run, 0 failures` (exited 0).
-   - `DISPLAY=:0.0 godot --path .` (real window playtest with `xdotool` input and `import` screenshots): Vulkan Forward+ rendered cleanly at 1280x720; verified idle start, 100 km/h drive, drift charging with wheel steer, and 124 km/h boost with rear glow and widened FOV across 4 screenshots (`screenshots/01_start.png`, `02_ramp_jump.png`, `03_drift_charge.png`, `04_boost.png`, untracked per `.gitignore`).
 4. Known problems:
    - Placeholder box/cylinder car and flat test arena only (as specified for Phase 1; Sculta models and Meadow Loop come in Phases 2-4).
-   - Gamepad bindings are configured in `project.godot` but were not tested with physical gamepad hardware in this session (keyboard and programmatic input were tested).
+   - Gamepad bindings are configured in `project.godot` but were not tested with physical gamepad hardware in this session.
