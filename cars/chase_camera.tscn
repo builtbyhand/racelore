@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://cars/chase_camera.gd" id="1_cam"]
+[ext_resource type="Resource" path="res://cars/default_camera_tuning.tres" id="2_cam_tuning"]
+
+[node name="ChaseCamera" type="Camera3D"]
+current = true
+script = ExtResource("1_cam")
+tuning = ExtResource("2_cam_tuning")

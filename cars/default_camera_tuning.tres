@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ChaseCameraTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://cars/chase_camera_tuning.gd" id="1_cam_tuning"]
+
+[resource]
+script = ExtResource("1_cam_tuning")
+distance = 6.2
+height = 2.6
+look_ahead_height = 1.0
+position_stiffness = 10.0
+rotation_stiffness = 8.0
+base_fov = 65.0
+max_fov = 84.0
+boost_fov_bonus = 6.0
+fov_stiffness = 6.0
