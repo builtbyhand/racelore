@@ -29,6 +29,7 @@ func snap_to_target() -> void:
 	if global_position.distance_squared_to(look_target) > 0.01:
 		look_at(look_target, Vector3.UP)
 	fov = tuning.base_fov
+	reset_physics_interpolation()
 
 
 func _on_target_reset() -> void:

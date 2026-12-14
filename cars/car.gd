@@ -367,6 +367,7 @@ func _reset_to_safe_transform() -> void:
 	angular_velocity = Vector3.ZERO
 	_flip_timer = 0.0
 	_cancel_drift()
+	reset_physics_interpolation()
 	was_reset.emit()
 
 
@@ -385,6 +386,7 @@ func _reset_upright_in_place() -> void:
 	angular_velocity = Vector3.ZERO
 	_flip_timer = 0.0
 	_cancel_drift()
+	reset_physics_interpolation()
 	was_reset.emit()
 
 
