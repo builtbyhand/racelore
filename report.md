@@ -1,23 +1,30 @@
-# Phase 1 Report
+# Phase 2 Report
 
 1. Phase and latest commit hash:
-   - Phase 1: project and driving feel (review fixes applied on `main`, following `0921039`).
+   - Phase 2: cars (on `main`, following `c09bd39`).
 2. What was built:
-   - Brake priority & boost cut (`cars/car.gd`): brake now takes priority over throttle and immediately cancels active boost.
-   - Chase camera (`cars/chase_camera.gd`, `cars/chase_camera_tuning.gd`, `cars/default_camera_tuning.tres`): maintains consistent horizontal follow distance at all speeds up to boost by smoothing height and yaw separately while tracking `target.get_global_transform_interpolated()` in `_process`; prevents wall/ramp clipping with a raycast from the car look target; snaps to the car on `Car.was_reset`.
-   - Physics interpolation (`project.godot`, `cars/car.gd`, `cars/chase_camera.gd`): enabled `physics/common/physics_interpolation=true` and called `reset_physics_interpolation()` on car and camera teleports/resets.
-   - Tuning cleanup (`cars/car.gd`, `cars/car_tuning.gd`, `cars/default_car_tuning.tres`): removed `_unused_delta` and unused `delta` parameter from `_update_visuals()`; moved `wheel_radius`, `safe_surface_dot`, `steer_full_speed`, `reverse_steer_threshold`, `drift_start_steer_threshold`, `drift_charge_into_turn_bonus`, `visual_steer_angle`, `visual_drift_base_angle`, and `visual_drift_steer_angle` into `CarTuning`.
-   - Test area & tests (`tracks/test_area/test_area.tscn`, `tests/run_tests.gd`): raised perimeter walls to 8m so ramp launches stay inside the arena; added tests for physics interpolation, brake priority with throttle held, brake cutting active boost, left/right steering direction, hitting walls and ramps at boost speed without tunneling, camera follow distance/wall collision/reset snap, and soak checks for unexpected automatic resets and stuck detection.
+   - Toon & outline shaders: `shaders/toon.gdshader` (stepped cel diffuse + rim light + emission) and `shaders/outline.gdshader` (inverted-hull outline), applied per imported surface material in `cars/car.gd`.
+   - Six Sculta car models (`.sculta` + `--strict --critique --scene` `.glb`) with shaped lofted/revolved bodies, open cockpits, seats, pivoting steering wheels (`steer_ring`), curved fenders, suspension arms, chunky tires with 5-lug hubs, bumpers, headlights, tail lights, and exhausts (4+ colors each):
+     - `cars/buggy/` (`buggy.sculta`, `buggy.glb`, `buggy_tuning.tres`): balanced + landing jump boost.
+     - `cars/teapot/` (`teapot.sculta`, `teapot.glb`, `teapot_tuning.tres`): slow start, high top speed + straight-line steam jet boost.
+     - `cars/sardine/` (`sardine.sculta`, `sardine.glb`, `sardine_tuning.tres`): very light, sharp turning.
+     - `cars/loaf/` (`loaf.sculta`, `loaf.glb`, `loaf_tuning.tres`): heavy, planted.
+     - `cars/comet/` (`comet.sculta`, `comet.glb`, `comet_tuning.tres`): fast, slippery + faster drift charge.
+     - `cars/beetle/` (`beetle.sculta`, `beetle.glb`, `beetle_tuning.tres`): strong acceleration + higher hop.
+   - Car visual animations (`cars/car.gd`): wheel spin & front steering, steering wheel rotation, body roll/pitch lean, and volume-preserving landing squash.
+   - Rebuild & switching: `tools/build_models.sh` rebuilds all `.sculta` -> `.glb`; `tracks/test_area/test_area.gd` switches cars via `1`-`6`, `Tab`, or `-- --car=<id_or_index>`.
+   - Tests (`tests/run_tests.gd`): added `_test_all_cars_load_and_drive` (all 6 models, wheel/steering-wheel binding, forward drive, body lean) and `_test_car_quirks` (landing squash, Buggy landing boost, Teapot steam jet, Comet drift charge rate).
 3. Commands run and their real output:
+   - `./tools/build_models.sh`: rebuilt all 6 `.glb` models with `sculta eval --strict --critique --scene`, exited 0.
+   - `godot --headless --import --quit`: exited 0, all 6 `.glb` scenes imported cleanly.
    - `godot --headless --path . --script res://tests/run_tests.gd`:
      ```
      Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-     SUMMARY: 40 tests run, 0 failures
+     SUMMARY: 92 tests run, 0 failures
      ```
      (exited 0)
-   - `godot --headless --import --quit`: exited 0, no errors or warnings.
-   - `godot --headless --quit-after 60`: exited 0, no errors or warnings.
+   - Real-window Vulkan Forward+ screenshots captured for all 6 cars (`screenshots/ingame_01_buggy.png` .. `screenshots/ingame_06_beetle.png`) plus 4-view Sculta studio previews in `tools/previews/<car>_{front,side,rear,iso}.png` (untracked per `.gitignore`).
 4. Known problems:
-   - Placeholder box/cylinder car and flat test arena only (as specified for Phase 1; Sculta models and Meadow Loop come in Phases 2-4).
-   - Gamepad bindings are configured in `project.godot` but were not tested with physical gamepad hardware in this session.
+   - Car quirks that require rival cars, off-road terrain, or track hazards (Sardine contact, Loaf off-road, Beetle hazard hop) are deferred to Phases 4-6 per the build guide.
+   - Drivers are not seated in the cockpits yet (Phase 3).
