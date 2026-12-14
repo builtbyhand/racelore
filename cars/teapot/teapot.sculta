@@ -75,25 +75,31 @@ steer_ring = torus(0.13, 0.022, segs=20, rings=10)
   | mat("steering", color=(0.16, 0.17, 0.20), roughness=0.6)
   | pivot((0, 0.16, 0.74))
 
-# Curved fenders and suspension arms
-_arch_r = extrude2d([
-  (-0.32, 0.54), (-0.20, 0.69), (0.0, 0.74), (0.20, 0.69), (0.32, 0.54),
-  (0.26, 0.49), (0.16, 0.62), (0.0, 0.66), (-0.16, 0.62), (-0.26, 0.49)
-], -0.13, 0.13) | rot(90, 0, 90) | bevel(all, 0.006, segs=1)
-_arch_f = extrude2d([
-  (-0.26, 0.44), (-0.16, 0.57), (0.0, 0.62), (0.16, 0.57), (0.26, 0.44),
-  (0.20, 0.39), (0.12, 0.50), (0.0, 0.54), (-0.12, 0.50), (-0.20, 0.39)
-], -0.10, 0.10) | rot(90, 0, 90) | bevel(all, 0.006, segs=1)
+# Curved fenders with suspension travel + steering clearance and struts
+def make_arch(r, hw, cx, cy, cz) = extrude2d([
+  (-(r + 0.14) * 0.76, cz + (r + 0.14) * 0.65),
+  (-(r + 0.20) * 0.78, cz + (r + 0.20) * 0.67),
+  (-(r + 0.20) * 0.45, cz + (r + 0.20) * 0.90),
+  (0.0, cz + r + 0.20),
+  ((r + 0.20) * 0.45, cz + (r + 0.20) * 0.90),
+  ((r + 0.20) * 0.78, cz + (r + 0.20) * 0.67),
+  ((r + 0.14) * 0.76, cz + (r + 0.14) * 0.65),
+  ((r + 0.14) * 0.44, cz + (r + 0.14) * 0.89),
+  (0.0, cz + r + 0.14),
+  (-(r + 0.14) * 0.44, cz + (r + 0.14) * 0.89)
+], -hw, hw) | rot(90, 0, 90) | bevel(all, 0.006, segs=1) | move(cx, cy, 0.0)
 
-fenders = (_arch_r | move(-rx, ry, 0.0))
-  | add(_arch_r | move(rx, ry, 0.0))
-  | add(_arch_f | move(-fx, fy, 0.0))
-  | add(_arch_f | move(fx, fy, 0.0))
+fenders = make_arch(rr, rw * 0.5 + 0.03, -rx, ry, rr)
+  | add(make_arch(rr, rw * 0.5 + 0.03, rx, ry, rr))
+  | add(make_arch(fr, fw * 0.5 + 0.05, -fx, fy, fr))
+  | add(make_arch(fr, fw * 0.5 + 0.05, fx, fy, fr))
   | mat("porcelain_white", color=(0.96, 0.95, 0.92), roughness=0.35)
 
 _arm_fl = tube([(-0.42, fy, 0.32), (-fx + 0.06, fy, fr)], r=0.04)
+  | add(tube([(-0.40, fy, 0.48), (-fx + 0.04, fy, fr + fr + 0.15)], r=0.026))
 _arm_fr = _arm_fl | mirror(x)
 _arm_rl = tube([(-0.48, ry, 0.34), (-rx + 0.08, ry, rr)], r=0.045)
+  | add(tube([(-0.44, ry, 0.50), (-rx + 0.04, ry, rr + rr + 0.15)], r=0.028))
 _arm_rr = _arm_rl | mirror(x)
 suspension_arms = _arm_fl | add(_arm_fr) | add(_arm_rl) | add(_arm_rr)
   | mat("brass", color=(0.88, 0.72, 0.30), metallic=0.65, roughness=0.35)

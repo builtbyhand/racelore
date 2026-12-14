@@ -93,30 +93,34 @@ _cross_front = tube([(-0.30, 0.12, 1.08), (0.30, 0.12, 1.08)], r=0.035)
 roll_cage = _bar_l | add(_bar_r) | add(_cross_top) | add(_cross_front)
   | mat("cage_cream", color=(0.98, 0.90, 0.56), roughness=0.45)
 
-# Smooth curved fenders + suspension struts connecting wheels to body
-_arch_r = extrude2d([
-  (-0.34, 0.56), (-0.22, 0.72), (0.0, 0.78), (0.22, 0.72), (0.34, 0.56),
-  (0.28, 0.51), (0.18, 0.65), (0.0, 0.70), (-0.18, 0.65), (-0.28, 0.51)
-], -0.14, 0.14) | rot(90, 0, 90) | bevel(all, 0.008, segs=1)
-_fender_rl = _arch_r | move(-rx, ry, 0.0)
-_fender_rr = _arch_r | move(rx, ry, 0.0)
+# Smooth curved fenders with suspension travel + steering clearance and mounting struts
+def make_arch(r, hw, cx, cy, cz) = extrude2d([
+  (-(r + 0.14) * 0.76, cz + (r + 0.14) * 0.65),
+  (-(r + 0.20) * 0.78, cz + (r + 0.20) * 0.67),
+  (-(r + 0.20) * 0.45, cz + (r + 0.20) * 0.90),
+  (0.0, cz + r + 0.20),
+  ((r + 0.20) * 0.45, cz + (r + 0.20) * 0.90),
+  ((r + 0.20) * 0.78, cz + (r + 0.20) * 0.67),
+  ((r + 0.14) * 0.76, cz + (r + 0.14) * 0.65),
+  ((r + 0.14) * 0.44, cz + (r + 0.14) * 0.89),
+  (0.0, cz + r + 0.14),
+  (-(r + 0.14) * 0.44, cz + (r + 0.14) * 0.89)
+], -hw, hw) | rot(90, 0, 90) | bevel(all, 0.006, segs=1) | move(cx, cy, 0.0)
 
-_arch_f = extrude2d([
-  (-0.28, 0.46), (-0.18, 0.60), (0.0, 0.65), (0.18, 0.60), (0.28, 0.46),
-  (0.22, 0.41), (0.14, 0.53), (0.0, 0.57), (-0.14, 0.53), (-0.22, 0.41)
-], -0.11, 0.11) | rot(90, 0, 90) | bevel(all, 0.008, segs=1)
-_fender_fl = _arch_f | move(-fx, fy, 0.0)
-_fender_fr = _arch_f | move(fx, fy, 0.0)
-
-fenders = _fender_rl | add(_fender_rr) | add(_fender_fl) | add(_fender_fr)
+fenders = make_arch(rr, rw * 0.5 + 0.03, -rx, ry, rr)
+  | add(make_arch(rr, rw * 0.5 + 0.03, rx, ry, rr))
+  | add(make_arch(fr, fw * 0.5 + 0.05, -fx, fy, fr))
+  | add(make_arch(fr, fw * 0.5 + 0.05, fx, fy, fr))
   | mat("fender_dark", color=(0.24, 0.26, 0.30), roughness=0.65)
 
-# Suspension wishbone arms & axles
+# Suspension wishbone arms, axles & fender struts
 _arm_fl = tube([(-0.30, fy, 0.32), (-fx + 0.06, fy, fr)], r=0.042)
   | add(tube([(-0.32, fy - 0.14, 0.34), (-fx + 0.06, fy, fr)], r=0.032))
+  | add(tube([(-0.32, fy, 0.48), (-fx + 0.04, fy, fr + fr + 0.15)], r=0.026))
 _arm_fr = _arm_fl | mirror(x)
 _arm_rl = tube([(-0.44, ry, 0.36), (-rx + 0.08, ry, rr)], r=0.048)
   | add(tube([(-0.46, ry + 0.16, 0.38), (-rx + 0.08, ry, rr)], r=0.036))
+  | add(tube([(-0.42, ry, 0.52), (-rx + 0.04, ry, rr + rr + 0.15)], r=0.028))
 _arm_rr = _arm_rl | mirror(x)
 suspension_arms = _arm_fl | add(_arm_fr) | add(_arm_rl) | add(_arm_rr)
   | mat("arm_steel", color=(0.45, 0.48, 0.54), metallic=0.5, roughness=0.45)
