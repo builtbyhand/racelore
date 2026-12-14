@@ -1,0 +1,124 @@
+# Sardine: sleek narrow fish-shaped kart with dorsal and tail fins (Z-up, facing +Y)
+
+fr = 0.26
+fw = 0.19
+fx = 0.68
+fy = 0.88
+
+rr = 0.30
+rw = 0.22
+rx = 0.72
+ry = -0.82
+
+def make_tire(r, w, cx, cy, cz) = cyl(r, w, segs=24, axis=x, at=(cx, cy, cz))
+  | bevel(outer_rim, 0.035, segs=2)
+  | cut(cyl(r * 0.56, w + 0.08, segs=20, axis=x, at=(cx, cy, cz)))
+  | mat("tire", color=(0.14, 0.15, 0.18), roughness=0.85)
+  | pivot((cx, cy, cz))
+
+def make_hub(r, w, cx, cy, cz, side) = cyl(r * 0.58, w * 0.65, segs=20, axis=x, at=(cx, cy, cz))
+  | add(cyl(r * 0.24, w * 0.95, segs=12, axis=x, at=(cx + side * 0.02, cy, cz)))
+  | add([box(w * 0.75, r * 0.14, r * 0.42, at=(cx + side * 0.03, cy + r * 0.28 * cos(2 * pi * i / 5), cz + r * 0.28 * sin(2 * pi * i / 5)), rot=(i * 72, 0, 0)) for i in range(5)])
+  | mat("hub", color=(0.24, 0.76, 0.82), metallic=0.45, roughness=0.35)
+  | pivot((cx, cy, cz))
+
+wheel_fl_tire = make_tire(fr, fw, -fx, fy, fr)
+wheel_fl_hub = make_hub(fr, fw, -fx, fy, fr, -1)
+wheel_fr_tire = make_tire(fr, fw, fx, fy, fr)
+wheel_fr_hub = make_hub(fr, fw, fx, fy, fr, 1)
+
+wheel_rl_tire = make_tire(rr, rw, -rx, ry, rr)
+wheel_rl_hub = make_hub(rr, rw, -rx, ry, rr, -1)
+wheel_rr_tire = make_tire(rr, rw, rx, ry, rr)
+wheel_rr_hub = make_hub(rr, rw, rx, ry, rr, 1)
+
+# Sleek fish-torpedo hull with open cockpit cutout
+_cockpit_cut = loft([
+  (0.34, [(-0.22, -0.34), (0.22, -0.34), (0.24, 0.28), (-0.24, 0.28)]),
+  (0.95, [(-0.28, -0.44), (0.28, -0.44), (0.30, 0.36), (-0.30, 0.36)])
+], segs=20)
+
+_fish_hull = loft([
+  (0.20, [(0.0, 1.32), (0.16, 1.12), (0.30, 0.45), (0.32, -0.30), (0.18, -1.05), (0.06, -1.28), (-0.06, -1.28), (-0.18, -1.05), (-0.32, -0.30), (-0.30, 0.45), (-0.16, 1.12)]),
+  (0.46, [(0.0, 1.44), (0.24, 1.18), (0.42, 0.45), (0.44, -0.30), (0.24, -1.08), (0.08, -1.32), (-0.08, -1.32), (-0.24, -1.08), (-0.44, -0.30), (-0.42, 0.45), (-0.24, 1.18)]),
+  (0.72, [(0.0, 1.28), (0.18, 1.00), (0.34, 0.40), (0.36, -0.32), (0.16, -1.02), (0.05, -1.26), (-0.05, -1.26), (-0.16, -1.02), (-0.36, -0.32), (-0.34, 0.40), (-0.18, 1.00)]),
+  (0.84, [(0.0, 0.85), (0.12, 0.55), (0.22, 0.10), (0.24, -0.45), (0.10, -0.95), (-0.10, -0.95), (-0.24, -0.45), (-0.22, 0.10), (-0.12, 0.55)])
+], segs=24) | cut(_cockpit_cut)
+
+body = _fish_hull
+  | mat("sardine_silver", color=(0.64, 0.78, 0.86), metallic=0.45, roughness=0.3)
+
+# Coral-orange dorsal fin, twin tail fins, and side pectoral fins
+_dorsal = extrude2d([(-0.46, 0.78), (-0.64, 1.06), (-0.86, 1.02), (-0.98, 0.74)], -0.035, 0.035)
+  | rot(90, 0, 90) | bevel(all, 0.008, segs=1)
+_tail_top = extrude2d([(-1.18, 0.56), (-1.48, 0.92), (-1.40, 0.58), (-1.18, 0.46)], -0.03, 0.03)
+  | rot(90, 0, 90) | bevel(all, 0.008, segs=1)
+_tail_bot = extrude2d([(-1.18, 0.46), (-1.44, 0.20), (-1.36, 0.46)], -0.03, 0.03)
+  | rot(90, 0, 90) | bevel(all, 0.008, segs=1)
+_pect_l = extrude2d([(-0.40, 0.30), (-0.68, 0.12), (-0.64, -0.04), (-0.38, 0.12)], -0.025, 0.025)
+  | move(0, 0, 0.36) | bevel(all, 0.006, segs=1)
+_pect_r = _pect_l | mirror(x)
+
+fins = _dorsal | add(_tail_top) | add(_tail_bot) | add(_pect_l) | add(_pect_r)
+  | mat("coral_fin", color=(0.98, 0.44, 0.24), roughness=0.45)
+
+# Cockpit tub, seat, steering column & wheel
+cockpit_tub = box(0.48, 0.72, 0.10, at=(0, -0.04, 0.30)) | bevel(all, 0.02, segs=1)
+  | mat("charcoal", color=(0.18, 0.19, 0.22), roughness=0.8)
+
+seat = box(0.36, 0.32, 0.09, at=(0, -0.14, 0.39)) | bevel(all, 0.025, segs=2)
+  | add(box(0.34, 0.09, 0.38, at=(0, -0.31, 0.56), rot=(-16, 0, 0)) | bevel(all, 0.025, segs=2))
+  | mat("seat_teal", color=(0.14, 0.38, 0.44), roughness=0.7)
+
+steering_column = cyl(0.028, 0.22, segs=12, at=(0, 0.28, 0.62), rot=(60, 0, 0))
+  | mat("charcoal", color=(0.18, 0.19, 0.22), roughness=0.7)
+
+steering_wheel = torus(0.12, 0.020, segs=20, rings=10)
+  | add(cyl(0.038, 0.035, segs=12))
+  | add(box(0.20, 0.022, 0.018, at=(0, 0, 0)))
+  | add(box(0.022, 0.10, 0.018, at=(0, -0.05, 0)))
+  | rot(60, 0, 0)
+  | move(0, 0.18, 0.68)
+  | mat("steering", color=(0.16, 0.17, 0.20), roughness=0.6)
+  | pivot((0, 0.18, 0.68))
+
+# Curved fenders & suspension arms
+_arch_r = extrude2d([
+  (-0.28, 0.48), (-0.18, 0.61), (0.0, 0.66), (0.18, 0.61), (0.28, 0.48),
+  (0.22, 0.43), (0.14, 0.54), (0.0, 0.58), (-0.14, 0.54), (-0.22, 0.43)
+], -0.10, 0.10) | rot(90, 0, 90) | bevel(all, 0.006, segs=1)
+_arch_f = extrude2d([
+  (-0.24, 0.40), (-0.15, 0.53), (0.0, 0.57), (0.15, 0.53), (0.24, 0.40),
+  (0.18, 0.35), (0.11, 0.46), (0.0, 0.49), (-0.11, 0.46), (-0.18, 0.35)
+], -0.09, 0.09) | rot(90, 0, 90) | bevel(all, 0.006, segs=1)
+
+fenders = (_arch_r | move(-rx, ry, 0.0))
+  | add(_arch_r | move(rx, ry, 0.0))
+  | add(_arch_f | move(-fx, fy, 0.0))
+  | add(_arch_f | move(fx, fy, 0.0))
+  | mat("teal_trim", color=(0.16, 0.56, 0.64), roughness=0.45)
+
+_arm_fl = tube([(-0.26, fy, 0.30), (-fx + 0.05, fy, fr)], r=0.036)
+_arm_fr = _arm_fl | mirror(x)
+_arm_rl = tube([(-0.26, ry, 0.32), (-rx + 0.06, ry, rr)], r=0.04)
+_arm_rr = _arm_rl | mirror(x)
+suspension_arms = _arm_fl | add(_arm_fr) | add(_arm_rl) | add(_arm_rr)
+  | mat("steel", color=(0.70, 0.74, 0.78), metallic=0.6, roughness=0.35)
+
+# Front/rear bumpers & dual exhausts
+_fb = tube([(-0.24, 1.12, 0.32), (-0.14, 1.46, 0.34), (0.14, 1.46, 0.34), (0.24, 1.12, 0.32)], r=0.036)
+_rb = tube([(-0.24, -1.04, 0.32), (-0.14, -1.24, 0.34), (0.14, -1.24, 0.34), (0.24, -1.04, 0.32)], r=0.036)
+bumpers = _fb | add(_rb) | mat("steel", color=(0.76, 0.80, 0.84), metallic=0.6, roughness=0.35)
+
+_ex_l = tube([(-0.14, -0.96, 0.48), (-0.22, -1.26, 0.54)], r=0.036)
+_ex_r = _ex_l | mirror(x)
+exhausts = _ex_l | add(_ex_r) | mat("exhaust_steel", color=(0.58, 0.62, 0.66), metallic=0.7, roughness=0.35)
+
+# Fish-eye headlights & rear tail lights
+headlights = sphere(0.085, segs=16, at=(-0.22, 1.14, 0.56))
+  | add(sphere(0.085, segs=16, at=(0.22, 1.14, 0.56)))
+  | mat("headlight_glow", color=(1.0, 0.94, 0.68), emissive=(1.0, 0.90, 0.55), emissive_strength=1.5)
+
+taillights = box(0.09, 0.05, 0.07, at=(-0.26, -1.04, 0.56)) | bevel(all, 0.015, segs=1)
+  | add(box(0.09, 0.05, 0.07, at=(0.26, -1.04, 0.56)) | bevel(all, 0.015, segs=1))
+  | mat("taillight_glow", color=(0.95, 0.16, 0.12), emissive=(1.0, 0.15, 0.10), emissive_strength=1.2)
