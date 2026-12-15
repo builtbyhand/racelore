@@ -219,7 +219,7 @@ func _build_particles() -> void:
 	_flame_core.visible = false
 	add_child(_flame_core)
 
-	var fp_mat := _make_hdr_spark_mat(SMOKE_TEX, Color(0.32, 0.88, 1.0), 2.8)
+	var fp_mat := _make_hdr_spark_mat(SPARK_TEX, Color(0.32, 0.88, 1.0), 2.8)
 	fp_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	var fp_mesh := QuadMesh.new()
 	fp_mesh.size = Vector2(0.55, 0.55)

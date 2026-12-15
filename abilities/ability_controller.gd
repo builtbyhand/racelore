@@ -318,7 +318,7 @@ func _activate_zuzu_gravity() -> void:
 	var affected: int = 0
 	var pool: EffectPool = EffectPool.get_or_create(car)
 	if pool != null:
-		pool.play_effekseer(EffectPool.FX_GRAVITY, car.global_position + Vector3.UP * 0.5, 1.05)
+		pool.play_effekseer(EffectPool.FX_GRAVITY, car.global_position + Vector3.UP * 0.5, 0.45)
 		pool.play_shockwave(car.global_position + Vector3.UP * 0.5, -car.global_basis.z, Color(0.72, 0.38, 1.0))
 		pool.play_sparkle_burst(car.global_position + Vector3.UP * 0.8, Color(0.78, 0.45, 1.0))
 	for other: Car in all_cars:
@@ -364,7 +364,7 @@ func _activate_rook_snatch() -> void:
 			_spawn_snatch_beam(best_target)
 			var pool: EffectPool = EffectPool.get_or_create(car)
 			if pool != null:
-				pool.play_effekseer(EffectPool.FX_SNATCH, best_target.global_position + Vector3.UP * 0.8, 0.75)
+				pool.play_effekseer(EffectPool.FX_SNATCH, best_target.global_position + Vector3.UP * 0.8, 0.25)
 				pool.play_debris_burst(best_target.global_position + Vector3.UP * 0.9, Color(0.22, 0.16, 0.32))
 			AbilitySfx.play_tone(car, "rook_snatch", 620.0, 980.0, 0.22)
 			return
@@ -390,8 +390,8 @@ func _spawn_snatch_beam(target: Car) -> void:
 		var q0: Vector3 = p0.lerp(p1, t)
 		var q1: Vector3 = p1.lerp(p2, t)
 		var pt: Vector3 = q0.lerp(q1, t)
-		imm.surface_add_vertex(pt + Vector3(0.0, 0.16, 0.0))
-		imm.surface_add_vertex(pt - Vector3(0.0, 0.16, 0.0))
+		imm.surface_add_vertex(pt + Vector3(0.0, 0.06, 0.0))
+		imm.surface_add_vertex(pt - Vector3(0.0, 0.06, 0.0))
 	imm.surface_end()
 	_snatch_beam = MeshInstance3D.new()
 	_snatch_beam.mesh = imm
