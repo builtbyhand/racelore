@@ -75,9 +75,9 @@ func _build_ordered_checkpoints() -> void:
 		var frac: float = float(k) / float(CHECKPOINT_COUNT + 1)
 		var sample_idx: int = (start_idx + int(floor(frac * float(n)))) % n
 		var p: Vector3 = _road_samples[sample_idx].origin
-		# Keep SE checkpoint out of the bypassed bulge apex so shortcut racers pass it cleanly
-		if p.x > 180.0 and p.z > 220.0:
-			p = Vector3(135.0, 3.8, 282.0)
+		# Keep SE checkpoint at the shortcut merge so both main-road and shortcut racers hit it
+		if p.x > 150.0 and p.z > 200.0:
+			p = Vector3(112.0, 3.65, 276.0)
 		_checkpoint_positions.append(p)
 
 
@@ -244,7 +244,7 @@ func _update_checkpoints_and_laps() -> void:
 
 		if next_cp < CHECKPOINT_COUNT:
 			var cp_pos: Vector3 = _checkpoint_positions[next_cp]
-			if pos.distance_to(cp_pos) < 34.0:
+			if pos.distance_to(cp_pos) < 42.0:
 				r["next_cp"] = next_cp + 1
 		else:
 			# Must cross finish line after passing all 7 ordered checkpoints

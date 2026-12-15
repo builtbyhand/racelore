@@ -83,7 +83,7 @@ func _ready() -> void:
 		elif arg == "--drive" or arg == "--profile-fps":
 			is_preview_cam = true
 
-	if not is_preview_cam and not ("--no-race" in user_args):
+	if not is_preview_cam and not ("--no-race" in user_args) and not has_meta("no_race"):
 		_race_manager = RaceManager.new()
 		_race_manager.name = "RaceManager"
 		add_child(_race_manager)
@@ -146,15 +146,14 @@ func _take_race_screenshot_and_quit(mode: String) -> void:
 				await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png("screenshots/race_grid.png")
 		"countdown":
-			for _i: int in 65:
+			for _i: int in 14:
 				await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png("screenshots/race_countdown.png")
 		"pack":
-			# Skip countdown and let all 8 cars race for 3.2s into the pack
 			if _race_manager != null:
 				_race_manager.skip_countdown = true
 				_race_manager.restart_race()
-			for _i: int in 190:
+			for _i: int in 90:
 				if _car != null:
 					_car.use_player_input = false
 					_car.set_controls(1.0, 0.0, 0.0, false)

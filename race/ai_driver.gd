@@ -30,7 +30,7 @@ func setup(p_car: Car, p_index: int, p_road: Array[Transform3D], p_shortcut: Arr
 	shortcut_samples = p_shortcut
 	other_cars = p_others
 	_rng.seed = 9001 + p_index * 137
-	_base_lane = lerpf(-4.2, 4.2, float(p_index % 5) / 4.0)
+	_base_lane = lerpf(-2.6, 2.6, float(p_index % 5) / 4.0)
 	_shortcut_chance = 0.25 + 0.08 * float(p_index % 4)
 	snap_to_nearest_sample()
 
@@ -87,6 +87,13 @@ func _physics_process(delta: float) -> void:
 			best_d2 = d2
 			_closest_idx = idx
 
+	var on_jump_zone: bool = pos.x > 245.0 and pos.z > -45.0 and pos.z < 55.0
+
+	# Respawn if wandered far off-road (e.g. fast Comet sliding wide)
+	if not _on_shortcut and not on_jump_zone and best_d2 > 900.0:
+		_respawn_on_road()
+		return
+
 	# Shortcut decision at SE fork
 	if not _on_shortcut and not shortcut_samples.is_empty() and _shortcut_decided_lap != _current_lap:
 		if pos.x > 265.0 and pos.z > 88.0 and pos.z < 115.0:
@@ -97,11 +104,13 @@ func _physics_process(delta: float) -> void:
 
 	var target_pos: Vector3
 	var ahead_pos: Vector3
-	var on_jump_zone: bool = pos.x > 245.0 and pos.z > -45.0 and pos.z < 55.0
 
 	if _on_shortcut:
 		while _shortcut_idx < shortcut_samples.size() - 1 and pos.distance_to(shortcut_samples[_shortcut_idx].origin) < 12.0:
 			_shortcut_idx += 1
+		if pos.distance_to(shortcut_samples[_shortcut_idx].origin) > 24.0:
+			_respawn_on_road()
+			return
 		var sc_tgt_idx: int = mini(_shortcut_idx + 5, shortcut_samples.size() - 1)
 		target_pos = shortcut_samples[sc_tgt_idx].origin
 		ahead_pos = shortcut_samples[mini(_shortcut_idx + 10, shortcut_samples.size() - 1)].origin
@@ -130,9 +139,9 @@ func _physics_process(delta: float) -> void:
 		var fwd_n: Vector3 = fwd.normalized()
 		var angle: float = fwd_n.signed_angle_to(to_target.normalized(), Vector3.UP)
 		steer_cmd = clampf(angle * 2.5, -1.0, 1.0)
-		if not on_jump_zone and not _on_shortcut and speed > 19.0 and to_ahead.length_squared() > 0.01:
+		if not on_jump_zone and not _on_shortcut and speed > 21.0 and to_ahead.length_squared() > 0.01:
 			var curve_ang: float = absf(fwd_n.signed_angle_to(to_ahead.normalized(), Vector3.UP))
-			if curve_ang > 0.36 and absf(steer_cmd) > 0.35:
+			if curve_ang > 0.44 and absf(steer_cmd) > 0.48:
 				drift_cmd = true
 
 	var throttle: float = 1.0 if on_jump_zone else rubber_band_throttle
