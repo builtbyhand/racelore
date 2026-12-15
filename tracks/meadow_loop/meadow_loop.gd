@@ -348,24 +348,26 @@ func _take_phase7_screenshots_and_quit() -> void:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("screenshots/fx_boost.png")
 
-	# 4. Off-road grass spray
-	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-252.0, 2.5, 70.0))
-	pcar.linear_velocity = Vector3(0.0, 0.0, -18.0)
+	# 4. Off-road grass spray (cut boost first)
+	pcar.set_controls(0.0, 1.0, 0.0, false)
+	await get_tree().process_frame
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-264.0, 2.8, 70.0))
+	pcar.linear_velocity = Vector3(0.0, 0.0, -20.0)
 	pcar.reset_physics_interpolation()
 	if cam != null:
 		cam.snap_to_target()
-	for _f: int in 25:
+	for _f: int in 22:
 		pcar.set_controls(1.0, 0.0, 0.0, false)
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("screenshots/fx_offroad.png")
 
-	# 5. Landing dust
-	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 4.6, 85.0))
-	pcar.linear_velocity = Vector3(0.0, -4.0, -18.0)
+	# 5. Landing dust (captured right on touchdown)
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 4.4, 85.0))
+	pcar.linear_velocity = Vector3(0.0, -6.5, -18.0)
 	pcar.reset_physics_interpolation()
 	if cam != null:
 		cam.snap_to_target()
-	for _f: int in 18:
+	for _f: int in 14:
 		pcar.set_controls(1.0, 0.0, 0.0, false)
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("screenshots/fx_landing.png")
@@ -442,6 +444,7 @@ func _take_phase7_screenshots_and_quit() -> void:
 	_show_debug_fps = true
 	if _hud_label != null:
 		_hud_label.visible = true
+		_hud_label.position = Vector2(20.0, 155.0)
 	for idx: int in racers.size():
 		var rc: Car = racers[idx].car
 		rc.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0 + (-3.0 if idx % 2 == 0 else 3.0), 2.02, 82.0 - float(idx) * 3.5))
@@ -450,7 +453,7 @@ func _take_phase7_screenshots_and_quit() -> void:
 		rc.apply_boost(3.0, 14.0)
 	if cam != null:
 		cam.snap_to_target()
-	for _f: int in 60:
+	for _f: int in 100:
 		for rs: RacerState in racers:
 			rs.car.set_controls(1.0, 0.0, 0.0, false)
 		await get_tree().process_frame

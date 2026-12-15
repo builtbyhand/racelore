@@ -1,8 +1,8 @@
 class_name EffectPool
 extends Node3D
 
-const FX_DASH: String = "res://effects/effekseer/effect-materials/ef_wind01.efkefc"
-const FX_BULLDOZE: String = "res://effects/effekseer/effect-materials/ef_wind03.efkefc"
+const FX_DASH: String = "res://effects/effekseer/sample-material2/Light.efkefc"
+const FX_BULLDOZE: String = "res://effects/effekseer/sample-material2/ToonHit.efkefc"
 const FX_GOO_SPLASH: String = "res://effects/effekseer/sample-material2/ToonWater.efkefc"
 const FX_GRAVITY: String = "res://effects/effekseer/effect-materials/ef_holy01.efkefc"
 const FX_SNATCH: String = "res://effects/effekseer/effect-materials/ef_lightning01.efkefc"
@@ -143,12 +143,11 @@ func _init_dust_pool() -> void:
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.28
 	mesh.height = 0.48
-	mesh.radial_segments = 6
-	mesh.rings = 3
+	mesh.radial_segments = 5
+	mesh.rings = 2
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.86, 0.82, 0.72, 0.78)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.88, 0.84, 0.74)
 	mesh.material = mat
 
 	var proc := ParticleProcessMaterial.new()

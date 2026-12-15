@@ -28,11 +28,11 @@ func _ready() -> void:
 
 func _build_particles() -> void:
 	# Chunky cartoon sphere mesh for smoke/exhaust/steam/offroad
-	var puff_mesh := _make_puff_mesh(0.22, Color(0.95, 0.95, 0.98, 0.78))
+	var puff_mesh := _make_puff_mesh(0.20, Color(0.95, 0.95, 0.98))
 	var smoke_proc := _make_proc(Vector3(0.0, 0.4, 1.0), 32.0, 1.8, 3.8, 1.5, 0.65, 1.35)
 
-	_smoke_l = _add_gpu_fx("SmokeL", 10, 0.45, puff_mesh, smoke_proc, Vector3(-0.78, 0.25, 0.85))
-	_smoke_r = _add_gpu_fx("SmokeR", 10, 0.45, puff_mesh, smoke_proc, Vector3(0.78, 0.25, 0.85))
+	_smoke_l = _add_gpu_fx("SmokeL", 5, 0.40, puff_mesh, smoke_proc, Vector3(-0.78, 0.25, 0.85))
+	_smoke_r = _add_gpu_fx("SmokeR", 5, 0.40, puff_mesh, smoke_proc, Vector3(0.78, 0.25, 0.85))
 
 	# Drift sparks (color changes per drift boost level: blue / orange / purple)
 	_spark_mat_l = _make_unshaded_mat(Color(0.25, 0.72, 1.0))
@@ -44,35 +44,34 @@ func _build_particles() -> void:
 	spark_mesh_r.size = Vector3(0.11, 0.11, 0.28)
 	spark_mesh_r.material = _spark_mat_r
 	var spark_proc := _make_proc(Vector3(0.0, 0.45, 1.0), 45.0, 4.5, 8.0, -9.0, 0.6, 1.2)
-	_sparks_l = _add_gpu_fx("SparksL", 12, 0.28, spark_mesh_l, spark_proc, Vector3(-0.78, 0.22, 0.92))
-	_sparks_r = _add_gpu_fx("SparksR", 12, 0.28, spark_mesh_r, spark_proc, Vector3(0.78, 0.22, 0.92))
+	_sparks_l = _add_gpu_fx("SparksL", 6, 0.26, spark_mesh_l, spark_proc, Vector3(-0.78, 0.22, 0.92))
+	_sparks_r = _add_gpu_fx("SparksR", 6, 0.26, spark_mesh_r, spark_proc, Vector3(0.78, 0.22, 0.92))
 
 	# Exhaust puffs
-	var ex_mesh := _make_puff_mesh(0.13, Color(0.72, 0.74, 0.78, 0.65))
+	var ex_mesh := _make_puff_mesh(0.12, Color(0.72, 0.74, 0.78))
 	var ex_proc := _make_proc(Vector3(0.0, 0.3, 1.0), 22.0, 2.2, 4.0, 1.2, 0.55, 1.1)
-	_exhaust = _add_gpu_fx("Exhaust", 6, 0.35, ex_mesh, ex_proc, Vector3(0.22, 0.34, 1.32))
+	_exhaust = _add_gpu_fx("Exhaust", 4, 0.30, ex_mesh, ex_proc, Vector3(0.22, 0.34, 1.32))
 
-	# Boost flames (chunky cyan-orange puffs)
-	var flame_mesh := _make_puff_mesh(0.24, Color(0.25, 0.92, 1.0, 0.92))
-	var flame_proc := _make_proc(Vector3(0.0, 0.15, 1.0), 18.0, 6.0, 10.5, 0.5, 0.8, 1.55)
-	_boost_flames = _add_gpu_fx("BoostFlames", 12, 0.24, flame_mesh, flame_proc, Vector3(0.0, 0.36, 1.38))
+	# Boost flames (chunky cyan puffs)
+	var flame_mesh := _make_puff_mesh(0.22, Color(0.25, 0.92, 1.0))
+	var flame_proc := _make_proc(Vector3(0.0, 0.15, 1.0), 18.0, 6.0, 10.5, 0.5, 0.75, 1.35)
+	_boost_flames = _add_gpu_fx("BoostFlames", 6, 0.22, flame_mesh, flame_proc, Vector3(0.0, 0.36, 1.38))
 
 	# Off-road dust & grass spray
-	_offroad_mat = _make_unshaded_mat(Color(0.28, 0.78, 0.22, 0.85))
-	_offroad_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_offroad_mat = _make_unshaded_mat(Color(0.28, 0.78, 0.22))
 	var off_mesh := SphereMesh.new()
 	off_mesh.radius = 0.20
 	off_mesh.height = 0.36
-	off_mesh.radial_segments = 6
-	off_mesh.rings = 3
+	off_mesh.radial_segments = 5
+	off_mesh.rings = 2
 	off_mesh.material = _offroad_mat
 	var off_proc := _make_proc(Vector3(0.0, 0.7, 1.0), 50.0, 3.0, 6.5, -7.5, 0.65, 1.3)
-	_offroad_fx = _add_gpu_fx("OffroadSpray", 12, 0.38, off_mesh, off_proc, Vector3(0.0, 0.22, 0.95))
+	_offroad_fx = _add_gpu_fx("OffroadSpray", 6, 0.34, off_mesh, off_proc, Vector3(0.0, 0.22, 0.95))
 
 	# Teapot steam
-	var steam_mesh := _make_puff_mesh(0.20, Color(0.92, 0.97, 1.0, 0.82))
-	var steam_proc := _make_proc(Vector3(0.0, 1.0, 0.2), 25.0, 2.8, 5.2, 2.2, 0.7, 1.5)
-	_teapot_steam = _add_gpu_fx("TeapotSteam", 10, 0.50, steam_mesh, steam_proc, Vector3(0.0, 1.05, -0.75))
+	var steam_mesh := _make_puff_mesh(0.20, Color(0.92, 0.97, 1.0))
+	var steam_proc := _make_proc(Vector3(0.0, 1.0, 0.2), 25.0, 2.8, 5.2, 2.2, 0.7, 1.45)
+	_teapot_steam = _add_gpu_fx("TeapotSteam", 5, 0.45, steam_mesh, steam_proc, Vector3(0.0, 1.05, -0.75))
 
 
 func _physics_process(delta: float) -> void:
@@ -164,11 +163,9 @@ func _make_puff_mesh(radius: float, col: Color) -> SphereMesh:
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
 	mesh.height = radius * 1.85
-	mesh.radial_segments = 6
-	mesh.rings = 3
-	var mat := _make_unshaded_mat(col)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mesh.material = mat
+	mesh.radial_segments = 5
+	mesh.rings = 2
+	mesh.material = _make_unshaded_mat(col)
 	return mesh
 
 
@@ -190,6 +187,9 @@ func _add_gpu_fx(fx_name: String, amount: int, lifetime: float, mesh: Mesh, proc
 	gp.amount = amount
 	gp.lifetime = lifetime
 	gp.emitting = false
+	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gp.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	gp.visibility_range_end = 95.0
 	gp.draw_pass_1 = mesh
 	gp.process_material = proc
 	gp.position = pos
