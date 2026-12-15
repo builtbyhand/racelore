@@ -28,6 +28,7 @@ func _run_all() -> void:
 	await _test_meadow_loop_layout_and_terrain()
 	await _test_meadow_loop_full_lap()
 	await _test_meadow_loop_jump_and_shortcut()
+	await _test_phase5_eight_ai_three_lap_race()
 	await _test_five_minute_stability()
 
 	print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -715,6 +716,7 @@ func _test_driver_nib() -> void:
 func _test_meadow_loop_layout_and_terrain() -> void:
 	var track_scene: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
 	var track: Node3D = track_scene.instantiate() as Node3D
+	track.set_meta("no_race", true)
 	root.add_child(track)
 	await _step_frames(5)
 
@@ -782,6 +784,7 @@ func _test_meadow_loop_layout_and_terrain() -> void:
 func _test_meadow_loop_full_lap() -> void:
 	var track_scene: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
 	var track: Node3D = track_scene.instantiate() as Node3D
+	track.set_meta("no_race", true)
 	root.add_child(track)
 	var car: Car = track.get_node("Car") as Car
 	car.use_player_input = false
@@ -880,6 +883,7 @@ func _test_meadow_loop_full_lap() -> void:
 func _test_meadow_loop_jump_and_shortcut() -> void:
 	var track_scene: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
 	var track: Node3D = track_scene.instantiate() as Node3D
+	track.set_meta("no_race", true)
 	root.add_child(track)
 	var car: Car = track.get_node("Car") as Car
 	car.use_player_input = false
@@ -999,6 +1003,71 @@ func _test_meadow_loop_jump_and_shortcut() -> void:
 	var saved: float = main_time - sc_time
 	print("MEADOW LOOP SHORTCUT: sc=%.2fs main=%.2fs saved=%.2fs" % [sc_time, main_time, saved])
 	_assert_true(saved >= 2.0 and saved <= 4.0, "shortcut should save 2..4s (saved=%.2fs)" % saved)
+
+	track.queue_free()
+	await _step_frames(2)
+
+
+func _test_phase5_eight_ai_three_lap_race() -> void:
+	var track_scene: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
+	var track: Node3D = track_scene.instantiate() as Node3D
+	root.add_child(track)
+	await _step_frames(3)
+
+	var rm: RaceManager = track.get_node_or_null("RaceManager") as RaceManager
+	if rm != null:
+		rm.queue_free()
+		await _step_frames(2)
+
+	rm = RaceManager.new()
+	rm.name = "RaceManager"
+	track.add_child(rm)
+	var player_car: Car = track.get_node("Car") as Car
+	rm.setup(track, player_car, true, true, false)
+	await _step_frames(3)
+
+	_assert_true(rm.get_cars().size() == 8, "race should have 8 cars (got %d)" % rm.get_cars().size())
+
+	# Verify checkpoints cannot be skipped: crossing start/finish with next_cp=0 must keep lap=1
+	var racers: Array[Dictionary] = rm.get_racers()
+	var test_car: Car = racers[0]["car"] as Car
+	var saved_xf: Transform3D = test_car.global_transform
+	test_car.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 70.0))
+	test_car.reset_physics_interpolation()
+	await _step_frames(4)
+	_assert_true(int(racers[0]["lap"]) == 1, "skipping checkpoints must not increment lap")
+	test_car.global_transform = saved_xf
+	test_car.reset_physics_interpolation()
+	rm.restart_race()
+	await _step_frames(2)
+
+	Engine.physics_ticks_per_second = 60
+	Engine.time_scale = 1.0
+	Engine.max_physics_steps_per_frame = 8
+
+	# Step up to 300s (18000 ticks) until all 8 AI complete 3 laps
+	for tick: int in 18000:
+		await physics_frame
+		if tick > 0 and tick % 1800 == 0:
+			var done_cnt: int = 0
+			for r: Dictionary in rm.get_racers():
+				if bool(r["finished"]):
+					done_cnt += 1
+			print("AI_RACE_PROGRESS t=%.0fs finished=%d/8" % [float(tick) / 60.0, done_cnt])
+		if rm.is_all_finished():
+			break
+
+	_assert_true(rm.is_all_finished(), "all 8 AI racers should finish 3 laps without getting stuck")
+	var standings: Array[Dictionary] = rm.get_standings()
+	var prev_time: float = 0.0
+	for idx: int in standings.size():
+		var s: Dictionary = standings[idx]
+		var ft: float = float(s["finish_time"])
+		print("AI_RACE %d: %s (%s) %.2fs" % [idx + 1, str(s["name"]), str(s["vehicle"]), ft])
+		_assert_true(bool(s["finished"]), "%s did not finish 3 laps" % str(s["name"]))
+		_assert_true(int(s["position"]) == idx + 1, "standing position mismatch for %s" % str(s["name"]))
+		_assert_true(ft >= prev_time, "finish_time order invalid at rank %d" % [idx + 1])
+		prev_time = ft
 
 	track.queue_free()
 	await _step_frames(2)
