@@ -93,7 +93,7 @@ func _physics_process(delta: float) -> void:
 	var on_jump_zone: bool = pos.x > 245.0 and pos.z > -45.0 and pos.z < 55.0
 
 	# Respawn if wandered far off-road (e.g. fast Comet sliding wide)
-	if not _on_shortcut and not on_jump_zone and best_d2 > 900.0:
+	if not _on_shortcut and not on_jump_zone and best_d2 > 360.0:
 		_respawn_on_road()
 		return
 
@@ -149,7 +149,7 @@ func _physics_process(delta: float) -> void:
 
 	var throttle: float = 1.0 if on_jump_zone else rubber_band_throttle
 	car.set_controls(throttle, 0.0, steer_cmd, drift_cmd)
-	_update_abilities_and_items(pos, fwd, steer_cmd, speed, delta)
+	_update_abilities_and_items(pos, fwd, steer_cmd, speed, on_jump_zone, delta)
 
 
 func _update_overtake_offset(pos: Vector3, fwd: Vector3, delta: float) -> float:
@@ -184,7 +184,7 @@ func _respawn_on_road() -> void:
 	_on_shortcut = false
 
 
-func _update_abilities_and_items(pos: Vector3, fwd: Vector3, steer_cmd: float, speed: float, delta: float) -> void:
+func _update_abilities_and_items(pos: Vector3, fwd: Vector3, steer_cmd: float, speed: float, on_jump_zone: bool, delta: float) -> void:
 	if _ai_action_cd > 0.0:
 		_ai_action_cd = maxf(0.0, _ai_action_cd - delta)
 	if speed < 8.0 or _ai_action_cd > 0.0:
@@ -200,11 +200,11 @@ func _update_abilities_and_items(pos: Vector3, fwd: Vector3, steer_cmd: float, s
 			"brom_bulldoze":
 				use_ab = _has_rival_near(pos, 12.0) or car.is_offroad()
 			"pip_goo":
-				use_ab = _has_rival_in_cone(pos, -fwd_n, 18.0, 0.45)
+				use_ab = not on_jump_zone and _has_rival_in_cone(pos, -fwd_n, 18.0, 0.45)
 			"zuzu_gravity":
-				use_ab = _has_rival_near(pos, 20.0)
+				use_ab = not on_jump_zone and _has_rival_near(pos, 20.0)
 			"rook_snatch":
-				use_ab = _has_rival_with_item()
+				use_ab = _has_rival_with_item_ahead(pos, fwd_n, ab.data.range_distance)
 			"tansy_shield":
 				use_ab = _has_rival_near(pos, 20.0)
 		if use_ab and ab.try_activate():
@@ -253,11 +253,16 @@ func _has_rival_in_cone(pos: Vector3, dir: Vector3, max_dist: float, min_dot: fl
 	return false
 
 
-func _has_rival_with_item() -> bool:
+func _has_rival_with_item_ahead(pos: Vector3, dir: Vector3, max_dist: float) -> bool:
 	for other: Car in other_cars:
 		if other == car or not is_instance_valid(other):
 			continue
 		var it: ItemController = other.get_node_or_null("ItemController") as ItemController
-		if it != null and it.has_item():
+		if it == null or not it.has_item():
+			continue
+		var diff: Vector3 = other.global_position - pos
+		diff.y = 0.0
+		var dist: float = diff.length()
+		if dist > 0.5 and dist <= max_dist and dir.dot(diff / dist) > 0.0:
 			return true
 	return false

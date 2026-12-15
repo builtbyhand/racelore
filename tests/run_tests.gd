@@ -26,6 +26,11 @@ func _run_all() -> void:
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
 		quit(1 if _failures > 0 else 0)
 		return
+	if only_test == "ai_race":
+		await _test_phase5_eight_ai_three_lap_race()
+		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
+		quit(1 if _failures > 0 else 0)
+		return
 
 	_test_physics_settings()
 	_test_tuning_resources()
@@ -1334,6 +1339,11 @@ func _test_phase5_eight_ai_three_lap_race() -> void:
 
 	_assert_true(rm.is_all_finished(), "all 8 AI racers should finish 3 laps without getting stuck")
 	var standings: Array[RacerState] = rm.get_standings()
+	var times: Array[float] = []
+	for s: RacerState in standings:
+		times.append(s.finish_time)
+	times.sort()
+	var median_time: float = (times[3] + times[4]) * 0.5
 	var prev_time: float = 0.0
 	for idx: int in standings.size():
 		var s: RacerState = standings[idx]
@@ -1342,6 +1352,7 @@ func _test_phase5_eight_ai_three_lap_race() -> void:
 		_assert_true(s.finished, "%s did not finish 3 laps" % s.racer_name)
 		_assert_true(s.position == idx + 1, "standing position mismatch for %s" % s.racer_name)
 		_assert_true(ft >= prev_time, "finish_time order invalid at rank %d" % [idx + 1])
+		_assert_true(ft <= median_time * 1.3, "%s finish time %.2fs exceeds 1.3x median (%.2fs)" % [s.racer_name, ft, median_time])
 		prev_time = ft
 
 	track.queue_free()
