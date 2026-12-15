@@ -1,9 +1,8 @@
 class_name RaceManager
 extends Node
 
-const TOTAL_LAPS: int = 3
 const CAR_SCENE: PackedScene = preload("res://cars/car.tscn")
-const CHECKPOINT_COUNT: int = 7
+const DEFAULT_CONFIG: RaceConfig = preload("res://race/default_race_config.tres")
 
 const RACER_ROSTER: Array[Array] = [
 	["res://cars/buggy/buggy_tuning.tres", "res://drivers/nib/nib_profile.tres", "Nib"],
@@ -18,21 +17,18 @@ const RACER_ROSTER: Array[Array] = [
 
 enum RaceState { COUNTDOWN, RACING, FINISHED }
 
+@export var config: RaceConfig = DEFAULT_CONFIG
+
 var state: RaceState = RaceState.COUNTDOWN
 var race_time: float = 0.0
 var all_ai_mode: bool = false
 var skip_countdown: bool = false
+var player_finished: bool = false
 
 var _track: Node3D = null
-var _road_samples: Array[Transform3D] = []
-var _shortcut_samples: Array[Transform3D] = []
-var _checkpoint_positions: Array[Vector3] = []
-var _start_line_pos: Vector3 = Vector3(-280.0, 2.0, 75.0)
-var _track_length: float = 2000.0
-
-var _racers: Array[Dictionary] = []
+var _track_data: TrackRaceData = null
+var _racers: Array[RacerState] = []
 var _cars: Array[Car] = []
-var _ai_drivers: Array[AiDriver] = []
 var _hud: RaceHud = null
 
 var _countdown_timer: float = 3.0
@@ -44,11 +40,10 @@ func setup(track: Node3D, player_car: Car, p_all_ai: bool = false, p_skip_countd
 	_track = track
 	all_ai_mode = p_all_ai
 	skip_countdown = p_skip_countdown
-	_road_samples = track.get_road_samples()
-	_shortcut_samples = track.get_shortcut_samples()
-	_track_length = track.get_track_length()
+	if config == null:
+		config = DEFAULT_CONFIG
+	_track_data = track.get_race_data()
 
-	_build_ordered_checkpoints()
 	_spawn_racers(player_car)
 
 	if show_hud:
@@ -60,31 +55,9 @@ func setup(track: Node3D, player_car: Car, p_all_ai: bool = false, p_skip_countd
 	restart_race()
 
 
-func _build_ordered_checkpoints() -> void:
-	_checkpoint_positions.clear()
-	var n: int = _road_samples.size()
-	var start_idx: int = 0
-	var best_d2: float = 1e9
-	for i: int in n:
-		var d2: float = _road_samples[i].origin.distance_squared_to(_start_line_pos)
-		if d2 < best_d2:
-			best_d2 = d2
-			start_idx = i
-
-	for k: int in range(1, CHECKPOINT_COUNT + 1):
-		var frac: float = float(k) / float(CHECKPOINT_COUNT + 1)
-		var sample_idx: int = (start_idx + int(floor(frac * float(n)))) % n
-		var p: Vector3 = _road_samples[sample_idx].origin
-		# Keep SE checkpoint at the shortcut merge so both main-road and shortcut racers hit it
-		if p.x > 150.0 and p.z > 200.0:
-			p = Vector3(112.0, 3.65, 276.0)
-		_checkpoint_positions.append(p)
-
-
 func _spawn_racers(player_car: Car) -> void:
 	_cars.clear()
 	_racers.clear()
-	_ai_drivers.clear()
 
 	for i: int in RACER_ROSTER.size():
 		var entry: Array = RACER_ROSTER[i]
@@ -105,68 +78,59 @@ func _spawn_racers(player_car: Car) -> void:
 		c.set_driver_profile(profile)
 		_cars.append(c)
 
-		_racers.append({
-			"index": i,
-			"name": rname,
-			"vehicle": "%s / %s" % [tuning.display_name, profile.display_name],
-			"car": c,
-			"is_player": is_player,
-			"lap": 1,
-			"next_cp": 0,
-			"finished": false,
-			"finish_time": 0.0,
-			"progress": 0.0,
-			"position": i + 1,
-		})
+		var rs := RacerState.new()
+		rs.index = i
+		rs.racer_name = rname
+		rs.vehicle = "%s / %s" % [tuning.display_name, profile.display_name]
+		rs.car = c
+		rs.is_player = is_player
+		rs.grid_slot = 7 if i == 0 else (i - 1)
+		_racers.append(rs)
 
-	for i: int in _cars.size():
-		if not bool(_racers[i]["is_player"]):
-			var ai := AiDriver.new()
-			ai.name = "AiDriver_%d" % i
-			add_child(ai)
-			ai.setup(_cars[i], i, _road_samples, _shortcut_samples, _cars)
-			_ai_drivers.append(ai)
-		else:
-			_ai_drivers.append(null)
+	for rs: RacerState in _racers:
+		var ai := AiDriver.new()
+		ai.name = "AiDriver_%d" % rs.index
+		add_child(ai)
+		ai.setup(rs.car, rs.index, _track_data.road_samples, _track_data.shortcut_samples, _cars)
+		rs.ai = ai
 
 
 func restart_race() -> void:
 	race_time = 0.0
 	_go_banner_timer = 0.0
 	_start_boost_primed = false
+	player_finished = false
 	state = RaceState.RACING if skip_countdown else RaceState.COUNTDOWN
-	_countdown_timer = 0.0 if skip_countdown else 3.0
+	_countdown_timer = 0.0 if skip_countdown else config.countdown_seconds
 
 	if _hud != null:
 		_hud.hide_results()
 		_hud.set_countdown("", false)
 
-	for i: int in _racers.size():
-		var r: Dictionary = _racers[i]
-		r["lap"] = 1
-		r["next_cp"] = 0
-		r["finished"] = false
-		r["finish_time"] = 0.0
-		r["progress"] = 0.0
+	for rs: RacerState in _racers:
+		rs.lap = 1
+		rs.next_cp = 0
+		rs.finished = false
+		rs.finish_time = 0.0
+		rs.road_sample_idx = _track_data.start_sample_idx
 
-		# Place player in slot 7 (back-right) and AI in slots 0..6
-		var grid_slot: int = 7 if i == 0 else (i - 1)
-		var row: int = grid_slot / 2
-		var col: int = grid_slot % 2
-		var gx: float = -280.0 + (-3.8 if col == 0 else 3.8)
-		var gz: float = 84.0 + float(row) * 9.0
-		var c: Car = r["car"] as Car
-		c.global_transform = Transform3D(Basis.IDENTITY, Vector3(gx, 2.02, gz))
-		c.linear_velocity = Vector3.ZERO
-		c.angular_velocity = Vector3.ZERO
-		c.reset_physics_interpolation()
-		c.freeze = (state == RaceState.COUNTDOWN)
+		var grid_xf: Transform3D = _track_data.grid_transforms[rs.grid_slot]
+		rs.car.global_transform = grid_xf
+		rs.car.linear_velocity = Vector3.ZERO
+		rs.car.angular_velocity = Vector3.ZERO
+		rs.car.reset_physics_interpolation()
+		rs.car.use_player_input = rs.is_player
+		rs.car.freeze = (state == RaceState.COUNTDOWN)
 
-		var ai: AiDriver = _ai_drivers[i]
-		if ai != null:
-			ai.snap_to_nearest_sample()
-			ai.set_current_lap(1)
-			ai.active = (state == RaceState.RACING)
+		if rs.ai != null:
+			rs.ai.snap_to_nearest_sample()
+			rs.ai.set_current_lap(1)
+			rs.ai.active = (not rs.is_player and state == RaceState.RACING)
+
+	_update_standings_and_rubber_banding()
+	if _hud != null and not all_ai_mode:
+		var pr: RacerState = _racers[0]
+		_hud.update_race_hud(pr.position, _racers.size(), 1, config.total_laps, 0.0, 0, false)
 
 	if not all_ai_mode:
 		var cam: ChaseCamera = _track.get_node_or_null("ChaseCamera") as ChaseCamera
@@ -181,12 +145,12 @@ func _physics_process(delta: float) -> void:
 
 	if state == RaceState.COUNTDOWN:
 		_countdown_timer -= delta
-		if not all_ai_mode and _countdown_timer <= 0.65 and Input.is_action_pressed("accelerate"):
+		if not all_ai_mode and _countdown_timer <= config.start_boost_window and Input.is_action_pressed("accelerate"):
 			_start_boost_primed = true
 		if _hud != null:
 			var count_num: int = ceili(_countdown_timer)
 			_hud.set_countdown(str(maxi(count_num, 1)), true)
-			_hud.update_race_hud(int(_racers[0]["position"]), _racers.size(), 1, TOTAL_LAPS, 0.0, 0, false)
+			_hud.update_race_hud(_racers[0].position, _racers.size(), 1, config.total_laps, 0.0, 0, false)
 		if _countdown_timer <= 0.0:
 			_begin_race()
 		return
@@ -201,148 +165,191 @@ func _physics_process(delta: float) -> void:
 	_update_standings_and_rubber_banding()
 
 	if _hud != null and not all_ai_mode:
-		var pr: Dictionary = _racers[0]
-		var pcar: Car = pr["car"] as Car
-		var kmh: int = roundi(absf(pcar.get_forward_speed()) * 3.6)
-		var wrong_way: bool = _is_car_wrong_way(pcar)
-		_hud.update_race_hud(
-			int(pr["position"]),
-			_racers.size(),
-			int(pr["lap"]),
-			TOTAL_LAPS,
-			race_time,
-			kmh,
-			wrong_way
-		)
+		var pr: RacerState = _racers[0]
+		var kmh: int = roundi(absf(pr.car.get_forward_speed()) * 3.6)
+		var wrong_way: bool = false if player_finished else _is_car_wrong_way(pr.car)
+		_hud.update_race_hud(pr.position, _racers.size(), pr.lap, config.total_laps, race_time, kmh, wrong_way)
+		if player_finished:
+			_hud.show_results(get_standings_for_hud())
 
 
 func _begin_race() -> void:
 	state = RaceState.RACING
-	_go_banner_timer = 0.8
+	_go_banner_timer = config.go_banner_seconds
 	if _hud != null:
 		_hud.set_countdown("GO!", true)
-	for i: int in _racers.size():
-		var c: Car = _racers[i]["car"] as Car
-		c.freeze = false
-		var ai: AiDriver = _ai_drivers[i]
-		if ai != null:
-			ai.active = true
+	for rs: RacerState in _racers:
+		rs.car.freeze = false
+		if rs.ai != null and not rs.is_player:
+			rs.ai.active = true
 	if _start_boost_primed and not all_ai_mode:
-		_cars[0].apply_boost(1.2, 10.0)
+		_cars[0].apply_boost(config.start_boost_duration, config.start_boost_bonus)
 
 
 func _update_checkpoints_and_laps() -> void:
 	var all_done: bool = true
-	for i: int in _racers.size():
-		var r: Dictionary = _racers[i]
-		if bool(r["finished"]):
+	var cp_count: int = _track_data.checkpoint_positions.size()
+	var start_inv: Transform3D = _track_data.start_line_transform.affine_inverse()
+
+	for rs: RacerState in _racers:
+		if rs.finished:
 			continue
 		all_done = false
-		var c: Car = r["car"] as Car
-		var pos: Vector3 = c.global_position
-		var next_cp: int = int(r["next_cp"])
+		var pos: Vector3 = rs.car.global_position
 
-		if next_cp < CHECKPOINT_COUNT:
-			var cp_pos: Vector3 = _checkpoint_positions[next_cp]
-			if pos.distance_to(cp_pos) < 42.0:
-				r["next_cp"] = next_cp + 1
+		if rs.next_cp < cp_count:
+			if pos.distance_to(_track_data.checkpoint_positions[rs.next_cp]) < config.checkpoint_radius:
+				rs.next_cp += 1
 		else:
-			# Must cross finish line after passing all 7 ordered checkpoints
-			if pos.z <= _start_line_pos.z and pos.z >= _start_line_pos.z - 22.0 and absf(pos.x - _start_line_pos.x) < 18.0:
-				var lap: int = int(r["lap"])
-				if lap >= TOTAL_LAPS:
-					r["finished"] = true
-					r["finish_time"] = race_time
-					if bool(r["is_player"]):
+			var local_p: Vector3 = start_inv * pos
+			if local_p.z <= 0.0 and local_p.z >= -config.finish_line_depth and absf(local_p.x) < config.finish_line_half_width:
+				if rs.lap >= config.total_laps:
+					rs.finished = true
+					rs.finish_time = race_time
+					if rs.is_player:
 						_finish_race_for_player()
 				else:
-					r["lap"] = lap + 1
-					r["next_cp"] = 0
-					var ai: AiDriver = _ai_drivers[i]
-					if ai != null:
-						ai.set_current_lap(lap + 1)
-
-		# Update continuous progress for live standings
-		var lap_val: int = int(r["lap"])
-		var cp_val: int = int(r["next_cp"])
-		var next_target: Vector3 = _checkpoint_positions[cp_val] if cp_val < CHECKPOINT_COUNT else _start_line_pos
-		var dist_rem: float = pos.distance_to(next_target)
-		var seg_len: float = _track_length / float(CHECKPOINT_COUNT + 1)
-		r["progress"] = float(lap_val - 1) * _track_length + float(cp_val) * seg_len + maxf(0.0, seg_len - dist_rem)
+					rs.lap += 1
+					rs.next_cp = 0
+					if rs.ai != null:
+						rs.ai.set_current_lap(rs.lap)
 
 	if all_done:
 		state = RaceState.FINISHED
 
 
 func _update_standings_and_rubber_banding() -> void:
-	var sorted: Array[Dictionary] = _racers.duplicate()
-	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var fa: bool = bool(a["finished"])
-		var fb: bool = bool(b["finished"])
-		if fa != fb:
-			return fa
-		if fa and fb:
-			return float(a["finish_time"]) < float(b["finish_time"])
-		return float(a["progress"]) > float(b["progress"])
-	)
-	for pos_idx: int in sorted.size():
-		sorted[pos_idx]["position"] = pos_idx + 1
+	for rs: RacerState in _racers:
+		if not rs.finished:
+			rs.progress = _compute_road_progress(rs)
 
-	var ref_progress: float = float(_racers[0]["progress"]) if not all_ai_mode else float(sorted[0]["progress"])
-	for i: int in _racers.size():
-		var ai: AiDriver = _ai_drivers[i]
-		if ai == null:
+	var sorted: Array[RacerState] = get_standings()
+	for pos_idx: int in sorted.size():
+		sorted[pos_idx].position = pos_idx + 1
+
+	var ref_progress: float = _racers[0].progress if not all_ai_mode else sorted[0].progress
+	for rs: RacerState in _racers:
+		if rs.ai == null or not rs.ai.active:
 			continue
-		var delta_prog: float = float(_racers[i]["progress"]) - ref_progress
-		if delta_prog > 65.0:
-			ai.rubber_band_throttle = 0.88
-		elif delta_prog < -65.0:
-			ai.rubber_band_throttle = 1.0
+		var delta_prog: float = rs.progress - ref_progress
+		if delta_prog > config.rubber_band_ahead_dist:
+			rs.ai.rubber_band_throttle = config.rubber_band_slow_throttle
+		elif delta_prog < config.rubber_band_behind_dist:
+			rs.ai.rubber_band_throttle = config.rubber_band_fast_throttle
 		else:
-			ai.rubber_band_throttle = 0.97
+			rs.ai.rubber_band_throttle = config.rubber_band_normal_throttle
+
+
+func _compute_road_progress(rs: RacerState) -> float:
+	var samples: Array[Transform3D] = _track_data.road_samples
+	var n: int = samples.size()
+	if n == 0:
+		return 0.0
+	var pos: Vector3 = rs.car.global_position
+	var step_len: float = _track_data.track_length / float(n)
+
+	# Local search around previous sample, fallback to full scan if far
+	var best_idx: int = rs.road_sample_idx
+	var best_d2: float = pos.distance_squared_to(samples[best_idx].origin)
+	for off: int in range(-12, 24):
+		var idx: int = (rs.road_sample_idx + off + n) % n
+		var d2: float = pos.distance_squared_to(samples[idx].origin)
+		if d2 < best_d2:
+			best_d2 = d2
+			best_idx = idx
+	if best_d2 > 625.0:
+		for idx: int in n:
+			var d2: float = pos.distance_squared_to(samples[idx].origin)
+			if d2 < best_d2:
+				best_d2 = d2
+				best_idx = idx
+	rs.road_sample_idx = best_idx
+
+	# Check if racer is closer to the shortcut path than the main road
+	var sc_samples: Array[Transform3D] = _track_data.shortcut_samples
+	var dist_along_lap: float = 0.0
+	var used_shortcut: bool = false
+	if not sc_samples.is_empty():
+		var sc_best_idx: int = 0
+		var sc_best_d2: float = 1e9
+		for si: int in sc_samples.size():
+			var d2: float = pos.distance_squared_to(sc_samples[si].origin)
+			if d2 < sc_best_d2:
+				sc_best_d2 = d2
+				sc_best_idx = si
+		if sc_best_d2 < best_d2 and sc_best_d2 < 225.0:
+			used_shortcut = true
+			var fork_dist: float = float((_track_data.shortcut_fork_idx - _track_data.start_sample_idx + n) % n) * step_len
+			var merge_dist: float = float((_track_data.shortcut_merge_idx - _track_data.start_sample_idx + n) % n) * step_len
+			var sc_t: float = float(sc_best_idx) / float(maxi(sc_samples.size() - 1, 1))
+			dist_along_lap = lerpf(fork_dist, merge_dist, sc_t)
+
+	if not used_shortcut:
+		var raw_steps: int = (best_idx - _track_data.start_sample_idx + n) % n
+		var xf: Transform3D = samples[best_idx]
+		var fwd: Vector3 = -xf.basis.z
+		var sub_proj: float = (pos - xf.origin).dot(fwd)
+		dist_along_lap = float(raw_steps) * step_len + sub_proj
+		# Behind start line on Lap 1 before passing first checkpoint -> negative distance
+		if rs.next_cp == 0 and dist_along_lap > _track_data.track_length * 0.75:
+			dist_along_lap -= _track_data.track_length
+		elif rs.next_cp >= _track_data.checkpoint_positions.size() and dist_along_lap < _track_data.track_length * 0.25:
+			dist_along_lap += _track_data.track_length
+
+	return float(rs.lap - 1) * _track_data.track_length + dist_along_lap - float(rs.grid_slot) * 0.01
 
 
 func _finish_race_for_player() -> void:
-	state = RaceState.FINISHED
-	# Switch player car to AI cruise after crossing finish line
-	_cars[0].use_player_input = false
+	player_finished = true
+	var pr: RacerState = _racers[0]
+	pr.car.use_player_input = false
+	if pr.ai != null:
+		pr.ai.snap_to_nearest_sample()
+		pr.ai.set_current_lap(pr.lap)
+		pr.ai.active = true
 	if _hud != null:
-		_hud.show_results(get_standings())
+		_hud.show_results(get_standings_for_hud())
 
 
 func _is_car_wrong_way(c: Car) -> bool:
-	if c == null or _road_samples.is_empty() or absf(c.get_forward_speed()) < 3.0:
+	var samples: Array[Transform3D] = _track_data.road_samples
+	if c == null or samples.is_empty() or absf(c.get_forward_speed()) < config.wrong_way_min_speed:
 		return false
 	var pos: Vector3 = c.global_position
 	var best_d2: float = 1e9
 	var best_idx: int = 0
-	for i: int in range(0, _road_samples.size(), 2):
-		var d2: float = pos.distance_squared_to(_road_samples[i].origin)
+	for i: int in range(0, samples.size(), 2):
+		var d2: float = pos.distance_squared_to(samples[i].origin)
 		if d2 < best_d2:
 			best_d2 = d2
 			best_idx = i
-	var road_fwd: Vector3 = -_road_samples[best_idx].basis.z
+	var road_fwd: Vector3 = -samples[best_idx].basis.z
 	var car_fwd: Vector3 = -c.global_basis.z
 	road_fwd.y = 0.0
 	car_fwd.y = 0.0
-	return car_fwd.normalized().dot(road_fwd.normalized()) < -0.35
+	return car_fwd.normalized().dot(road_fwd.normalized()) < config.wrong_way_dot_threshold
 
 
-func get_standings() -> Array[Dictionary]:
-	var sorted: Array[Dictionary] = _racers.duplicate()
-	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var fa: bool = bool(a["finished"])
-		var fb: bool = bool(b["finished"])
-		if fa != fb:
-			return fa
-		if fa and fb:
-			return float(a["finish_time"]) < float(b["finish_time"])
-		return float(a["progress"]) > float(b["progress"])
+func get_standings() -> Array[RacerState]:
+	var sorted: Array[RacerState] = _racers.duplicate()
+	sorted.sort_custom(func(a: RacerState, b: RacerState) -> bool:
+		if a.finished != b.finished:
+			return a.finished
+		if a.finished and b.finished:
+			return a.finish_time < b.finish_time
+		return a.progress > b.progress
 	)
 	return sorted
 
 
-func get_racers() -> Array[Dictionary]:
+func get_standings_for_hud() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for rs: RacerState in get_standings():
+		out.append(rs.to_hud_dict())
+	return out
+
+
+func get_racers() -> Array[RacerState]:
 	return _racers
 
 
@@ -351,11 +358,11 @@ func get_cars() -> Array[Car]:
 
 
 func get_checkpoint_positions() -> Array[Vector3]:
-	return _checkpoint_positions
+	return _track_data.checkpoint_positions
 
 
 func is_all_finished() -> bool:
-	for r: Dictionary in _racers:
-		if not bool(r["finished"]):
+	for rs: RacerState in _racers:
+		if not rs.finished:
 			return false
 	return true
