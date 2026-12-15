@@ -27,6 +27,7 @@ func _run_all() -> void:
 	await _test_driver_nib()
 	await _test_meadow_loop_layout_and_terrain()
 	await _test_meadow_loop_full_lap()
+	await _test_meadow_loop_jump_and_shortcut()
 	await _test_five_minute_stability()
 
 	print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -718,23 +719,40 @@ func _test_meadow_loop_layout_and_terrain() -> void:
 	await _step_frames(5)
 
 	var length: float = track.get_track_length()
-	_assert_true(length >= 1400.0 and length <= 2500.0, "meadow loop length should be 1400..2500m (got %.1f)" % length)
+	_assert_true(length >= 1800.0 and length <= 2600.0, "meadow loop length should be 1800..2600m (got %.1f)" % length)
 	var terrain: Terrain3D = track.get_terrain()
 	_assert_true(terrain != null, "meadow loop Terrain3D missing")
+	_assert_true(track.get_checkpoint_count() == 8, "meadow loop should have 8 checkpoints")
 
 	var samples: Array[Transform3D] = track.get_road_samples()
-	_assert_true(samples.size() > 400, "meadow loop should have >400 road samples")
+	_assert_true(samples.size() > 600, "meadow loop should have >600 road samples")
 	var poked_through: bool = false
 	var poke_info: String = ""
 	if terrain != null:
 		for i: int in samples.size():
 			var p: Vector3 = samples[i].origin
+			if p.x > 250.0 and p.z >= 24.0 and p.z <= 46.0:
+				continue
 			var th: float = terrain.data.get_height(p)
-			if th >= p.y - 0.15:
+			if th >= p.y - 0.10:
 				poked_through = true
 				poke_info = "sample %d at %s has terrain %.2f >= road %.2f" % [i, str(p), th, p.y]
 				break
 	_assert_true(not poked_through, "terrain poked through road: %s" % poke_info)
+
+	# Verify interior of shortcut never crosses main road mid-route
+	var sc_samples: Array[Transform3D] = track.get_shortcut_samples()
+	_assert_true(sc_samples.size() > 50, "shortcut samples missing")
+	var sc_crosses: bool = false
+	for si: int in range(15, sc_samples.size() - 15):
+		var sp: Vector3 = sc_samples[si].origin
+		for ri: int in samples.size():
+			if sp.distance_to(samples[ri].origin) < 20.0:
+				sc_crosses = true
+				break
+		if sc_crosses:
+			break
+	_assert_true(not sc_crosses, "shortcut should never cross main road mid-route")
 
 	track.queue_free()
 	await _step_frames(2)
@@ -826,10 +844,126 @@ func _test_meadow_loop_full_lap() -> void:
 	Engine.physics_ticks_per_second = 60
 	Engine.max_physics_steps_per_frame = 8
 
-	print("MEADOW LOOP BUGGY LAP TIME: %.2f s" % lap_time)
+	var cp_passed: int = track.get_passed_checkpoint_count()
+	var cp_total: int = track.get_checkpoint_count()
+	print("MEADOW LOOP BUGGY LAP TIME: %.2f s (CP %d/%d)" % [lap_time, cp_passed, cp_total])
 	_assert_true(fail_reason == "", "meadow loop full lap stability failed: %s" % fail_reason)
 	_assert_true(completed_lap, "buggy did not complete full meadow loop lap")
+	_assert_true(cp_passed == cp_total, "lap skipped checkpoints (%d/%d)" % [cp_passed, cp_total])
 	_assert_true(lap_time >= 60.0 and lap_time <= 90.0, "meadow loop buggy lap time (%.2fs) outside 60..90s" % lap_time)
+
+	track.queue_free()
+	await _step_frames(2)
+
+
+func _test_meadow_loop_jump_and_shortcut() -> void:
+	var track_scene: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
+	var track: Node3D = track_scene.instantiate() as Node3D
+	root.add_child(track)
+	var car: Car = track.get_node("Car") as Car
+	car.use_player_input = false
+	await _step_frames(5)
+
+	# 1. Test Jump over River Gap (spawn on jump approach sample)
+	var road_samples: Array[Transform3D] = track.get_road_samples()
+	var jump_spawn := Transform3D(Basis(Vector3.UP, PI), Vector3(285.0, 7.2, -16.0))
+	for xf: Transform3D in road_samples:
+		if xf.origin.x > 250.0 and xf.origin.z >= -24.0 and xf.origin.z <= -14.0:
+			jump_spawn = Transform3D(xf.basis, xf.origin + Vector3.UP * 0.15)
+			break
+	car.global_transform = jump_spawn
+	car.linear_velocity = -jump_spawn.basis.z * 24.0
+	car.angular_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+	var max_y_over_gap: float = 0.0
+	var min_y_over_gap: float = 999.0
+	var landed_after_gap: bool = false
+	for _f: int in 260:
+		car.set_controls(1.0, 0.0, 0.0, false)
+		await physics_frame
+		var p: Vector3 = car.global_position
+		if p.z >= 24.0 and p.z <= 46.0:
+			max_y_over_gap = maxf(max_y_over_gap, p.y)
+			min_y_over_gap = minf(min_y_over_gap, p.y)
+		if p.z > 50.0 and p.y >= 5.5 and p.y < 8.5:
+			landed_after_gap = true
+			break
+	_assert_true(max_y_over_gap > 10.6, "car should launch above ramp lip over river gap (max_y=%.2f)" % max_y_over_gap)
+	_assert_true(min_y_over_gap > 5.0, "car should clear river gap without falling (min_y=%.2f)" % min_y_over_gap)
+	_assert_true(landed_after_gap, "car should land safely on deck after river jump")
+
+	# 2. Test Dirt Shortcut vs Main Road SE Bulge Time Savings (2..4s)
+	var sc_samples: Array[Transform3D] = track.get_shortcut_samples()
+	var sc_start: Vector3 = sc_samples[0].origin
+	var sc_end: Vector3 = sc_samples[sc_samples.size() - 1].origin
+
+	var sc_dir: Vector3 = (sc_samples[4].origin - sc_start)
+	sc_dir.y = 0.0
+	var sc_yaw: float = Vector3.FORWARD.signed_angle_to(sc_dir.normalized(), Vector3.UP)
+	car.global_transform = Transform3D(Basis(Vector3.UP, sc_yaw), sc_start + Vector3.UP * 0.2)
+	car.linear_velocity = sc_dir.normalized() * 28.0
+	car.angular_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+	var sc_time: float = 0.0
+	var sc_done: bool = false
+	var sc_idx: int = 0
+	for f: int in 900:
+		var p: Vector3 = car.global_position
+		while sc_idx < sc_samples.size() - 1 and p.distance_to(sc_samples[sc_idx].origin) < 14.0:
+			sc_idx += 1
+		var tgt: Vector3 = sc_samples[mini(sc_idx + 4, sc_samples.size() - 1)].origin
+		var to_t: Vector3 = tgt - p
+		to_t.y = 0.0
+		var fwd: Vector3 = -car.global_basis.z
+		fwd.y = 0.0
+		var steer: float = clampf(fwd.normalized().signed_angle_to(to_t.normalized(), Vector3.UP) * 2.4, -1.0, 1.0)
+		car.set_controls(1.0, 0.0, steer, false)
+		await physics_frame
+		if car.global_position.distance_to(sc_end) < 12.0:
+			sc_time = float(f) / 60.0
+			sc_done = true
+			break
+	_assert_true(sc_done, "car did not finish dirt shortcut")
+
+	var main_start_idx: int = 0
+	var best_d: float = 1e9
+	for i: int in road_samples.size():
+		var d: float = road_samples[i].origin.distance_to(sc_start)
+		if d < best_d:
+			best_d = d
+			main_start_idx = i
+	var m_dir: Vector3 = road_samples[(main_start_idx + 4) % road_samples.size()].origin - road_samples[main_start_idx].origin
+	m_dir.y = 0.0
+	var m_yaw: float = Vector3.FORWARD.signed_angle_to(m_dir.normalized(), Vector3.UP)
+	car.global_transform = Transform3D(Basis(Vector3.UP, m_yaw), sc_start + Vector3.UP * 0.2)
+	car.linear_velocity = m_dir.normalized() * 28.0
+	car.angular_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+	var main_time: float = 0.0
+	var main_done: bool = false
+	var m_idx: int = main_start_idx
+	for f: int in 1200:
+		var p: Vector3 = car.global_position
+		for off: int in range(0, 14):
+			var cand: int = (m_idx + off) % road_samples.size()
+			if p.distance_to(road_samples[cand].origin) < 16.0:
+				m_idx = cand
+		var tgt: Vector3 = road_samples[(m_idx + 10) % road_samples.size()].origin
+		var to_t: Vector3 = tgt - p
+		to_t.y = 0.0
+		var fwd: Vector3 = -car.global_basis.z
+		fwd.y = 0.0
+		var steer: float = clampf(fwd.normalized().signed_angle_to(to_t.normalized(), Vector3.UP) * 2.4, -1.0, 1.0)
+		car.set_controls(1.0, 0.0, steer, false)
+		await physics_frame
+		if car.global_position.distance_to(sc_end) < 14.0 and f > 120:
+			main_time = float(f) / 60.0
+			main_done = true
+			break
+	_assert_true(main_done, "car did not finish main road segment")
+	var saved: float = main_time - sc_time
+	print("MEADOW LOOP SHORTCUT: sc=%.2fs main=%.2fs saved=%.2fs" % [sc_time, main_time, saved])
+	_assert_true(saved >= 2.0 and saved <= 4.0, "shortcut should save 2..4s (saved=%.2fs)" % saved)
 
 	track.queue_free()
 	await _step_frames(2)
