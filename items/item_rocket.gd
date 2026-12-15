@@ -1,0 +1,93 @@
+class_name ItemRocket
+extends Area3D
+
+var owner_car: Car = null
+var all_cars: Array[Car] = []
+var speed: float = 54.0
+var lifetime: float = 4.2
+var spin_duration: float = 1.05
+var direction: Vector3 = Vector3.FORWARD
+
+var _mesh: MeshInstance3D
+
+
+func _ready() -> void:
+	add_to_group("race_hazard")
+	var cs := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 1.1
+	cs.shape = sph
+	add_child(cs)
+
+	_mesh = MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.05
+	cm.bottom_radius = 0.38
+	cm.height = 1.65
+	_mesh.mesh = cm
+	_mesh.rotation.x = PI * 0.5
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.28, 0.18)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.42, 0.12)
+	mat.emission_energy_multiplier = 2.0
+	_mesh.material_override = mat
+	add_child(_mesh)
+
+	body_entered.connect(_on_body_entered)
+
+
+func _physics_process(delta: float) -> void:
+	lifetime -= delta
+	if lifetime <= 0.0:
+		queue_free()
+		return
+
+	var target: Car = _find_homing_target()
+	if target != null:
+		var to_t: Vector3 = target.global_position - global_position
+		to_t.y = clampf(to_t.y, -2.0, 2.0)
+		if to_t.length_squared() > 0.1:
+			direction = direction.lerp(to_t.normalized(), clampf(4.0 * delta, 0.0, 1.0)).normalized()
+
+	global_position += direction * speed * delta
+	if direction.length_squared() > 0.01:
+		look_at(global_position + direction, Vector3.UP)
+
+
+func _find_homing_target() -> Car:
+	var best: Car = null
+	var best_dist: float = 36.0
+	for c: Car in all_cars:
+		if c == owner_car or not is_instance_valid(c):
+			continue
+		var to_c: Vector3 = c.global_position - global_position
+		var dist: float = to_c.length()
+		if dist > 0.5 and dist < best_dist and direction.dot(to_c / dist) > 0.45:
+			best_dist = dist
+			best = c
+	return best
+
+
+func _on_body_entered(body: Node3D) -> void:
+	if not (body is Car):
+		return
+	var target: Car = body as Car
+	if target == owner_car and lifetime > 3.7:
+		return
+	if target.is_unstoppable():
+		queue_free()
+		return
+	var ab_ctrl: Node = target.get_node_or_null("AbilityController")
+	if ab_ctrl != null and ab_ctrl.has_method("try_block_hit"):
+		if bool(ab_ctrl.call("try_block_hit", owner_car)):
+			queue_free()
+			return
+	var item_ctrl: Node = target.get_node_or_null("ItemController")
+	if item_ctrl != null and item_ctrl.has_method("try_block_hit"):
+		if bool(item_ctrl.call("try_block_hit")):
+			queue_free()
+			return
+	if target.apply_hit_spin(spin_duration):
+		AbilitySfx.play_tone(target, "rocket_hit", 220.0, 75.0, 0.30)
+		queue_free()
