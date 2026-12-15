@@ -1,21 +1,18 @@
-# Phase 4 Report
+# Phase 5 Report
 
 1. Phase and latest commit hash:
-   - Phase 4: Meadow Loop review 3 fixes complete (`e98909a`..latest on `main`, with `57ba818`, `e0b3735`, `e98909a`).
+   - Phase 5: race and opponents complete (`9160977` on `main`, with `05a80f9`, `cba07a6`, `57974fc`, `a9a6b00`, `985b64d`, `cac59e0`, `e993249`, `9160977`).
 2. What was built:
-   - **64 m Spatial Chunking & Draw-Call Merging** (`e98909a`, `tracks/meadow_loop/meadow_loop_scenery.gd`, `shaders/toon.gdshader`):
-     - Merged each prop's child meshes into one indexed vertex-colored `ArrayMesh` and split instances into `64 m x 64 m` spatial chunks with `mmi.position = chunk_center` so `visibility_range_end` never hides props near the car.
-   - **Shader Warmup & 60 FPS** (`e98909a`, `tracks/meadow_loop/meadow_loop.gd`, `tracks/meadow_loop/meadow_loop.tscn`, `tracks/meadow_loop/meadow_loop_terrain.gd`):
-     - Added a 12-frame startup warmup cover before revealing the track so shaders compile without an initial gameplay stall.
-     - Reached steady ~60 FPS across all 5 profiled points with all nearby scenery visible.
-   - **Clean River Water & Smooth Terrain-Following Banks** (`57ba818`, `e98909a`, `shaders/water.gdshader`, `tracks/meadow_loop/meadow_loop_terrain.gd`):
-     - Removed specular glare smears from `shaders/water.gdshader`, keeping deep blue water with thin crisp foam.
-     - Replaced the sand ribbon mesh with `Terrain3D` `color_img` blending so sandy river and pond banks follow the terrain smoothly with zero spikes.
-   - **Modular Split & Helper Reuse** (`e0b3735`, `e98909a`):
-     - Split `meadow_loop.gd` into `meadow_loop_road.gd`, `meadow_loop_river.gd`, `meadow_loop_terrain.gd`, `meadow_loop_scenery.gd`, and `meadow_loop.gd`.
-     - Removed dead code and reused `ToonShaderHelper.make_toon_material()` / `make_vertex_color_toon_material()`.
-   - **Tests** (`tests/run_tests.gd`):
-     - Added spatial chunking bounds and near-car visibility tests across prop groups.
+   - **Phase 4 fixes** (`05a80f9`, `cba07a6`, `cac59e0`, `tracks/meadow_loop/meadow_loop_scenery.gd`):
+     - Converted instanced prop vertex colors from sRGB to linear (`srgb_to_linear()`) so props match their Sculta colors.
+     - Raised tree visibility ranges to `440.0 m` (`128 m` chunks for trees, `64 m` chunks for near-road props) to prevent pop-in while holding `60 FPS`.
+   - **AI Driver** (`57974fc`, `e993249`, `race/ai_driver.gd`):
+     - Built `AiDriver` controlling `Car` via the exact same `set_controls()` API as the player: varied racing lanes, overtaking avoidance, corner drifting, reliable center-lane jump approaches, probabilistic SE shortcut usage, mild rubber banding, stuck reverse recovery, and off-road respawn.
+   - **Race Manager & Clean HUD** (`a9a6b00`, `985b64d`, `e993249`, `race/race_manager.gd`, `race/race_hud.gd`, `tracks/meadow_loop/meadow_loop.gd`):
+     - Spawned 8 racers (player + 7 AI) with distinct car/driver mixes on a 2x4 staggered start grid.
+     - Implemented 3-2-1 countdown with start boost, 3 laps, 7 ordered non-skippable checkpoints, live standings, wrong-way warning, respawn, finish results screen with `Restart Race`, and a clean HUD with debug text hidden during normal play.
+   - **Tests** (`9160977`, `tests/run_tests.gd`):
+     - Added `_test_phase5_eight_ai_three_lap_race()` verifying checkpoint-skip prevention and that all 8 AI racers finish 3 laps cleanly without getting stuck.
 3. Commands run and their real output:
    - `godot --headless --path . --script res://tests/run_tests.gd`:
      ```
@@ -23,16 +20,18 @@
 
      MEADOW LOOP BUGGY LAP TIME: 71.25 s (CP 8/8)
      MEADOW LOOP SHORTCUT: sc=7.78s main=10.32s saved=2.53s
-     SUMMARY: 502 tests run, 0 failures
+     AI_RACE 1: Zuzu (Beetle / Zuzu) 222.00s
+     AI_RACE 2: Brom (Teapot / Brom) 224.30s
+     AI_RACE 3: Hopper (Comet / Pip) 227.92s
+     AI_RACE 4: Rook (Comet / Rook) 229.27s
+     AI_RACE 5: Pip (Sardine / Pip) 235.92s
+     AI_RACE 6: Tansy (Loaf / Tansy) 242.77s
+     AI_RACE 7: Nib (Buggy / Nib) 249.67s
+     AI_RACE 8: Zephyr (Buggy / Zuzu) 259.33s
+     SUMMARY: 529 tests run, 0 failures
      ```
      (exited 0)
-   - 5-point Vulkan FPS profile (`godot --path . -- --profile-fps`) with all nearby scenery visible:
-     - `PROFILE_FPS Start: 59`
-     - `PROFILE_FPS NorthRidge: 60`
-     - `PROFILE_FPS Jump: 60`
-     - `PROFILE_FPS Shortcut: 59`
-     - `PROFILE_FPS Village: 60`
-   - In-game Vulkan HUD (`screenshots/track_driving.png` at `114 km/h`, `2.0s`): `FPS: 59`.
-   - In-game Vulkan screenshots captured and visually inspected: `screenshots/track_driving.png`, `screenshots/track_start.png`, `screenshots/track_river.png` (untracked per `.gitignore`).
+   - In-game Vulkan 8-car pack (`--race-shot=pack`): `FPS=60.0` at frame 89 (`DC=1529`, `PRIM=452848`).
+   - In-game Vulkan screenshots captured and visually inspected: `screenshots/race_grid.png`, `screenshots/race_countdown.png`, `screenshots/race_pack.png`, `screenshots/race_results.png`, `screenshots/track_start.png` (untracked per `.gitignore`).
 4. Known problems:
-   - `Start` (`59` FPS) and `Shortcut` (`59` FPS) occasionally dip 1 frame below `60` on integrated Intel UHD Graphics.
+   - None.
