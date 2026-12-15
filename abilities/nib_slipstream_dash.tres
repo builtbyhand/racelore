@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AbilityData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="1_ad"]
+
+[resource]
+script = ExtResource("1_ad")
+ability_id = "nib_dash"
+display_name = "Slipstream Dash"
+cooldown = 14.0
+duration = 1.1
+range_distance = 28.0
+effect_color = Color(0.2, 0.9, 1, 1)
+base_bonus = 9.0
+slipstream_bonus = 17.0
+spin_duration = 0.0

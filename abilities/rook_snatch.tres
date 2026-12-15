@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AbilityData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="1_ad"]
+
+[resource]
+script = ExtResource("1_ad")
+ability_id = "rook_snatch"
+display_name = "Snatch"
+cooldown = 16.0
+duration = 0.65
+range_distance = 45.0
+effect_color = Color(0.55, 0.35, 0.95, 1)
+base_bonus = 0.0
+slipstream_bonus = 0.0
+spin_duration = 0.0

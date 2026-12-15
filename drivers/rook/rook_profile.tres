@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="DriverProfile" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="DriverProfile" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://drivers/driver_profile.gd" id="1_profile"]
 [ext_resource type="PackedScene" path="res://drivers/rook/rook.glb" id="2_model"]
+[ext_resource type="Resource" path="res://abilities/rook_snatch.tres" id="3_ability"]
 
 [resource]
 script = ExtResource("1_profile")
@@ -13,3 +14,4 @@ arm_l_pivot_pos = Vector3(-0.15, 0.29, 0)
 arm_r_pivot_pos = Vector3(0.15, 0.29, 0)
 tail_pivot_pos = Vector3(0, 0.08, 0.1)
 seat_offset_adjust = Vector3(0, 0, 0)
+ability_data = ExtResource("3_ability")

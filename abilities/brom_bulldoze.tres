@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AbilityData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="1_ad"]
+
+[resource]
+script = ExtResource("1_ad")
+ability_id = "brom_bulldoze"
+display_name = "Bulldoze"
+cooldown = 20.0
+duration = 4.0
+range_distance = 4.2
+effect_color = Color(1, 0.62, 0.15, 1)
+base_bonus = 4.0
+slipstream_bonus = 4.0
+spin_duration = 0.75

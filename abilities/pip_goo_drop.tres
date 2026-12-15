@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AbilityData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="1_ad"]
+
+[resource]
+script = ExtResource("1_ad")
+ability_id = "pip_goo"
+display_name = "Goo Drop"
+cooldown = 12.0
+duration = 9.0
+range_distance = 2.6
+effect_color = Color(0.32, 0.95, 0.25, 1)
+base_bonus = 0.0
+slipstream_bonus = 0.0
+spin_duration = 0.85

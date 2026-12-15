@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AbilityData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="1_ad"]
+
+[resource]
+script = ExtResource("1_ad")
+ability_id = "tansy_shield"
+display_name = "Spike Shield"
+cooldown = 18.0
+duration = 8.0
+range_distance = 2.5
+effect_color = Color(0.25, 0.9, 0.55, 1)
+base_bonus = 0.0
+slipstream_bonus = 0.0
+spin_duration = 1.1

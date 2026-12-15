@@ -2,6 +2,7 @@ class_name Car
 extends RigidBody3D
 
 signal was_reset
+signal car_contact(other_car: Car)
 
 enum SurfaceType { ROAD, DIRT, GRASS, SAND }
 
@@ -58,6 +59,11 @@ var _lean_roll: float = 0.0
 var _lean_pitch: float = 0.0
 var _squash_amount: float = 0.0
 var _steam_timer: float = 0.0
+var _hit_spin_timer: float = 0.0
+var _hit_invuln_timer: float = 0.0
+var _low_gravity_timer: float = 0.0
+var _unstoppable: bool = false
+var _prev_forward_speed: float = 0.0
 
 
 func _ready() -> void:
@@ -67,6 +73,9 @@ func _ready() -> void:
 		driver_profile = load("res://drivers/nib/nib_profile.tres") as DriverProfile
 	continuous_cd = true
 	can_sleep = false
+	contact_monitor = true
+	max_contacts_reported = 4
+	body_entered.connect(_on_body_entered)
 	_last_safe_transform = global_transform
 
 	_collision_shape = $CollisionShape3D as CollisionShape3D
@@ -292,6 +301,43 @@ func is_offroad() -> bool:
 	return _surface_type != SurfaceType.ROAD
 
 
+func apply_hit_spin(duration: float) -> bool:
+	if _unstoppable or _hit_invuln_timer > 0.0:
+		return false
+	var clamped: float = clampf(duration, 0.25, 1.4)
+	_hit_spin_timer = maxf(_hit_spin_timer, clamped)
+	_hit_invuln_timer = clamped + 1.1
+	_boost_timer = 0.0
+	_boost_speed_bonus = 0.0
+	_cancel_drift()
+	trigger_driver_hit()
+	return true
+
+
+func apply_low_gravity(duration: float) -> void:
+	if _unstoppable:
+		return
+	_low_gravity_timer = maxf(_low_gravity_timer, clampf(duration, 0.5, 4.0))
+	if _grounded_count > 0:
+		linear_velocity.y = maxf(linear_velocity.y, 4.2)
+
+
+func set_unstoppable(active: bool) -> void:
+	_unstoppable = active
+
+
+func is_unstoppable() -> bool:
+	return _unstoppable
+
+
+func is_spinning() -> bool:
+	return _hit_spin_timer > 0.0
+
+
+func is_low_gravity() -> bool:
+	return _low_gravity_timer > 0.0
+
+
 func is_drifting() -> bool:
 	return _drifting
 
@@ -327,12 +373,16 @@ func _physics_process(delta: float) -> void:
 		_read_player_input()
 
 	var was_airborne: bool = _grounded_count < 2
+	_prev_forward_speed = get_forward_speed()
 	_update_timers(delta)
 	_update_suspension(delta)
 	_handle_landing(was_airborne, delta)
+	_check_auto_hop_hazards()
 	_handle_hop()
 	_update_drift(delta)
 	_update_steam_quirk(delta)
+	if _low_gravity_timer > 0.0 and linear_velocity.y < 3.6:
+		apply_central_force(Vector3.UP * mass * 7.2)
 	_apply_drive_and_grip(delta)
 	_apply_steering(delta)
 	_update_air_stability(delta)
@@ -361,6 +411,12 @@ func _update_timers(delta: float) -> void:
 		_boost_timer = maxf(0.0, _boost_timer - delta)
 		if _boost_timer == 0.0:
 			_boost_speed_bonus = 0.0
+	if _hit_spin_timer > 0.0:
+		_hit_spin_timer = maxf(0.0, _hit_spin_timer - delta)
+	if _hit_invuln_timer > 0.0:
+		_hit_invuln_timer = maxf(0.0, _hit_invuln_timer - delta)
+	if _low_gravity_timer > 0.0:
+		_low_gravity_timer = maxf(0.0, _low_gravity_timer - delta)
 
 
 func _update_suspension(delta: float) -> void:
@@ -559,6 +615,16 @@ func _apply_drive_and_grip(delta: float) -> void:
 	var forward_speed: float = linear_velocity.dot(forward)
 	var lateral_speed: float = linear_velocity.dot(right)
 
+	if _hit_spin_timer > 0.0:
+		if forward_speed > 6.0 and delta > 0.0:
+			var slow_dv: float = -minf(forward_speed - 6.0, forward_speed * 2.2 * delta)
+			apply_central_force(forward * (slow_dv / delta) * mass)
+		var spin_grip: float = tuning.lateral_grip * 0.45
+		var spin_lat_dv: float = clampf(-lateral_speed * spin_grip * delta, -absf(lateral_speed), absf(lateral_speed))
+		if delta > 0.0:
+			apply_central_force(right * (spin_lat_dv / delta) * mass)
+		return
+
 	var surface_speed_mult: float = 1.0
 	var surface_accel_mult: float = 1.0
 	var surface_grip_mult: float = 1.0
@@ -580,6 +646,16 @@ func _apply_drive_and_grip(delta: float) -> void:
 	var current_max_speed: float = tuning.max_speed * surface_speed_mult + _boost_speed_bonus
 	var accel_mult: float = (tuning.boost_acceleration_multiplier if is_boosting() else 1.0) * surface_accel_mult
 	var effective_throttle: float = 1.0 if is_boosting() else _throttle_input
+
+	if _hit_spin_timer > 0.0:
+		if forward_speed > 6.0 and delta > 0.0:
+			var slow_dv: float = -minf(forward_speed - 6.0, forward_speed * 2.2 * delta)
+			apply_central_force(forward * (slow_dv / delta) * mass)
+		var spin_grip: float = tuning.lateral_grip * 0.45
+		var spin_lat_dv: float = clampf(-lateral_speed * spin_grip * delta, -absf(lateral_speed), absf(lateral_speed))
+		if delta > 0.0:
+			apply_central_force(right * (spin_lat_dv / delta) * mass)
+		return
 
 	if _brake_input > 0.0:
 		if forward_speed > 1.0:
@@ -616,7 +692,9 @@ func _apply_steering(delta: float) -> void:
 	var reverse_sign: float = -1.0 if forward_speed < -tuning.reverse_steer_threshold else 1.0
 
 	var target_yaw_rate: float = 0.0
-	if _drifting:
+	if _hit_spin_timer > 0.0:
+		target_yaw_rate = 6.2
+	elif _drifting:
 		var into_turn: float = _steer_input * _drift_direction
 		var turn_scale: float = 1.0
 		if into_turn >= 0.0:
@@ -626,6 +704,9 @@ func _apply_steering(delta: float) -> void:
 		target_yaw_rate = _drift_direction * tuning.drift_turn_speed * turn_scale * speed_factor
 	else:
 		target_yaw_rate = _steer_input * tuning.turn_speed * speed_factor * reverse_sign
+
+	if _low_gravity_timer > 0.0 and _hit_spin_timer <= 0.0:
+		target_yaw_rate *= 0.28
 
 	var up: Vector3 = global_basis.y
 	var current_yaw_rate: float = angular_velocity.dot(up)
@@ -759,3 +840,36 @@ func _classify_surface(collider: Object, hit_point: Vector3) -> SurfaceType:
 		if n.get_class() == "Terrain3D":
 			return SurfaceType.SAND if hit_point.y < 0.25 else SurfaceType.GRASS
 	return SurfaceType.ROAD
+
+
+func _check_auto_hop_hazards() -> void:
+	if not tuning.auto_hop_hazards or _grounded_count < 2 or _hop_cooldown_timer > 0.0 or _hit_spin_timer > 0.0:
+		return
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var forward: Vector3 = -global_basis.z
+	for h: Node in tree.get_nodes_in_group("race_hazard"):
+		if not (h is Node3D) or not is_instance_valid(h):
+			continue
+		var h3: Node3D = h as Node3D
+		if not h3.visible:
+			continue
+		var to_h: Vector3 = h3.global_position - global_position
+		to_h.y = 0.0
+		var dist: float = to_h.length()
+		if dist > 0.3 and dist < 4.5 and forward.dot(to_h / dist) > 0.35:
+			_hop_queued = true
+			return
+
+
+func _on_body_entered(body: Node) -> void:
+	if body is Car and body != self:
+		var other: Car = body as Car
+		car_contact.emit(other)
+		if tuning.contact_speed_loss_multiplier < 1.0 and _prev_forward_speed > 2.0:
+			var cur_speed: float = get_forward_speed()
+			var lost: float = _prev_forward_speed - cur_speed
+			if lost > 0.2:
+				var restore: float = lost * (1.0 - tuning.contact_speed_loss_multiplier)
+				linear_velocity += (-global_basis.z) * restore

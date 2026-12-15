@@ -9,3 +9,4 @@ extends Resource
 @export var arm_r_pivot_pos: Vector3 = Vector3(0.16, 0.29, 0.0)
 @export var tail_pivot_pos: Vector3 = Vector3(0.06, 0.08, 0.09)
 @export var seat_offset_adjust: Vector3 = Vector3.ZERO
+@export var ability_data: AbilityData
