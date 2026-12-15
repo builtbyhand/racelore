@@ -754,6 +754,27 @@ func _test_meadow_loop_layout_and_terrain() -> void:
 			break
 	_assert_true(not sc_crosses, "shortcut should never cross main road mid-route")
 
+	# Verify props are split into ~64m spatial chunks and nothing near the car is culled
+	var car_pos: Vector3 = (track.get_node("Car") as Node3D).global_position
+	for prop_group: String in ["OakTrees", "MeadowBushes", "GrassTufts", "RanchFences"]:
+		var holder: Node3D = track.find_child(prop_group, true, false) as Node3D
+		_assert_true(holder != null and holder.get_child_count() >= 5, "%s should be split into >=5 spatial chunks" % prop_group)
+		if holder != null:
+			var bad_chunk: bool = false
+			var culled_near: bool = false
+			for child: Node in holder.get_children():
+				if child is MultiMeshInstance3D:
+					var mmi: MultiMeshInstance3D = child as MultiMeshInstance3D
+					if mmi.position.distance_to(car_pos) < 70.0 and mmi.visibility_range_end > 0.0 and mmi.visibility_range_end <= 70.0:
+						culled_near = true
+					for idx: int in mmi.multimesh.instance_count:
+						var rel_p: Vector3 = mmi.multimesh.get_instance_transform(idx).origin
+						if absf(rel_p.x) > 65.0 or absf(rel_p.z) > 65.0:
+							bad_chunk = true
+							break
+			_assert_true(not bad_chunk, "%s chunk exceeded 64m spatial bounds" % prop_group)
+			_assert_true(not culled_near, "%s chunk near car would be hidden by visibility_range_end" % prop_group)
+
 	track.queue_free()
 	await _step_frames(2)
 
