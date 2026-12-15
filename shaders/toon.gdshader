@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_toon, specular_toon;
 
 uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform bool use_vertex_color = false;
 uniform vec4 emission_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_strength : hint_range(0.0, 8.0) = 0.0;
 uniform float rim_strength : hint_range(0.0, 1.0) = 0.28;
@@ -9,7 +10,7 @@ uniform float rim_power : hint_range(1.0, 8.0) = 3.5;
 uniform int shade_steps : hint_range(2, 5) = 3;
 
 void fragment() {
-	ALBEDO = albedo_color.rgb;
+	ALBEDO = use_vertex_color ? COLOR.rgb : albedo_color.rgb;
 	ROUGHNESS = 0.7;
 	METALLIC = 0.0;
 	EMISSION = emission_color.rgb * emission_strength;
