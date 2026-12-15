@@ -1,0 +1,10 @@
+# Cartoon Hay Bale (Z-up, base at z=0)
+
+bale = cyl(0.72, 1.4, segs=14, at=(0, 0, 0.72), rot=(90, 0, 0))
+  | mat("hay_gold", color=(0.92, 0.76, 0.24), roughness=0.85)
+  | smooth(45)
+
+twine = cyl(0.74, 0.08, segs=14, at=(0, -0.38, 0.72), rot=(90, 0, 0))
+  | add(cyl(0.74, 0.08, segs=14, at=(0, 0.38, 0.72), rot=(90, 0, 0)))
+  | mat("twine_brown", color=(0.48, 0.30, 0.14), roughness=0.8)
+  | smooth(40)

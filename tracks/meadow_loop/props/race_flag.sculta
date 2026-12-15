@@ -1,0 +1,18 @@
+# Cartoon Race Pennant Flag (Z-up, base at z=0)
+
+pole = cyl(0.08, 4.6, segs=10, at=(0, 0, 2.3))
+  | add(sphere(0.14, segs=10, at=(0, 0, 4.65)))
+  | mat("pole_white", color=(0.92, 0.94, 0.96), roughness=0.4)
+  | smooth(55)
+
+flag_red = extrude2d([(0.0, -0.45), (1.8, 0.0), (0.0, 0.45)], -0.04, 0.04)
+  | rot(90, 0, 0)
+  | move(0.05, 0, 4.05)
+  | mat("flag_red", color=(0.95, 0.24, 0.20), roughness=0.5)
+  | smooth(40)
+
+flag_gold = extrude2d([(0.0, -0.25), (1.2, 0.0), (0.0, 0.25)], -0.05, 0.05)
+  | rot(90, 0, 0)
+  | move(0.05, 0, 4.05)
+  | mat("flag_gold", color=(0.98, 0.82, 0.16), roughness=0.5)
+  | smooth(40)
