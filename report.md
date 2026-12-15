@@ -1,18 +1,20 @@
 # Phase 5 Report
 
 1. Phase and latest commit hash:
-   - Phase 5: race and opponents complete (`9160977` on `main`, with `05a80f9`, `cba07a6`, `57974fc`, `a9a6b00`, `985b64d`, `cac59e0`, `e993249`, `9160977`).
+   - Phase 5 review fixes complete (`a07b4bb` on `main`, with `15634bc`, `12ed67d`, `8e6714b`, `bc32a8e`, `a07b4bb`).
 2. What was built:
-   - **Phase 4 fixes** (`05a80f9`, `cba07a6`, `cac59e0`, `tracks/meadow_loop/meadow_loop_scenery.gd`):
-     - Converted instanced prop vertex colors from sRGB to linear (`srgb_to_linear()`) so props match their Sculta colors.
-     - Raised tree visibility ranges to `440.0 m` (`128 m` chunks for trees, `64 m` chunks for near-road props) to prevent pop-in while holding `60 FPS`.
-   - **AI Driver** (`57974fc`, `e993249`, `race/ai_driver.gd`):
-     - Built `AiDriver` controlling `Car` via the exact same `set_controls()` API as the player: varied racing lanes, overtaking avoidance, corner drifting, reliable center-lane jump approaches, probabilistic SE shortcut usage, mild rubber banding, stuck reverse recovery, and off-road respawn.
-   - **Race Manager & Clean HUD** (`a9a6b00`, `985b64d`, `e993249`, `race/race_manager.gd`, `race/race_hud.gd`, `tracks/meadow_loop/meadow_loop.gd`):
-     - Spawned 8 racers (player + 7 AI) with distinct car/driver mixes on a 2x4 staggered start grid.
-     - Implemented 3-2-1 countdown with start boost, 3 laps, 7 ordered non-skippable checkpoints, live standings, wrong-way warning, respawn, finish results screen with `Restart Race`, and a clean HUD with debug text hidden during normal play.
-   - **Tests** (`9160977`, `tests/run_tests.gd`):
-     - Added `_test_phase5_eight_ai_three_lap_race()` verifying checkpoint-skip prevention and that all 8 AI racers finish 3 laps cleanly without getting stuck.
+   - **Data & Config Architecture** (`15634bc`, `12ed67d`, `race/race_config.gd`, `race/default_race_config.tres`, `race/racer_state.gd`, `race/track_race_data.gd`, `tracks/meadow_loop/meadow_loop_road.gd`, `tracks/meadow_loop/meadow_loop.gd`):
+     - Moved race tuning constants (`42.0 m` lookahead, `18.0 m` shortcut blend, rubber-band thresholds, stuck recovery, wrong-way thresholds, grid spacing) into `RaceConfig` / `default_race_config.tres`.
+     - Replaced racer dictionaries with `RacerState`.
+     - Added `TrackRaceData` provided by the track (`get_track_race_data()` / `get_race_data()`), removing track-specific x/z start-line special cases from `race_manager.gd`.
+   - **Race Manager Fixes** (`8e6714b`, `race/race_manager.gd`):
+     - `restart_race()` restores `use_player_input = true` on the player car, resets post-finish cruise AI, and restarts cleanly.
+     - Standings project each car onto the nearest road sample (with shortcut progress mapping) and break ties using `grid_slot`, so the player at the back shows `8th / 8` on the grid.
+     - After finishing, the player car switches to cruise AI so it drives on past the finish line instead of blocking rivals.
+     - Results panel displays finish times, updates live as remaining racers finish, and exposes a working `Restart Race` button.
+   - **Tests & Screenshot Helper** (`bc32a8e`, `a07b4bb`, `tracks/meadow_loop/meadow_loop.gd`, `tests/run_tests.gd`):
+     - Added `_test_phase5_restart_and_standings()` and `_test_phase5_player_mode_full_race()` verifying `8th / 8` grid standings, road-projected ordering, `restart_race()` restoring player driving input, and a full 3-lap scripted player race where all 8 racers finish without getting blocked at the line.
+     - Updated `--race-shot=results` to place all 8 racers on Lap 3 right behind the finish line and run 90 physics frames at `time_scale = 1.0` so `screenshots/race_results.png` captures real finish times and post-finish player driving.
 3. Commands run and their real output:
    - `godot --headless --path . --script res://tests/run_tests.gd`:
      ```
@@ -20,18 +22,29 @@
 
      MEADOW LOOP BUGGY LAP TIME: 71.25 s (CP 8/8)
      MEADOW LOOP SHORTCUT: sc=7.78s main=10.32s saved=2.53s
-     AI_RACE 1: Zuzu (Beetle / Zuzu) 222.00s
-     AI_RACE 2: Brom (Teapot / Brom) 224.30s
-     AI_RACE 3: Hopper (Comet / Pip) 227.92s
-     AI_RACE 4: Rook (Comet / Rook) 229.27s
-     AI_RACE 5: Pip (Sardine / Pip) 235.92s
-     AI_RACE 6: Tansy (Loaf / Tansy) 242.77s
-     AI_RACE 7: Nib (Buggy / Nib) 249.67s
-     AI_RACE 8: Zephyr (Buggy / Zuzu) 259.33s
-     SUMMARY: 529 tests run, 0 failures
+     AI_RACE_PROGRESS t=30s finished=0/8
+     AI_RACE_PROGRESS t=60s finished=0/8
+     AI_RACE_PROGRESS t=90s finished=0/8
+     AI_RACE_PROGRESS t=120s finished=0/8
+     AI_RACE_PROGRESS t=150s finished=0/8
+     AI_RACE_PROGRESS t=180s finished=0/8
+     AI_RACE_PROGRESS t=210s finished=3/8
+     AI_RACE 1: Brom (Teapot / Brom) 196.60s
+     AI_RACE 2: Rook (Comet / Rook) 203.73s
+     AI_RACE 3: Hopper (Comet / Pip) 207.32s
+     AI_RACE 4: Zephyr (Buggy / Zuzu) 219.02s
+     AI_RACE 5: Pip (Sardine / Pip) 221.57s
+     AI_RACE 6: Zuzu (Beetle / Zuzu) 221.58s
+     AI_RACE 7: Tansy (Loaf / Tansy) 229.78s
+     AI_RACE 8: Nib (Buggy / Nib) 234.17s
+     SUMMARY: 558 tests run, 0 failures
      ```
      (exited 0)
-   - In-game Vulkan 8-car pack (`--race-shot=pack`): `FPS=60.0` at frame 89 (`DC=1529`, `PRIM=452848`).
-   - In-game Vulkan screenshots captured and visually inspected: `screenshots/race_grid.png`, `screenshots/race_countdown.png`, `screenshots/race_pack.png`, `screenshots/race_results.png`, `screenshots/track_start.png` (untracked per `.gitignore`).
+   - In-game Vulkan screenshots captured and visually inspected:
+     - `screenshots/race_grid.png`: HUD shows `8th / 8` at the start grid.
+     - `screenshots/race_pack.png`: HUD shows `6th / 8`, `00:11.87`, `118 km/h` in the pack.
+     - `screenshots/race_results.png`: `RACE RESULTS` overlay with real finish times (`03:34.57` through `03:35.43`), `Restart Race` button, and player car continuing forward past the finish line (`108 km/h`).
 4. Known problems:
-   - None.
+   - In `screenshots/race_pack.png`, the scripted straight-throttle capture drives the player Buggy wide onto the grass on the first turn (`6th / 8` at `118 km/h`) because `--race-shot=pack` holds throttle without steering.
+   - Initial ~1 s startup/first-frame shader warmup occurs on integrated Intel UHD Graphics before steady `60 FPS`.
+   - `--race-shot=results` places cars near the Lap 3 finish line and runs 90 real-physics frames rather than simulating 3 full laps in Vulkan (`_test_phase5_player_mode_full_race` and `_test_phase5_eight_ai_three_lap_race` cover the full 3-lap races headlessly).
