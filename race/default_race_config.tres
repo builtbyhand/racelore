@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RaceConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://race/race_config.gd" id="1_rc"]
+
+[resource]
+script = ExtResource("1_rc")
+total_laps = 3
+countdown_seconds = 3.0
+go_banner_seconds = 0.8
+start_boost_window = 0.65
+start_boost_duration = 1.2
+start_boost_bonus = 10.0
+checkpoint_radius = 42.0
+finish_line_half_width = 18.0
+finish_line_depth = 22.0
+rubber_band_ahead_dist = 65.0
+rubber_band_behind_dist = -65.0
+rubber_band_slow_throttle = 0.88
+rubber_band_normal_throttle = 0.97
+rubber_band_fast_throttle = 1.0
+wrong_way_dot_threshold = -0.35
+wrong_way_min_speed = 3.0
