@@ -7,6 +7,9 @@ var _pos_label: Label
 var _lap_label: Label
 var _time_label: Label
 var _speed_label: Label
+var _ability_label: Label
+var _ability_bar: ProgressBar
+var _item_label: Label
 var _center_label: Label
 var _wrong_way_label: Label
 var _results_panel: PanelContainer
@@ -31,6 +34,41 @@ func _build_ui() -> void:
 	top_box.add_child(_lap_label)
 	top_box.add_child(_time_label)
 	top_box.add_child(_speed_label)
+
+	var tr_panel := PanelContainer.new()
+	tr_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	tr_panel.offset_left = -260.0
+	tr_panel.offset_right = -20.0
+	tr_panel.offset_top = 16.0
+	tr_panel.offset_bottom = 128.0
+	add_child(tr_panel)
+
+	var tr_margin := MarginContainer.new()
+	tr_margin.add_theme_constant_override("margin_left", 12)
+	tr_margin.add_theme_constant_override("margin_right", 12)
+	tr_margin.add_theme_constant_override("margin_top", 8)
+	tr_margin.add_theme_constant_override("margin_bottom", 8)
+	tr_panel.add_child(tr_margin)
+
+	var tr_box := VBoxContainer.new()
+	tr_box.add_theme_constant_override("separation", 6)
+	tr_margin.add_child(tr_box)
+
+	_ability_label = _make_label(18, Color(0.85, 0.95, 1.0))
+	_ability_label.text = "[Q] Ability: READY"
+	tr_box.add_child(_ability_label)
+
+	_ability_bar = ProgressBar.new()
+	_ability_bar.min_value = 0.0
+	_ability_bar.max_value = 1.0
+	_ability_bar.value = 1.0
+	_ability_bar.show_percentage = false
+	_ability_bar.custom_minimum_size = Vector2(210.0, 12.0)
+	tr_box.add_child(_ability_bar)
+
+	_item_label = _make_label(18, Color(1.0, 0.90, 0.30))
+	_item_label.text = "[E] Item: None"
+	tr_box.add_child(_item_label)
 
 	_center_label = _make_label(72, Color(1.0, 0.92, 0.20))
 	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -106,6 +144,23 @@ func update_race_hud(pos: int, total_racers: int, lap: int, total_laps: int, rac
 	_time_label.text = _format_time(race_time)
 	_speed_label.text = "%d km/h" % speed_kmh
 	_wrong_way_label.visible = wrong_way
+
+
+func update_ability_and_item(ability_name: String, cooldown_rem: float, cooldown_total: float, item_id: String) -> void:
+	if _ability_label != null:
+		if cooldown_rem <= 0.0:
+			_ability_label.text = "[Q] %s: READY" % ability_name
+			_ability_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.65))
+		else:
+			_ability_label.text = "[Q] %s: %.1fs" % [ability_name, cooldown_rem]
+			_ability_label.add_theme_color_override("font_color", Color(0.85, 0.90, 0.96))
+	if _ability_bar != null:
+		var ratio: float = 1.0 if cooldown_total <= 0.0 else clampf(1.0 - cooldown_rem / cooldown_total, 0.0, 1.0)
+		_ability_bar.value = ratio
+	if _item_label != null:
+		var disp: String = ItemOddsTable.get_display_name(item_id)
+		_item_label.text = "[E] Item: %s" % disp
+		_item_label.add_theme_color_override("font_color", ItemOddsTable.get_item_color(item_id))
 
 
 func set_countdown(text: String, show: bool) -> void:

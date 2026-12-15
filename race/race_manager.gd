@@ -88,6 +88,16 @@ func _spawn_racers(player_car: Car) -> void:
 		_racers.append(rs)
 
 	for rs: RacerState in _racers:
+		var ab := AbilityController.new()
+		ab.name = "AbilityController"
+		rs.car.add_child(ab)
+		ab.setup(rs.car, _cars)
+
+		var it := ItemController.new()
+		it.name = "ItemController"
+		rs.car.add_child(it)
+		it.setup(rs.car, _cars)
+
 		var ai := AiDriver.new()
 		ai.name = "AiDriver_%d" % rs.index
 		add_child(ai)
@@ -126,6 +136,13 @@ func restart_race() -> void:
 			rs.ai.snap_to_nearest_sample()
 			rs.ai.set_current_lap(1)
 			rs.ai.active = (not rs.is_player and state == RaceState.RACING)
+
+		var ab: AbilityController = rs.car.get_node_or_null("AbilityController") as AbilityController
+		if ab != null:
+			ab.reset_state()
+		var it: ItemController = rs.car.get_node_or_null("ItemController") as ItemController
+		if it != null:
+			it.reset_state()
 
 	_update_standings_and_rubber_banding()
 	if _hud != null and not all_ai_mode:
@@ -170,6 +187,13 @@ func _physics_process(delta: float) -> void:
 		var wrong_way: bool = false if player_finished else _is_car_wrong_way(pr.car)
 		var display_time: float = pr.finish_time if pr.finished else race_time
 		_hud.update_race_hud(pr.position, _racers.size(), pr.lap, config.total_laps, display_time, kmh, wrong_way)
+		var ab: AbilityController = pr.car.get_node_or_null("AbilityController") as AbilityController
+		var it: ItemController = pr.car.get_node_or_null("ItemController") as ItemController
+		var ab_name: String = ab.data.display_name if (ab != null and ab.data != null) else "Ability"
+		var cd_rem: float = ab.cooldown_remaining if ab != null else 0.0
+		var cd_tot: float = ab.data.cooldown if (ab != null and ab.data != null) else 1.0
+		var item_id: String = it.held_item if it != null else ""
+		_hud.update_ability_and_item(ab_name, cd_rem, cd_tot, item_id)
 		if player_finished:
 			_hud.show_results(get_standings_for_hud())
 
@@ -227,6 +251,10 @@ func _update_standings_and_rubber_banding() -> void:
 	var sorted: Array[RacerState] = get_standings()
 	for pos_idx: int in sorted.size():
 		sorted[pos_idx].position = pos_idx + 1
+		var it: ItemController = sorted[pos_idx].car.get_node_or_null("ItemController") as ItemController
+		if it != null:
+			it.race_position = sorted[pos_idx].position
+			it.total_racers = _racers.size()
 
 	var ref_progress: float = _racers[0].progress if not all_ai_mode else sorted[0].progress
 	for rs: RacerState in _racers:

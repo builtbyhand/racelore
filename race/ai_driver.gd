@@ -20,6 +20,8 @@ var _shortcut_chance: float = 0.35
 
 var _stuck_timer: float = 0.0
 var _reverse_timer: float = 0.0
+var _item_hold_timer: float = 0.0
+var _ai_action_cd: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -146,6 +148,7 @@ func _physics_process(delta: float) -> void:
 
 	var throttle: float = 1.0 if on_jump_zone else rubber_band_throttle
 	car.set_controls(throttle, 0.0, steer_cmd, drift_cmd)
+	_update_abilities_and_items(pos, fwd, steer_cmd, speed, delta)
 
 
 func _update_overtake_offset(pos: Vector3, fwd: Vector3, delta: float) -> float:
@@ -178,3 +181,82 @@ func _respawn_on_road() -> void:
 	_stuck_timer = 0.0
 	_reverse_timer = 0.0
 	_on_shortcut = false
+
+
+func _update_abilities_and_items(pos: Vector3, fwd: Vector3, steer_cmd: float, speed: float, delta: float) -> void:
+	if _ai_action_cd > 0.0:
+		_ai_action_cd = maxf(0.0, _ai_action_cd - delta)
+	if speed < 8.0 or _ai_action_cd > 0.0:
+		return
+
+	var fwd_n: Vector3 = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
+	var ab: AbilityController = car.get_node_or_null("AbilityController") as AbilityController
+	if ab != null and ab.is_ready() and ab.data != null:
+		var use_ab: bool = false
+		match ab.data.ability_id:
+			"nib_dash":
+				use_ab = _has_rival_in_cone(pos, fwd_n, 26.0, 0.55) or absf(steer_cmd) < 0.20
+			"brom_bulldoze":
+				use_ab = _has_rival_near(pos, 12.0) or car.is_offroad()
+			"pip_goo":
+				use_ab = _has_rival_in_cone(pos, -fwd_n, 18.0, 0.45)
+			"zuzu_gravity":
+				use_ab = _has_rival_near(pos, 20.0)
+			"rook_snatch":
+				use_ab = _has_rival_with_item()
+			"tansy_shield":
+				use_ab = _has_rival_near(pos, 20.0)
+		if use_ab and ab.try_activate():
+			_ai_action_cd = 1.0
+			return
+
+	var it: ItemController = car.get_node_or_null("ItemController") as ItemController
+	if it == null or not it.has_item():
+		_item_hold_timer = 0.0
+		return
+	_item_hold_timer += delta
+	var use_it: bool = false
+	match it.held_item:
+		ItemOddsTable.ITEM_ROCKET:
+			use_it = _has_rival_in_cone(pos, fwd_n, 38.0, 0.45) or _item_hold_timer > 4.0
+		ItemOddsTable.ITEM_SHIELD:
+			use_it = _has_rival_near(pos, 16.0) or _item_hold_timer > 3.5
+		ItemOddsTable.ITEM_BOOST_CAN:
+			use_it = absf(steer_cmd) < 0.25 or _item_hold_timer > 4.0
+		ItemOddsTable.ITEM_TRAP:
+			use_it = _has_rival_in_cone(pos, -fwd_n, 18.0, 0.40) or _item_hold_timer > 4.5
+	if use_it and it.try_use_item():
+		_item_hold_timer = 0.0
+		_ai_action_cd = 0.8
+
+
+func _has_rival_near(pos: Vector3, radius: float) -> bool:
+	var r2: float = radius * radius
+	for other: Car in other_cars:
+		if other == car or not is_instance_valid(other):
+			continue
+		if pos.distance_squared_to(other.global_position) <= r2:
+			return true
+	return false
+
+
+func _has_rival_in_cone(pos: Vector3, dir: Vector3, max_dist: float, min_dot: float) -> bool:
+	for other: Car in other_cars:
+		if other == car or not is_instance_valid(other):
+			continue
+		var diff: Vector3 = other.global_position - pos
+		diff.y = 0.0
+		var dist: float = diff.length()
+		if dist > 0.5 and dist <= max_dist and dir.dot(diff / dist) >= min_dot:
+			return true
+	return false
+
+
+func _has_rival_with_item() -> bool:
+	for other: Car in other_cars:
+		if other == car or not is_instance_valid(other):
+			continue
+		var it: ItemController = other.get_node_or_null("ItemController") as ItemController
+		if it != null and it.has_item():
+			return true
+	return false

@@ -67,6 +67,7 @@ func _ready() -> void:
 	_river.build_water_mesh(self)
 	_scenery.build_landmarks_and_boost_pads(self, _terrain_builder.terrain, _outline_material, VILLAGE_SPOTS)
 	_scenery.build_instanced_scenery(self, _road, _river, _terrain_builder.terrain, _outline_material)
+	_spawn_item_boxes()
 	_place_car_at_start()
 
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
@@ -292,6 +293,22 @@ func get_river_samples() -> Array[Vector3]:
 
 func get_terrain() -> Terrain3D:
 	return _terrain_builder.terrain
+
+
+func _spawn_item_boxes() -> void:
+	var n: int = _road.road_samples.size()
+	if n == 0:
+		return
+	var row_fracs: Array[float] = [0.15, 0.33, 0.53, 0.73, 0.90]
+	var offsets: Array[float] = [-4.4, 0.0, 4.4]
+	for frac: float in row_fracs:
+		var idx: int = clampi(int(frac * float(n)), 0, n - 1)
+		var xf: Transform3D = _road.road_samples[idx]
+		for lat: float in offsets:
+			var box := ItemBox.new()
+			box.name = "ItemBox_%d_%d" % [idx, int(lat)]
+			box.position = xf.origin + xf.basis.x * lat + Vector3.UP * 1.15
+			add_child(box)
 
 
 func get_road_curve() -> Curve3D:
