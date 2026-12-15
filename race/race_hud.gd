@@ -1,0 +1,146 @@
+class_name RaceHud
+extends CanvasLayer
+
+signal restart_requested
+
+var _pos_label: Label
+var _lap_label: Label
+var _time_label: Label
+var _speed_label: Label
+var _center_label: Label
+var _wrong_way_label: Label
+var _results_panel: PanelContainer
+var _results_list: Label
+var _restart_btn: Button
+
+
+func _ready() -> void:
+	_build_ui()
+
+
+func _build_ui() -> void:
+	var top_box := VBoxContainer.new()
+	top_box.position = Vector2(20.0, 16.0)
+	add_child(top_box)
+
+	_pos_label = _make_label(34, Color(1.0, 0.90, 0.24))
+	_lap_label = _make_label(24, Color.WHITE)
+	_time_label = _make_label(22, Color(0.90, 0.96, 1.0))
+	_speed_label = _make_label(20, Color(0.75, 0.95, 0.85))
+	top_box.add_child(_pos_label)
+	top_box.add_child(_lap_label)
+	top_box.add_child(_time_label)
+	top_box.add_child(_speed_label)
+
+	_center_label = _make_label(72, Color(1.0, 0.92, 0.20))
+	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_center_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_center_label.set_anchors_preset(Control.PRESET_CENTER)
+	_center_label.offset_left = -220.0
+	_center_label.offset_right = 220.0
+	_center_label.offset_top = -120.0
+	_center_label.offset_bottom = 20.0
+	_center_label.visible = false
+	add_child(_center_label)
+
+	_wrong_way_label = _make_label(40, Color(1.0, 0.25, 0.20))
+	_wrong_way_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wrong_way_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_wrong_way_label.offset_left = -200.0
+	_wrong_way_label.offset_right = 200.0
+	_wrong_way_label.offset_top = 80.0
+	_wrong_way_label.offset_bottom = 140.0
+	_wrong_way_label.text = "WRONG WAY!"
+	_wrong_way_label.visible = false
+	add_child(_wrong_way_label)
+
+	_results_panel = PanelContainer.new()
+	_results_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_results_panel.offset_left = -260.0
+	_results_panel.offset_right = 260.0
+	_results_panel.offset_top = -200.0
+	_results_panel.offset_bottom = 200.0
+	_results_panel.visible = false
+	add_child(_results_panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	_results_panel.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 14)
+	margin.add_child(vbox)
+
+	var title := _make_label(30, Color(1.0, 0.90, 0.24))
+	title.text = "RACE RESULTS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(title)
+
+	_results_list = _make_label(20, Color.WHITE)
+	vbox.add_child(_results_list)
+
+	_restart_btn = Button.new()
+	_restart_btn.text = "Restart Race"
+	_restart_btn.add_theme_font_size_override("font_size", 22)
+	_restart_btn.pressed.connect(func() -> void:
+		restart_requested.emit()
+	)
+	vbox.add_child(_restart_btn)
+
+
+func _make_label(font_size: int, col: Color) -> Label:
+	var lbl := Label.new()
+	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.add_theme_color_override("font_color", col)
+	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	lbl.add_theme_constant_override("outline_size", 4)
+	return lbl
+
+
+func update_race_hud(pos: int, total_racers: int, lap: int, total_laps: int, race_time: float, speed_kmh: int, wrong_way: bool) -> void:
+	_pos_label.text = "%s / %d" % [_ordinal(pos), total_racers]
+	_lap_label.text = "Lap %d / %d" % [mini(lap, total_laps), total_laps]
+	_time_label.text = _format_time(race_time)
+	_speed_label.text = "%d km/h" % speed_kmh
+	_wrong_way_label.visible = wrong_way
+
+
+func set_countdown(text: String, show: bool) -> void:
+	_center_label.text = text
+	_center_label.visible = show
+
+
+func show_results(standings: Array[Dictionary]) -> void:
+	var lines: PackedStringArray = PackedStringArray()
+	for idx: int in standings.size():
+		var entry: Dictionary = standings[idx]
+		var time_str: String = _format_time(entry["finish_time"] as float) if bool(entry["finished"]) else "Racing"
+		lines.append("%s  %s (%s)  -  %s" % [
+			_ordinal(idx + 1),
+			str(entry["name"]),
+			str(entry["vehicle"]),
+			time_str,
+		])
+	_results_list.text = "\n".join(lines)
+	_results_panel.visible = true
+
+
+func hide_results() -> void:
+	_results_panel.visible = false
+
+
+func _ordinal(n: int) -> String:
+	match n:
+		1: return "1st"
+		2: return "2nd"
+		3: return "3rd"
+		_: return "%dth" % n
+
+
+func _format_time(t: float) -> String:
+	var mins: int = int(floor(t / 60.0))
+	var secs: float = fmod(t, 60.0)
+	return "%02d:%05.2f" % [mins, secs]
