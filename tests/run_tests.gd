@@ -30,6 +30,7 @@ func _run_all() -> void:
 	await _test_meadow_loop_jump_and_shortcut()
 	await _test_phase5_restart_and_standings()
 	await _test_phase5_player_mode_full_race()
+	await _test_phase6_abilities_quirks_items()
 	await _test_phase5_eight_ai_three_lap_race()
 	await _test_five_minute_stability()
 
@@ -1099,6 +1100,165 @@ func _test_phase5_player_mode_full_race() -> void:
 		_assert_true(rs.finished and rs.finish_time > 0.0, "%s should have valid finish time in player mode" % rs.racer_name)
 
 	track.queue_free()
+	await _step_frames(2)
+
+
+func _test_phase6_abilities_quirks_items() -> void:
+	# 1. ItemOddsTable position-weighted odds
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var lead_rockets: int = 0
+	var tail_rockets: int = 0
+	for _i: int in 200:
+		if ItemOddsTable.roll_item(1, 8, rng) == ItemOddsTable.ITEM_ROCKET:
+			lead_rockets += 1
+		if ItemOddsTable.roll_item(8, 8, rng) == ItemOddsTable.ITEM_ROCKET:
+			tail_rockets += 1
+	_assert_true(tail_rockets > lead_rockets * 2, "trailing racers should get significantly more rockets (%d vs %d)" % [tail_rockets, lead_rockets])
+
+	# 2. Off-road slowdown vs Loaf ignoring off-road slowdown
+	var area: Node3D = await _spawn_area()
+	var floor_body: Node = area.get_node_or_null("Floor")
+	if floor_body != null:
+		floor_body.add_to_group("surface_grass")
+	var car_a: Car = area.get_node("Car") as Car
+	car_a.set_car_tuning(load("res://cars/buggy/buggy_tuning.tres") as CarTuning)
+	car_a.set_controls(1.0, 0.0, 0.0, false)
+	await _step_frames(180)
+	var buggy_grass_speed: float = car_a.get_forward_speed()
+	_assert_true(car_a.is_offroad(), "Buggy on surface_grass should report is_offroad() == true")
+	_assert_true(buggy_grass_speed < 22.0, "Buggy on grass should be slowed below 22 m/s (got %.2f)" % buggy_grass_speed)
+
+	car_a.set_car_tuning(load("res://cars/loaf/loaf_tuning.tres") as CarTuning)
+	car_a.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, 0.0))
+	car_a.linear_velocity = Vector3.ZERO
+	car_a.set_controls(1.0, 0.0, 0.0, false)
+	await _step_frames(180)
+	var loaf_grass_speed: float = car_a.get_forward_speed()
+	_assert_true(loaf_grass_speed > 25.0, "Loaf should ignore off-road slowdown on grass (got %.2f)" % loaf_grass_speed)
+	if floor_body != null:
+		floor_body.remove_from_group("surface_grass")
+
+	# 3. Sardine reduced speed loss on contact + Beetle hazard hop
+	var car_b: Car = (load("res://cars/car.tscn") as PackedScene).instantiate() as Car
+	area.add_child(car_b)
+	car_b.use_player_input = false
+	car_b.set_car_tuning(load("res://cars/sardine/sardine_tuning.tres") as CarTuning)
+	car_b.set_driver_profile(load("res://drivers/rook/rook_profile.tres") as DriverProfile)
+	car_b.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, -12.0))
+	car_b.linear_velocity = Vector3(0.0, 0.0, -22.0)
+
+	car_a.set_car_tuning(load("res://cars/sardine/sardine_tuning.tres") as CarTuning)
+	car_a.set_driver_profile(load("res://drivers/nib/nib_profile.tres") as DriverProfile)
+	car_a.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, -6.0))
+	car_a.linear_velocity = Vector3(0.0, 0.0, -25.0)
+	car_a.set_controls(1.0, 0.0, 0.0, false)
+	car_b.set_controls(0.0, 0.0, 0.0, false)
+	await _step_frames(20)
+	_assert_true(car_a.get_forward_speed() > 14.0, "Sardine should retain speed on car contact (got %.2f)" % car_a.get_forward_speed())
+
+	# Beetle hazard hop
+	car_a.set_car_tuning(load("res://cars/beetle/beetle_tuning.tres") as CarTuning)
+	car_a.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, 0.0))
+	car_a.linear_velocity = Vector3(0.0, 0.0, -16.0)
+	var test_goo := GooPuddle.new()
+	test_goo.position = Vector3(0.0, 0.12, -3.2)
+	area.add_child(test_goo)
+	await _step_frames(15)
+	_assert_true(car_a.linear_velocity.y > 0.5 or car_a.global_position.y > 0.75, "Beetle should hop over nearby hazard")
+	if is_instance_valid(test_goo):
+		test_goo.queue_free()
+
+	# 4. All 6 driver abilities & items
+	var all_cars: Array[Car] = [car_a, car_b]
+	var ab_a := AbilityController.new()
+	ab_a.name = "AbilityController"
+	car_a.add_child(ab_a)
+	ab_a.setup(car_a, all_cars)
+	var it_a := ItemController.new()
+	it_a.name = "ItemController"
+	car_a.add_child(it_a)
+	it_a.setup(car_a, all_cars)
+
+	var ab_b := AbilityController.new()
+	ab_b.name = "AbilityController"
+	car_b.add_child(ab_b)
+	ab_b.setup(car_b, all_cars)
+	var it_b := ItemController.new()
+	it_b.name = "ItemController"
+	car_b.add_child(it_b)
+	it_b.setup(car_b, all_cars)
+
+	# Nib Slipstream Dash
+	car_a.set_driver_profile(load("res://drivers/nib/nib_profile.tres") as DriverProfile)
+	car_a.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, 0.0))
+	car_b.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, -12.0))
+	await _step_frames(2)
+	_assert_true(ab_a.try_activate(), "Nib Slipstream Dash should activate")
+	_assert_true(car_a.is_boosting(), "Nib Slipstream Dash should trigger boost")
+	ab_a.reset_state()
+
+	# Brom Bulldoze
+	car_a.set_driver_profile(load("res://drivers/brom/brom_profile.tres") as DriverProfile)
+	car_b.global_transform = Transform3D(Basis.IDENTITY, Vector3(1.5, 0.6, 0.0))
+	await _step_frames(2)
+	_assert_true(ab_a.try_activate(), "Brom Bulldoze should activate")
+	_assert_true(car_a.is_unstoppable(), "Brom Bulldoze should make car unstoppable")
+	await _step_frames(5)
+	_assert_true(car_b.global_position.x > 1.7, "Brom Bulldoze should knock nearby car aside")
+	ab_a.reset_state()
+
+	# Pip Goo Drop + timeout
+	car_a.set_driver_profile(load("res://drivers/pip/pip_profile.tres") as DriverProfile)
+	car_a.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, 0.0))
+	await _step_frames(2)
+	_assert_true(ab_a.try_activate(), "Pip Goo Drop should activate")
+	await _step_frames(2)
+	var hazards: Array[Node] = get_nodes_in_group("race_hazard")
+	_assert_true(hazards.size() >= 1, "Pip Goo Drop should spawn a hazard puddle")
+
+	# Zuzu Low Gravity + timeout
+	car_a.set_driver_profile(load("res://drivers/zuzu/zuzu_profile.tres") as DriverProfile)
+	car_b.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, -8.0))
+	await _step_frames(2)
+	_assert_true(ab_a.try_activate(), "Zuzu Low Gravity should activate")
+	_assert_true(car_b.is_low_gravity(), "Zuzu Low Gravity should affect nearby rival")
+	await _step_frames(170)
+	_assert_true(not car_b.is_low_gravity(), "Zuzu Low Gravity effect must time out")
+	ab_a.reset_state()
+
+	# Rook Snatch
+	car_a.set_driver_profile(load("res://drivers/rook/rook_profile.tres") as DriverProfile)
+	it_b.give_item(ItemOddsTable.ITEM_ROCKET)
+	it_a.reset_state()
+	await _step_frames(2)
+	_assert_true(ab_a.try_activate(), "Rook Snatch should activate")
+	_assert_true(it_a.held_item == ItemOddsTable.ITEM_ROCKET and not it_b.has_item(), "Rook Snatch should steal rival's held item")
+
+	# Tansy Spike Shield blocking rocket & spinning attacker
+	car_b.set_driver_profile(load("res://drivers/tansy/tansy_profile.tres") as DriverProfile)
+	ab_b.reset_state()
+	await _step_frames(2)
+	_assert_true(ab_b.try_activate(), "Tansy Spike Shield should activate")
+	_assert_true(ab_b.has_spike_shield(), "Tansy Spike Shield should be active")
+	_assert_true(ab_b.try_block_hit(car_a), "Tansy Spike Shield should block hit")
+	_assert_true(not ab_b.has_spike_shield() and car_a.is_spinning(), "Tansy Spike Shield should spin attacker and consume shield")
+	await _step_frames(85)
+	_assert_true(not car_a.is_spinning(), "Hit spin must time out and never permanently stop a racer")
+
+	# ItemBox pickup + item usage (boost_can, shield, trap, rocket)
+	it_a.reset_state()
+	it_a.give_item(ItemOddsTable.ITEM_BOOST_CAN)
+	_assert_true(it_a.try_use_item() and car_a.is_boosting(), "Boost Can item should trigger boost")
+	it_a.give_item(ItemOddsTable.ITEM_SHIELD)
+	_assert_true(it_a.try_use_item() and it_a.has_shield(), "Shield item should activate shield")
+	it_a.give_item(ItemOddsTable.ITEM_TRAP)
+	_assert_true(it_a.try_use_item(), "Trap item should drop trap")
+	it_a.give_item(ItemOddsTable.ITEM_ROCKET)
+	_assert_true(it_a.try_use_item(), "Rocket item should fire rocket")
+	await _step_frames(5)
+
+	area.queue_free()
 	await _step_frames(2)
 
 
