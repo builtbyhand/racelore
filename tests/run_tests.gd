@@ -1353,13 +1353,14 @@ func _test_phase7_effects_and_pooling() -> void:
 	_assert_true(cam.get_trauma() == 0.0, "ChaseCamera should ignore trauma when shake_enabled is false")
 	cam.set_shake_enabled(true)
 
-	# Smoke only while slipping, boost flames when boosting
+	# Smoke only while slipping, layered boost flame cones when boosting
 	var smoke_l: GPUParticles3D = fx.get_node_or_null("SmokeL") as GPUParticles3D
-	var flames: GPUParticles3D = fx.get_node_or_null("BoostFlames") as GPUParticles3D
+	var flame_outer: MeshInstance3D = fx.get_node_or_null("BoostFlameOuter") as MeshInstance3D
+	var flame_core: MeshInstance3D = fx.get_node_or_null("BoostFlameCore") as MeshInstance3D
 	_assert_true(smoke_l != null and not smoke_l.emitting, "SmokeL should not emit when stationary")
 	car.apply_boost(1.0, 12.0)
 	await _step_frames(2)
-	_assert_true(flames != null and flames.emitting, "BoostFlames should emit while boosting")
+	_assert_true(flame_outer != null and flame_outer.visible and flame_core != null and flame_core.visible, "BoostFlameOuter and BoostFlameCore should be visible while boosting")
 
 	area.queue_free()
 	await _step_frames(2)
