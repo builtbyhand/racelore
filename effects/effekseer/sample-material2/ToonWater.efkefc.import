@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://b84y0iubnlm4l"
+path="res://.godot/imported/ToonWater.efkefc-dfbbc940fe1f8c382d2cd4c4b5bcd987.res"
+
+[deps]
+
+source_file="res://effects/effekseer/sample-material2/ToonWater.efkefc"
+dest_files=["res://.godot/imported/ToonWater.efkefc-dfbbc940fe1f8c382d2cd4c4b5bcd987.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

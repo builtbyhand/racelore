@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://7av2qr8uddnt"
+path="res://.godot/imported/ef_parts_hit02.efkefc-c023f228d46fea01c7dde9bf6a2a6198.res"
+
+[deps]
+
+source_file="res://effects/effekseer/effect-materials/ef_parts_hit02.efkefc"
+dest_files=["res://.godot/imported/ef_parts_hit02.efkefc-c023f228d46fea01c7dde9bf6a2a6198.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

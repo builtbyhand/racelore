@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://5gjmybbs4ovj"
+path="res://.godot/imported/ef_lightning01.efkefc-c67471c8033f8daca6614478d095bd07.res"
+
+[deps]
+
+source_file="res://effects/effekseer/effect-materials/ef_lightning01.efkefc"
+dest_files=["res://.godot/imported/ef_lightning01.efkefc-c67471c8033f8daca6614478d095bd07.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

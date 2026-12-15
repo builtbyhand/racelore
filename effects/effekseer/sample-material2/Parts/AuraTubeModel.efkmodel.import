@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://dkt6ett8a61xv"
+path="res://.godot/imported/AuraTubeModel.efkmodel-4cfa6aa4131bfcbf583ba4fcf9b78798.res"
+
+[deps]
+
+source_file="res://effects/effekseer/sample-material2/Parts/AuraTubeModel.efkmodel"
+dest_files=["res://.godot/imported/AuraTubeModel.efkmodel-4cfa6aa4131bfcbf583ba4fcf9b78798.res"]
+
+[params]
+
+compress=true

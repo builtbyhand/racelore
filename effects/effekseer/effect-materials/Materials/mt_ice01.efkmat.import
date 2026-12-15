@@ -1,0 +1,15 @@
+[remap]
+
+importer="effekseer.resource"
+type="Resource"
+uid="uid://bqobs00jr0i3p"
+path="res://.godot/imported/mt_ice01.efkmat-0e03956e15ae2b6fd29f7eff8a6cdd98.res"
+
+[deps]
+
+source_file="res://effects/effekseer/effect-materials/Materials/mt_ice01.efkmat"
+dest_files=["res://.godot/imported/mt_ice01.efkmat-0e03956e15ae2b6fd29f7eff8a6cdd98.res"]
+
+[params]
+
+compress=true
