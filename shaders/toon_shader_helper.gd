@@ -4,6 +4,18 @@ extends RefCounted
 const TOON_SHADER: Shader = preload("res://shaders/toon.gdshader")
 
 
+static func make_toon_material(std: StandardMaterial3D, outline_material: ShaderMaterial) -> ShaderMaterial:
+	var toon: ShaderMaterial = ShaderMaterial.new()
+	toon.shader = TOON_SHADER
+	toon.set_shader_parameter("albedo_color", std.albedo_color)
+	toon.set_shader_parameter("specular_strength", clampf(1.0 - std.roughness, 0.05, 0.6))
+	if std.emission_enabled:
+		toon.set_shader_parameter("emission_color", std.emission)
+		toon.set_shader_parameter("emission_strength", std.emission_energy_multiplier)
+	toon.next_pass = outline_material
+	return toon
+
+
 static func apply_toon_shaders(root_node: Node, outline_material: ShaderMaterial) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -13,15 +25,6 @@ static func apply_toon_shaders(root_node: Node, outline_material: ShaderMaterial
 			for i: int in mesh_inst.mesh.get_surface_count():
 				var base_mat: Material = mesh_inst.get_active_material(i)
 				if base_mat is StandardMaterial3D:
-					var std: StandardMaterial3D = base_mat as StandardMaterial3D
-					var toon: ShaderMaterial = ShaderMaterial.new()
-					toon.shader = TOON_SHADER
-					toon.set_shader_parameter("albedo_color", std.albedo_color)
-					toon.set_shader_parameter("specular_strength", clampf(1.0 - std.roughness, 0.05, 0.6))
-					if std.emission_enabled:
-						toon.set_shader_parameter("emission_color", std.emission)
-						toon.set_shader_parameter("emission_strength", std.emission_energy_multiplier)
-					toon.next_pass = outline_material
-					mesh_inst.set_surface_override_material(i, toon)
+					mesh_inst.set_surface_override_material(i, make_toon_material(base_mat as StandardMaterial3D, outline_material))
 	for child: Node in root_node.get_children():
 		apply_toon_shaders(child, outline_material)
