@@ -16,6 +16,15 @@ static func make_toon_material(std: StandardMaterial3D, outline_material: Shader
 	return toon
 
 
+static func make_vertex_color_toon_material(outline_material: ShaderMaterial = null) -> ShaderMaterial:
+	var toon: ShaderMaterial = ShaderMaterial.new()
+	toon.shader = TOON_SHADER
+	toon.set_shader_parameter("use_vertex_color", true)
+	if outline_material != null:
+		toon.next_pass = outline_material
+	return toon
+
+
 static func apply_toon_shaders(root_node: Node, outline_material: ShaderMaterial) -> void:
 	if DisplayServer.get_name() == "headless":
 		return

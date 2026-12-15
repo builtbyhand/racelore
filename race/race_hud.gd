@@ -1,6 +1,8 @@
 class_name RaceHud
 extends CanvasLayer
 
+const RADIAL_VIGNETTE_SHADER: Shader = preload("res://shaders/radial_vignette.gdshader")
+
 signal restart_requested
 
 var _pos_label: Label
@@ -16,6 +18,8 @@ var _results_panel: PanelContainer
 var _results_list: Label
 var _restart_btn: Button
 var _hit_flash: ColorRect
+var _vignette_rect: ColorRect
+var _vignette_mat: ShaderMaterial
 var _speed_lines: Control
 var _hit_flash_alpha: float = 0.0
 var _speed_line_intensity: float = 0.0
@@ -132,6 +136,16 @@ func _build_ui() -> void:
 	)
 	vbox.add_child(_restart_btn)
 
+	_vignette_rect = ColorRect.new()
+	_vignette_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette_mat = ShaderMaterial.new()
+	_vignette_mat.shader = RADIAL_VIGNETTE_SHADER
+	_vignette_mat.set_shader_parameter("intensity", 0.0)
+	_vignette_rect.material = _vignette_mat
+	_vignette_rect.visible = false
+	add_child(_vignette_rect)
+
 	_speed_lines = Control.new()
 	_speed_lines.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_speed_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -162,8 +176,13 @@ func trigger_hit_flash() -> void:
 
 func update_speed_lines(active: bool, intensity: float) -> void:
 	_speed_line_intensity = clampf(intensity, 0.0, 1.0)
+	var show: bool = active and _speed_line_intensity > 0.05
 	if _speed_lines != null:
-		_speed_lines.visible = active and _speed_line_intensity > 0.05
+		_speed_lines.visible = show
+	if _vignette_rect != null:
+		_vignette_rect.visible = show
+	if _vignette_mat != null:
+		_vignette_mat.set_shader_parameter("intensity", _speed_line_intensity if show else 0.0)
 
 
 func _draw_speed_lines() -> void:
@@ -172,22 +191,7 @@ func _draw_speed_lines() -> void:
 	var sz: Vector2 = _speed_lines.get_viewport_rect().size
 	var center: Vector2 = sz * 0.5
 	var t_off: float = float(Time.get_ticks_msec()) * 0.015
-	# Soft multi-step edge vignette during boost / high speed (no hard rectangle edge)
-	var steps: int = 6
-	var max_w: float = sz.x * 0.12
-	var max_h: float = sz.y * 0.14
-	for s: int in steps:
-		var t: float = 1.0 - float(s) / float(steps)
-		var step_a: float = 0.055 * t * _speed_line_intensity
-		var vig_col := Color(0.03, 0.14, 0.28, step_a)
-		var bw: float = max_w * (float(steps - s) / float(steps))
-		var bh: float = max_h * (float(steps - s) / float(steps))
-		_speed_lines.draw_rect(Rect2(0.0, 0.0, sz.x, bh), vig_col)
-		_speed_lines.draw_rect(Rect2(0.0, sz.y - bh, sz.x, bh), vig_col)
-		_speed_lines.draw_rect(Rect2(0.0, 0.0, bw, sz.y), vig_col)
-		_speed_lines.draw_rect(Rect2(sz.x - bw, 0.0, bw, sz.y), vig_col)
-
-	# Speed lines strictly in the outer screen edges
+	# Speed lines strictly in the outer screen edges (vignette is handled smoothly by shader)
 	var count: int = 28
 	for i: int in count:
 		var ang: float = float(i) * (TAU / float(count)) + sin(t_off + float(i)) * 0.025
