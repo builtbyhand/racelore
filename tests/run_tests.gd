@@ -26,6 +26,11 @@ func _run_all() -> void:
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
 		quit(1 if _failures > 0 else 0)
 		return
+	if only_test == "phase7":
+		await _test_phase7_effects_and_pooling()
+		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
+		quit(1 if _failures > 0 else 0)
+		return
 	if only_test == "ai_race":
 		await _test_phase5_eight_ai_three_lap_race()
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -52,6 +57,7 @@ func _run_all() -> void:
 	await _test_phase5_restart_and_standings()
 	await _test_phase5_player_mode_full_race()
 	await _test_phase6_abilities_quirks_items()
+	await _test_phase7_effects_and_pooling()
 	await _test_phase5_eight_ai_three_lap_race()
 	await _test_five_minute_stability()
 
@@ -1312,6 +1318,48 @@ func _test_phase6_abilities_quirks_items() -> void:
 	it_a.give_item(ItemOddsTable.ITEM_ROCKET)
 	_assert_true(it_a.try_use_item(), "Rocket item should fire rocket")
 	await _step_frames(5)
+
+	area.queue_free()
+	await _step_frames(2)
+
+
+func _test_phase7_effects_and_pooling() -> void:
+	var area: Node3D = await _spawn_area()
+	var car: Car = area.get_node("Car") as Car
+	var cam: ChaseCamera = area.get_node("ChaseCamera") as ChaseCamera
+	var fx: CarFx = car.get_node_or_null("CarFx") as CarFx
+	_assert_true(fx != null, "Car should instantiate CarFx")
+
+	# EffectPool preallocation & reuse (no runtime allocations on repeated plays)
+	var pool: EffectPool = EffectPool.get_or_create(car)
+	_assert_true(pool != null, "EffectPool.get_or_create should return pool")
+	await _step_frames(2)
+	var allocs_before: int = pool.pool_allocations
+	var reuses_before: int = pool.pool_reuses
+	for _i: int in 12:
+		pool.play_effekseer(EffectPool.FX_ROCKET_HIT, Vector3(0.0, 1.0, 0.0), 0.9)
+		pool.play_landing_dust(Vector3(0.0, 0.2, 0.0))
+		pool.add_skid_mark(Vector3(-0.7, 0.1, 0.0), Vector3(0.7, 0.1, 0.0), Vector3.FORWARD)
+	_assert_true(pool.pool_allocations == allocs_before, "EffectPool must reuse pooled nodes without new allocations (%d vs %d)" % [pool.pool_allocations, allocs_before])
+	_assert_true(pool.pool_reuses >= reuses_before + 24, "EffectPool should record pooled reuses")
+
+	# Camera shake setting toggle
+	cam.set_shake_enabled(true)
+	cam.add_trauma(0.6)
+	_assert_true(cam.get_trauma() > 0.5, "ChaseCamera should accumulate trauma when shake_enabled is true")
+	cam.set_shake_enabled(false)
+	_assert_true(cam.get_trauma() == 0.0, "ChaseCamera.set_shake_enabled(false) should clear trauma")
+	cam.add_trauma(0.6)
+	_assert_true(cam.get_trauma() == 0.0, "ChaseCamera should ignore trauma when shake_enabled is false")
+	cam.set_shake_enabled(true)
+
+	# Smoke only while slipping, boost flames when boosting
+	var smoke_l: GPUParticles3D = fx.get_node_or_null("SmokeL") as GPUParticles3D
+	var flames: GPUParticles3D = fx.get_node_or_null("BoostFlames") as GPUParticles3D
+	_assert_true(smoke_l != null and not smoke_l.emitting, "SmokeL should not emit when stationary")
+	car.apply_boost(1.0, 12.0)
+	await _step_frames(2)
+	_assert_true(flames != null and flames.emitting, "BoostFlames should emit while boosting")
 
 	area.queue_free()
 	await _step_frames(2)
