@@ -9,7 +9,7 @@ const FX_SNATCH: String = "res://effects/effekseer/effect-materials/ef_lightning
 const FX_SPIKE_BURST: String = "res://effects/effekseer/effect-materials/ef_parts_hit02.efkefc"
 const FX_ROCKET_HIT: String = "res://effects/effekseer/effect-materials/ef_fire01.efkefc"
 const FX_TRAP_HIT: String = "res://effects/effekseer/effect-materials/ef_parts_hit01.efkefc"
-const FX_SHIELD_POP: String = "res://effects/effekseer/effect-materials/ef_barrior01.efkefc"
+const FX_SHIELD_POP: String = "res://effects/effekseer/sample-material2/Light.efkefc"
 const FX_PICKUP: String = "res://effects/effekseer/sample-material2/Light.efkefc"
 
 const MAX_SKID_MARKS: int = 180
