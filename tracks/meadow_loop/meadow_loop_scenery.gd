@@ -272,7 +272,7 @@ func _add_prop_multimesh_chunked(parent: Node3D, mm_name: String, scene: PackedS
 			continue
 		for s_idx: int in src_mi.mesh.get_surface_count():
 			var base_mat: Material = src_mi.get_active_material(s_idx)
-			var col: Color = (base_mat as StandardMaterial3D).albedo_color if base_mat is StandardMaterial3D else Color.WHITE
+			var col: Color = ((base_mat as StandardMaterial3D).albedo_color if base_mat is StandardMaterial3D else Color.WHITE).srgb_to_linear()
 			var st_tmp := SurfaceTool.new()
 			st_tmp.create_from(src_mi.mesh, s_idx)
 			var mdt := MeshDataTool.new()
