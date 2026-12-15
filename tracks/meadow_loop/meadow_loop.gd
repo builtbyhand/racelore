@@ -283,6 +283,10 @@ func get_road_curve() -> Curve3D:
 	return _road_curve_path.curve
 
 
+func get_race_data() -> TrackRaceData:
+	return _road.get_track_race_data()
+
+
 func get_checkpoint_count() -> int:
 	return _road.checkpoint_positions.size()
 

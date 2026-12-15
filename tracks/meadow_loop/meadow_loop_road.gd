@@ -40,6 +40,58 @@ func reset_checkpoints() -> void:
 		checkpoints_passed[i] = false
 
 
+func get_track_race_data() -> TrackRaceData:
+	var data := TrackRaceData.new()
+	data.road_samples = road_samples
+	data.shortcut_samples = shortcut_samples
+	data.track_length = track_length
+	data.start_line_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.0, 75.0))
+
+	var n: int = road_samples.size()
+	var start_idx: int = 0
+	var best_d2: float = 1e9
+	for i: int in n:
+		var d2: float = road_samples[i].origin.distance_squared_to(data.start_line_transform.origin)
+		if d2 < best_d2:
+			best_d2 = d2
+			start_idx = i
+	data.start_sample_idx = start_idx
+
+	# 2x4 staggered start grid behind the start/finish arch
+	for slot: int in 8:
+		var row: int = slot / 2
+		var col: int = slot % 2
+		var gx: float = -280.0 + (-3.8 if col == 0 else 3.8)
+		var gz: float = 84.0 + float(row) * 9.0
+		data.grid_transforms.append(Transform3D(Basis.IDENTITY, Vector3(gx, 2.02, gz)))
+
+	# 7 ordered checkpoints around the loop (SE checkpoint at shortcut merge so both routes hit it)
+	var cp_count: int = 7
+	for k: int in range(1, cp_count + 1):
+		var frac: float = float(k) / float(cp_count + 1)
+		var sample_idx: int = (start_idx + int(floor(frac * float(n)))) % n
+		var p: Vector3 = road_samples[sample_idx].origin
+		if p.x > 150.0 and p.z > 200.0:
+			p = Vector3(112.0, 3.65, 276.0)
+		data.checkpoint_positions.append(p)
+
+	if not shortcut_samples.is_empty():
+		data.shortcut_fork_idx = _find_closest_sample(shortcut_samples[0].origin)
+		data.shortcut_merge_idx = _find_closest_sample(shortcut_samples[shortcut_samples.size() - 1].origin)
+	return data
+
+
+func _find_closest_sample(pos: Vector3) -> int:
+	var best_idx: int = 0
+	var best_d2: float = 1e9
+	for i: int in road_samples.size():
+		var d2: float = road_samples[i].origin.distance_squared_to(pos)
+		if d2 < best_d2:
+			best_d2 = d2
+			best_idx = i
+	return best_idx
+
+
 func is_near_any_road(wx: float, wz: float, min_dist: float) -> bool:
 	var min_d2: float = min_dist * min_dist
 	for i: int in range(0, road_samples.size(), 2):
