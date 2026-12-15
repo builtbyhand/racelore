@@ -24,8 +24,8 @@ const SHORTCUT_HALF_WIDTH: float = 3.2
 const SAMPLE_STEP: float = 2.0
 const WATER_LEVEL: float = -0.35
 const JUMP_GAP_X_MIN: float = 250.0
-const JUMP_GAP_Z_START: float = 24.0
-const JUMP_GAP_Z_END: float = 46.0
+const JUMP_GAP_Z_START: float = 26.0
+const JUMP_GAP_Z_END: float = 42.0
 const BRIDGE_CENTER: Vector2 = Vector2(-45.0, 265.0)
 const CHECKPOINT_COUNT: int = 8
 
@@ -34,6 +34,7 @@ const PINE_SCENE: PackedScene = preload("res://tracks/meadow_loop/props/tree_pin
 const BUSH_SCENE: PackedScene = preload("res://tracks/meadow_loop/props/bush.glb")
 const FLOWER_SCENE: PackedScene = preload("res://tracks/meadow_loop/props/flower_patch.glb")
 const GRASS_SCENE: PackedScene = preload("res://tracks/meadow_loop/props/grass_tuft.glb")
+const REED_SCENE: PackedScene = preload("res://tracks/meadow_loop/props/reed_clump.glb")
 const ROCK_SCENE: PackedScene = preload("res://tracks/meadow_loop/props/rock_boulder.glb")
 const FENCE_SCENE: PackedScene = preload("res://tracks/meadow_loop/props/fence_post.glb")
 const SIGN_SCENE: PackedScene = preload("res://tracks/meadow_loop/props/sign_arrow.glb")
@@ -68,6 +69,13 @@ var _terrain: Terrain3D = null
 var _windmill_sails: Node3D = null
 var _outline_material: ShaderMaterial = null
 var _lap_time: float = 0.0
+var _village_spots: Array[Array] = [
+	[Vector3(14.0, 3.2, 198.0), 15.0],
+	[Vector3(34.0, 3.2, 195.0), -10.0],
+	[Vector3(54.0, 3.2, 200.0), -25.0],
+	[Vector3(74.0, 3.4, 212.0), -45.0],
+	[Vector3(44.0, 3.2, 180.0), 5.0],
+]
 var _track_length: float = 0.0
 var _anim_time: float = 0.0
 
@@ -122,8 +130,31 @@ func _ready() -> void:
 		elif arg == "--drive":
 			_car.use_player_input = false
 			_car.set_controls(1.0, 0.0, 0.0, false)
+		elif arg == "--profile-fps":
+			_profile_fps_around_lap()
 		elif arg.begins_with("--shot="):
 			_take_screenshot_and_quit(arg.trim_prefix("--shot="), "--drive" in OS.get_cmdline_user_args())
+
+
+func _profile_fps_around_lap() -> void:
+	var pts: Array[Array] = [
+		["Start", Vector3(-280.0, 5.2, 85.0), Vector3(-280.0, 2.5, 20.0)],
+		["NorthRidge", Vector3(-40.0, 25.0, -330.0), Vector3(60.0, 23.0, -315.0)],
+		["Jump", Vector3(285.0, 12.0, 4.0), Vector3(285.0, 6.5, 48.0)],
+		["Shortcut", Vector3(220.0, 7.5, 175.0), Vector3(130.0, 4.0, 255.0)],
+		["Village", Vector3(16.0, 6.0, 222.0), Vector3(60.0, 4.0, 195.0)],
+	]
+	var cam: Camera3D = $ChaseCamera as Camera3D
+	if cam != null:
+		cam.set_process(false)
+	for pt: Array in pts:
+		if cam != null:
+			cam.global_position = pt[1] as Vector3
+			cam.look_at(pt[2] as Vector3, Vector3.UP)
+		for _i: int in 75:
+			await get_tree().process_frame
+		print("PROFILE_FPS %s: %d" % [pt[0], Engine.get_frames_per_second()])
+	get_tree().quit()
 
 
 func _take_screenshot_and_quit(shot_path: String, drive_first: bool = false) -> void:
@@ -156,16 +187,24 @@ func _apply_preview_camera(mode: String) -> void:
 			cam.look_at(Vector3(-280.0, 3.0, 62.0), Vector3.UP)
 		"jump":
 			cam.fov = 55.0
-			cam.global_position = Vector3(272.0, 12.2, 16.0)
-			cam.look_at(Vector3(287.0, 4.2, 40.0), Vector3.UP)
+			cam.global_position = Vector3(266.0, 10.6, 32.0)
+			cam.look_at(Vector3(286.0, 5.5, 34.0), Vector3.UP)
 		"shortcut":
 			cam.fov = 55.0
 			cam.global_position = Vector3(262.0, 9.5, 130.0)
 			cam.look_at(Vector3(175.0, 3.5, 200.0), Vector3.UP)
 		"village":
 			cam.fov = 55.0
-			cam.global_position = Vector3(20.0, 6.2, 218.0)
-			cam.look_at(Vector3(96.0, 5.0, 168.0), Vector3.UP)
+			cam.global_position = Vector3(14.0, 5.8, 224.0)
+			cam.look_at(Vector3(46.0, 5.2, 194.0), Vector3.UP)
+		"grandstand":
+			cam.fov = 55.0
+			cam.global_position = Vector3(-278.0, 5.0, 128.0)
+			cam.look_at(Vector3(-306.0, 4.5, 118.0), Vector3.UP)
+		"river":
+			cam.fov = 55.0
+			cam.global_position = Vector3(115.0, 5.2, 62.0)
+			cam.look_at(Vector3(105.0, 0.0, 115.0), Vector3.UP)
 
 
 func get_track_length() -> float:
@@ -262,17 +301,17 @@ func _sample_tracks() -> void:
 		var origin: Vector3 = xform.origin
 		var in_gap: bool = false
 
-		# Striped Jump Ramp (-6..24) -> Real River Gap (24..46) -> Landing Deck (46..74)
-		if origin.x > JUMP_GAP_X_MIN and origin.z >= -6.0 and origin.z <= 74.0:
+		# Striped Jump Ramp (-4..26) -> Real River Gap (26..42) -> Landing Deck (42..70)
+		if origin.x > JUMP_GAP_X_MIN and origin.z >= -4.0 and origin.z <= 70.0:
 			if origin.z < JUMP_GAP_Z_START:
-				var rt: float = clampf((origin.z + 6.0) / 30.0, 0.0, 1.0)
-				origin.y = lerpf(7.0, 10.6, rt * rt)
+				var rt: float = clampf((origin.z + 4.0) / 30.0, 0.0, 1.0)
+				origin.y = lerpf(7.0, 10.8, rt * rt)
 			elif origin.z <= JUMP_GAP_Z_END:
 				in_gap = true
-				origin.y = 6.5
+				origin.y = 6.4
 			else:
 				var lt: float = clampf((origin.z - JUMP_GAP_Z_END) / 28.0, 0.0, 1.0)
-				origin.y = lerpf(6.5, 5.9, lt)
+				origin.y = lerpf(6.4, 5.9, lt)
 
 		_road_samples.append(Transform3D(Basis(right, up, -fwd), origin))
 		_road_is_gap.append(in_gap)
@@ -300,14 +339,16 @@ func _build_river_samples() -> void:
 	var rc := Curve3D.new()
 	rc.bake_interval = 2.0
 	var rpts: Array[Vector3] = [
-		Vector3(370.0, WATER_LEVEL, -240.0),
+		Vector3(460.0, WATER_LEVEL, -420.0), # Starts behind NE hills
+		Vector3(385.0, WATER_LEVEL, -240.0),
 		Vector3(355.0, WATER_LEVEL, -85.0),
-		Vector3(285.0, WATER_LEVEL, 35.0),   # Directly under Jump Gap!
+		Vector3(285.0, WATER_LEVEL, 34.0),   # Directly under Jump Gap!
 		Vector3(200.0, WATER_LEVEL, 55.0),
 		Vector3(105.0, WATER_LEVEL, 108.0),  # Meadow Pond beside Village
 		Vector3(20.0, WATER_LEVEL, 155.0),
 		Vector3(-45.0, WATER_LEVEL, 265.0),  # Directly under Stone Arch Bridge!
-		Vector3(-85.0, WATER_LEVEL, 420.0),
+		Vector3(-95.0, WATER_LEVEL, 420.0),
+		Vector3(-180.0, WATER_LEVEL, 540.0), # Ends behind SW outer hills
 	]
 	for i: int in rpts.size():
 		var prev_p: Vector3 = rpts[maxi(i - 1, 0)]
@@ -363,8 +404,8 @@ func _build_road_meshes() -> void:
 		var a: Transform3D = _road_samples[i]
 		var b: Transform3D = _road_samples[(i + 1) % n]
 
-		var is_ramp: bool = a.origin.x > JUMP_GAP_X_MIN and a.origin.z >= -6.0 and a.origin.z <= JUMP_GAP_Z_START
-		var is_landing: bool = a.origin.x > JUMP_GAP_X_MIN and a.origin.z >= JUMP_GAP_Z_END and a.origin.z <= 74.0
+		var is_ramp: bool = a.origin.x > JUMP_GAP_X_MIN and a.origin.z >= -4.0 and a.origin.z <= JUMP_GAP_Z_START
+		var is_landing: bool = a.origin.x > JUMP_GAP_X_MIN and a.origin.z >= JUMP_GAP_Z_END and a.origin.z <= 70.0
 		var is_bridge: bool = Vector2(a.origin.x, a.origin.z).distance_to(BRIDGE_CENTER) < 26.0
 
 		var col_road := Color(0.24, 0.26, 0.30)
@@ -401,8 +442,9 @@ func _build_road_meshes() -> void:
 
 		_add_strip_quad(st_col, a, b, -(ROAD_HALF_WIDTH + CURB_WIDTH), ROAD_HALF_WIDTH + CURB_WIDTH, 0.0, 0.0, Color.WHITE)
 
-		# Guardrails on high North Ridge, Chicane, Ramp, Landing, and Stone Bridge
-		var needs_wall: bool = a.origin.y > 7.5 or is_bridge or is_ramp or is_landing
+		# Guardrails on high North Ridge, Chicane, and Stone Bridge (never stick into jump gap)
+		var near_jump_gap: bool = a.origin.x > JUMP_GAP_X_MIN and a.origin.z >= 14.0 and a.origin.z <= 54.0
+		var needs_wall: bool = (a.origin.y > 7.5 or is_bridge) and not near_jump_gap
 		if needs_wall:
 			var wx: float = ROAD_HALF_WIDTH + CURB_WIDTH
 			_add_strip_quad(st_road, a, b, -wx - 0.45, -wx, 1.1, 1.1, col_wall)
@@ -433,6 +475,53 @@ func _build_road_meshes() -> void:
 	cs.shape = shape
 	body.add_child(cs)
 	add_child(body)
+
+	# Solid stone & timber support abutments under jump ramp & landing lips
+	_build_jump_abutment(Vector3(285.0, 2.6, JUMP_GAP_Z_START - 2.2), 14.0, 4.4)
+	_build_jump_abutment(Vector3(285.0, 0.6, JUMP_GAP_Z_END + 2.2), 10.2, 4.4)
+
+	# River respawn trigger under jump gap (respawns car well before ramp)
+	var respawn_area := Area3D.new()
+	respawn_area.name = "RiverRespawnArea"
+	respawn_area.position = Vector3(285.0, -0.4, 34.0)
+	var r_cs := CollisionShape3D.new()
+	var r_box := BoxShape3D.new()
+	r_box.size = Vector3(44.0, 4.0, 26.0)
+	r_cs.shape = r_box
+	respawn_area.add_child(r_cs)
+	respawn_area.body_entered.connect(func(b: Node3D) -> void:
+		if b is Car:
+			var c_body: Car = b as Car
+			c_body.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(285.0, 8.8, -50.0))
+			c_body.linear_velocity = Vector3.ZERO
+			c_body.angular_velocity = Vector3.ZERO
+			c_body.reset_physics_interpolation()
+	)
+	add_child(respawn_area)
+
+
+func _build_jump_abutment(center: Vector3, height: float, depth_z: float) -> void:
+	var pier_mat := StandardMaterial3D.new()
+	pier_mat.albedo_color = Color(0.46, 0.44, 0.42)
+	pier_mat.roughness = 0.85
+	var timber_mat := StandardMaterial3D.new()
+	timber_mat.albedo_color = Color(0.48, 0.30, 0.16)
+	timber_mat.roughness = 0.8
+	for sx: float in [-8.2, 0.0, 8.2]:
+		var col := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(2.8, height, depth_z)
+		col.mesh = bm
+		col.material_override = pier_mat
+		col.position = center + Vector3(sx, 0.0, 0.0)
+		add_child(col)
+	var beam := MeshInstance3D.new()
+	var bbm := BoxMesh.new()
+	bbm.size = Vector3(20.4, 1.1, depth_z + 0.4)
+	beam.mesh = bbm
+	beam.material_override = timber_mat
+	beam.position = center + Vector3(0.0, height * 0.5 - 0.55, 0.0)
+	add_child(beam)
 
 
 func _build_shortcut_mesh() -> void:
@@ -502,6 +591,8 @@ func _build_terrain() -> void:
 	_terrain.name = "Terrain3D"
 	_terrain.free_editor_textures = false
 	_terrain.region_size = Terrain3D.SIZE_256
+	_terrain.mesh_size = 32
+	_terrain.mesh_lods = 6
 	var spacing: float = 2.8
 	_terrain.vertex_spacing = spacing
 	add_child(_terrain)
@@ -522,6 +613,7 @@ func _build_terrain() -> void:
 	var total_size: int = 512
 	var origin_xz: float = -float(total_size) * 0.5 * spacing
 	var full_img: Image = Image.create_empty(total_size, total_size, false, Image.FORMAT_RF)
+	var full_col: Image = Image.create_empty(total_size, total_size, false, Image.FORMAT_RGBA8)
 
 	# Build 2D spatial hash grid for O(1) exact road/shortcut/river lookups
 	var cell_size: float = 24.0
@@ -595,8 +687,7 @@ func _build_terrain() -> void:
 			if water_t > 0.0:
 				n_val = lerpf(n_val, -2.8, water_t)
 
-			# Nearest road/shortcut sample (skip flattening inside river jump gap so river flows cleanly under jump)
-			var in_jump_river: bool = wx > 250.0 and wx < 322.0 and wz > 24.5 and wz < 45.5
+			var in_jump_river: bool = wx > 250.0 and wx < 322.0 and wz > 25.5 and wz < 42.5
 			var best_d2: float = 1e9
 			var best_y: float = 0.0
 			if not in_jump_river:
@@ -618,7 +709,7 @@ func _build_terrain() -> void:
 				final_h = minf(n_val, -3.2)
 			elif best_d2 < 1225.0: # 35m radius
 				var dist: float = sqrt(best_d2)
-				var is_ramp_zone: bool = wx > 255.0 and wz > -8.0 and wz < 25.0
+				var is_ramp_zone: bool = wx > 255.0 and wz > -6.0 and wz < 26.0
 				var flat_y: float = best_y - (0.65 if is_ramp_zone else 0.45)
 				if dist <= 12.0:
 					final_h = flat_y
@@ -626,6 +717,21 @@ func _build_terrain() -> void:
 					var t: float = (dist - 12.0) / 23.0
 					var smooth_t: float = t * t * (3.0 - 2.0 * t)
 					final_h = lerpf(flat_y, n_val, smooth_t)
+
+			# Flatten house pads in Meadow Village so all cottages sit level beside the road
+			for vs: Array in _village_spots:
+				var vp: Vector3 = vs[0] as Vector3
+				var vd: float = Vector2(wx - vp.x, wz - vp.z).length()
+				if vd < 13.0:
+					var vt: float = clampf((13.0 - vd) / 5.5, 0.0, 1.0)
+					final_h = lerpf(final_h, vp.y, vt * vt * (3.0 - 2.0 * vt))
+
+			# Sandy banks along river and pond edges
+			var sand_t: float = 0.0
+			if (pond_d < 56.0 or river_d < 26.0) and final_h < 2.2:
+				sand_t = clampf((2.2 - final_h) / 1.8, 0.0, 1.0)
+			var bank_col: Color = Color(1.0, 1.0, 1.0, 1.0).lerp(Color(0.95, 0.78, 0.48, 1.0), sand_t)
+			full_col.set_pixel(px, pz, bank_col)
 			full_img.set_pixel(px, pz, Color(final_h, 0.0, 0.0, 1.0))
 
 	# Import as 2x2 grid of 256x256 regions so Terrain3D maps world coordinates 1:1
@@ -633,8 +739,10 @@ func _build_terrain() -> void:
 		for rx: int in 2:
 			var reg_img: Image = Image.create_empty(reg_size, reg_size, false, Image.FORMAT_RF)
 			reg_img.blit_rect(full_img, Rect2i(rx * reg_size, rz * reg_size, reg_size, reg_size), Vector2i.ZERO)
+			var reg_col: Image = Image.create_empty(reg_size, reg_size, false, Image.FORMAT_RGBA8)
+			reg_col.blit_rect(full_col, Rect2i(rx * reg_size, rz * reg_size, reg_size, reg_size), Vector2i.ZERO)
 			var reg_origin := Vector3(origin_xz + float(rx * reg_size) * spacing, 0.0, origin_xz + float(rz * reg_size) * spacing)
-			_terrain.data.import_images([reg_img, null, null], reg_origin, 0.0, 1.0)
+			_terrain.data.import_images([reg_img, null, reg_col], reg_origin, 0.0, 1.0)
 
 
 func _make_terrain_tex(asset_name: String, col_a: Color, col_b: Color, uv_scale: float) -> Terrain3DTextureAsset:
@@ -665,15 +773,61 @@ func _build_water() -> void:
 	var water := MeshInstance3D.new()
 	water.name = "MeadowRiverAndPond"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(960.0, 960.0)
-	plane.subdivide_width = 64
-	plane.subdivide_depth = 64
+	plane.size = Vector2(560.0, 900.0)
+	plane.subdivide_width = 24
+	plane.subdivide_depth = 32
 	water.mesh = plane
-	water.position = Vector3(110.0, WATER_LEVEL, 90.0)
+	water.position = Vector3(145.0, WATER_LEVEL, 85.0)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/water.gdshader")
 	water.material_override = mat
 	add_child(water)
+
+	# Warm sandy bank ribbons along river and pond edges
+	var st_sand := SurfaceTool.new()
+	st_sand.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sand_col := Color(0.88, 0.76, 0.50)
+	for i: int in _river_samples.size() - 1:
+		var p0: Vector3 = _river_samples[i]
+		var p1: Vector3 = _river_samples[i + 1]
+		if (p0.x > 250.0 and p0.z > 14.0 and p0.z < 54.0) or (p1.x > 250.0 and p1.z > 14.0 and p1.z < 54.0):
+			continue
+		var rfwd: Vector3 = (p1 - p0).normalized()
+		var rright: Vector3 = rfwd.cross(Vector3.UP).normalized()
+		for side: float in [-1.0, 1.0]:
+			var inner_a: Vector3 = p0 + rright * side * 11.5
+			var outer_a: Vector3 = p0 + rright * side * 21.5
+			var inner_b: Vector3 = p1 + rright * side * 11.5
+			var outer_b: Vector3 = p1 + rright * side * 21.5
+			inner_a.y = _terrain.data.get_height(inner_a) + 0.08
+			outer_a.y = _terrain.data.get_height(outer_a) - 0.12
+			inner_b.y = _terrain.data.get_height(inner_b) + 0.08
+			outer_b.y = _terrain.data.get_height(outer_b) - 0.12
+			var xf_a := Transform3D(Basis(rright, Vector3.UP, -rfwd), (inner_a + outer_a) * 0.5)
+			var xf_b := Transform3D(Basis(rright, Vector3.UP, -rfwd), (inner_b + outer_b) * 0.5)
+			st_sand.set_color(sand_col)
+			st_sand.add_vertex(inner_a)
+			st_sand.set_color(sand_col)
+			st_sand.add_vertex(outer_b)
+			st_sand.set_color(sand_col)
+			st_sand.add_vertex(outer_a)
+			st_sand.set_color(sand_col)
+			st_sand.add_vertex(inner_a)
+			st_sand.set_color(sand_col)
+			st_sand.add_vertex(inner_b)
+			st_sand.set_color(sand_col)
+			st_sand.add_vertex(outer_b)
+			var _unused := xf_a.origin + xf_b.origin
+	st_sand.generate_normals()
+	var sand_inst := MeshInstance3D.new()
+	sand_inst.name = "SandyBanks"
+	sand_inst.mesh = st_sand.commit()
+	var sand_mat := StandardMaterial3D.new()
+	sand_mat.vertex_color_use_as_albedo = true
+	sand_mat.roughness = 0.92
+	sand_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sand_inst.material_override = sand_mat
+	add_child(sand_inst)
 
 
 func _build_landmarks_and_boost_pads() -> void:
@@ -684,13 +838,13 @@ func _build_landmarks_and_boost_pads() -> void:
 	ToonShaderHelper.apply_toon_shaders(arch, _outline_material)
 	add_child(arch)
 
-	# Grounded Tiered Grandstands with Cheering Crowd, set back 18m from Start Straight
+	# Grounded Open-Row Grandstands with Cheering Crowd facing the Start Straight
 	for gz: float in [28.0, 118.0]:
 		var stand: Node3D = STAND_SCENE.instantiate() as Node3D
 		var spos := Vector3(-306.0, 0.0, gz)
 		spos.y = _terrain.data.get_height(spos)
 		stand.position = spos
-		stand.rotation.y = deg_to_rad(-90.0)
+		stand.rotation.y = deg_to_rad(90.0)
 		ToonShaderHelper.apply_toon_shaders(stand, _outline_material)
 		add_child(stand)
 
@@ -704,15 +858,8 @@ func _build_landmarks_and_boost_pads() -> void:
 	add_child(wm)
 	_windmill_sails = wm.find_child("windmill_sails", true, false) as Node3D
 
-	# Meadow Village cottages beside Meadow Pond & Village Turn
-	var village_spots: Array[Array] = [
-		[Vector3(102.0, 0.0, 168.0), -25.0],
-		[Vector3(124.0, 0.0, 152.0), -60.0],
-		[Vector3(78.0, 0.0, 174.0), 15.0],
-		[Vector3(132.0, 0.0, 185.0), -110.0],
-		[Vector3(56.0, 0.0, 162.0), 40.0],
-	]
-	for vs: Array in village_spots:
+	# Meadow Village cottages seated on flat pads beside the Village Straight
+	for vs: Array in _village_spots:
 		var cpos: Vector3 = vs[0] as Vector3
 		cpos.y = _terrain.data.get_height(cpos)
 		var cottage: Node3D = COTTAGE_SCENE.instantiate() as Node3D
@@ -766,17 +913,67 @@ func _build_instanced_scenery() -> void:
 	var flower_xforms: Array[Transform3D] = []
 	var grass_xforms: Array[Transform3D] = []
 	var rock_xforms: Array[Transform3D] = []
+	var reed_xforms: Array[Transform3D] = []
 
-	# Tree clusters + meadow bushes, flowers, grass tufts, boulders
-	for _i: int in 90:
-		var cx: float = rng.randf_range(-480.0, 480.0)
-		var cz: float = rng.randf_range(-480.0, 480.0)
-		var cluster_n: int = rng.randi_range(3, 6)
+	# Dense trackside clusters within 5..15m of the road every ~22m so no stretch is bare
+	var n: int = _road_samples.size()
+	for i: int in range(0, n, 11):
+		if _road_is_gap[i]:
+			continue
+		var xf: Transform3D = _road_samples[i]
+		for side: float in [-1.0, 1.0]:
+			if rng.randf() < 0.22:
+				continue
+			var lateral: float = ROAD_HALF_WIDTH + CURB_WIDTH + rng.randf_range(4.5, 13.5)
+			var cx: float = xf.origin.x + xf.basis.x.x * side * lateral
+			var cz: float = xf.origin.z + xf.basis.x.z * side * lateral
+			if _is_near_any_road(cx, cz, 12.2) or _is_near_water(cx, cz, 8.0):
+				continue
+			var cy: float = _terrain.data.get_height(Vector3(cx, 0.0, cz))
+			if cy < 0.2:
+				continue
+			var cluster_type: int = (i / 11 + int(side > 0.0)) % 3
+			if cluster_type == 0:
+				# Tree + bush + grass cluster
+				for _t: int in rng.randi_range(1, 2):
+					var tx: float = cx + rng.randf_range(-3.5, 3.5)
+					var tz: float = cz + rng.randf_range(-3.5, 3.5)
+					if _is_near_any_road(tx, tz, 12.5):
+						continue
+					var ty: float = _terrain.data.get_height(Vector3(tx, 0.0, tz))
+					var txf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.9, 1.35)), Vector3(tx, ty - 0.15, tz))
+					if rng.randf() < 0.45:
+						pine_xforms.append(txf)
+					else:
+						oak_xforms.append(txf)
+				bush_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(cx, cy - 0.1, cz)))
+			elif cluster_type == 1:
+				# Bush + flowers + grass cluster
+				bush_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * 1.1), Vector3(cx, cy - 0.1, cz)))
+				for _f: int in 2:
+					var fx: float = cx + rng.randf_range(-2.5, 2.5)
+					var fz: float = cz + rng.randf_range(-2.5, 2.5)
+					var fy: float = _terrain.data.get_height(Vector3(fx, 0.0, fz))
+					flower_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(fx, fy - 0.05, fz)))
+			else:
+				# Boulder + grass cluster
+				rock_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.3)), Vector3(cx, cy - 0.15, cz)))
+			for _g: int in 2:
+				var gx: float = cx + rng.randf_range(-3.0, 3.0)
+				var gz: float = cz + rng.randf_range(-3.0, 3.0)
+				var gy: float = _terrain.data.get_height(Vector3(gx, 0.0, gz))
+				grass_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)))
+
+	# Background tree clusters & meadow scatter
+	for _i: int in 55:
+		var cx: float = rng.randf_range(-460.0, 460.0)
+		var cz: float = rng.randf_range(-460.0, 460.0)
+		var cluster_n: int = rng.randi_range(3, 5)
 		var is_pine_grove: bool = rng.randf() < 0.45
 		for _j: int in cluster_n:
 			var wx: float = cx + rng.randf_range(-16.0, 16.0)
 			var wz: float = cz + rng.randf_range(-16.0, 16.0)
-			if _is_near_any_road(wx, wz, 16.5) or _is_near_water(wx, wz, 14.0):
+			if _is_near_any_road(wx, wz, 17.5) or _is_near_water(wx, wz, 14.0):
 				continue
 			var wy: float = _terrain.data.get_height(Vector3(wx, 0.0, wz))
 			if wy < 0.2:
@@ -787,24 +984,30 @@ func _build_instanced_scenery() -> void:
 			else:
 				oak_xforms.append(xf)
 
-	for _i: int in 750:
-		var wx: float = rng.randf_range(-440.0, 440.0)
-		var wz: float = rng.randf_range(-440.0, 440.0)
-		if _is_near_any_road(wx, wz, 13.5) or _is_near_water(wx, wz, 10.0):
-			continue
-		var wy: float = _terrain.data.get_height(Vector3(wx, 0.0, wz))
-		if wy < 0.1:
-			continue
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.35)), Vector3(wx, wy - 0.1, wz))
-		var roll: float = rng.randf()
-		if roll < 0.24:
-			bush_xforms.append(xf)
-		elif roll < 0.52:
-			flower_xforms.append(xf)
-		elif roll < 0.84:
-			grass_xforms.append(xf)
-		else:
-			rock_xforms.append(xf)
+	# Riverbank & pond rocks and reeds
+	for i: int in range(0, _river_samples.size(), 2):
+		var rp: Vector3 = _river_samples[i]
+		for side: float in [-1.0, 1.0]:
+			var rx: float = rp.x + side * rng.randf_range(13.0, 20.0)
+			var rz: float = rp.z + rng.randf_range(-4.0, 4.0)
+			if _is_near_any_road(rx, rz, 12.0):
+				continue
+			var ry: float = _terrain.data.get_height(Vector3(rx, 0.0, rz))
+			if ry < -0.5 or ry > 2.2:
+				continue
+			var rxf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.9, 1.3)), Vector3(rx, ry - 0.1, rz))
+			if rng.randf() < 0.65:
+				reed_xforms.append(rxf)
+			else:
+				rock_xforms.append(rxf)
+	for a_idx: int in 24:
+		var ang: float = float(a_idx) * TAU / 24.0
+		var rad: float = rng.randf_range(44.0, 52.0)
+		var px: float = 105.0 + cos(ang) * rad
+		var pz: float = 108.0 + sin(ang) * rad
+		var py: float = _terrain.data.get_height(Vector3(px, 0.0, pz))
+		if py >= -0.4 and py <= 2.0:
+			reed_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(px, py - 0.1, pz)))
 
 	# Trackside details: ground-following fences, turn chevron signs, hay bales, tire stacks, race flags
 	var fence_xforms: Array[Transform3D] = []
@@ -813,7 +1016,6 @@ func _build_instanced_scenery() -> void:
 	var tire_xforms: Array[Transform3D] = []
 	var flag_xforms: Array[Transform3D] = []
 
-	var n: int = _road_samples.size()
 	for i: int in range(0, n, 3):
 		if _road_is_gap[i]:
 			continue
@@ -856,18 +1058,19 @@ func _build_instanced_scenery() -> void:
 		var cs: float = rng.randf_range(2.2, 4.2)
 		cloud_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * cs), Vector3(cx, cy, cz)))
 
-	_add_prop_multimesh("OakTrees", OAK_SCENE, oak_xforms)
-	_add_prop_multimesh("PineTrees", PINE_SCENE, pine_xforms)
-	_add_prop_multimesh("MeadowBushes", BUSH_SCENE, bush_xforms)
-	_add_prop_multimesh("MeadowFlowers", FLOWER_SCENE, flower_xforms)
-	_add_prop_multimesh("GrassTufts", GRASS_SCENE, grass_xforms)
-	_add_prop_multimesh("MeadowRocks", ROCK_SCENE, rock_xforms)
-	_add_prop_multimesh("RanchFences", FENCE_SCENE, fence_xforms)
-	_add_prop_multimesh("ChevronSigns", SIGN_SCENE, sign_xforms)
-	_add_prop_multimesh("HayBales", HAY_SCENE, hay_xforms)
-	_add_prop_multimesh("TireStacks", TIRE_SCENE, tire_xforms)
-	_add_prop_multimesh("RaceFlags", FLAG_SCENE, flag_xforms)
-	_add_prop_multimesh("SkyClouds", CLOUD_SCENE, cloud_xforms)
+	_add_prop_multimesh("OakTrees", OAK_SCENE, oak_xforms, true, 420.0)
+	_add_prop_multimesh("PineTrees", PINE_SCENE, pine_xforms, true, 420.0)
+	_add_prop_multimesh("MeadowBushes", BUSH_SCENE, bush_xforms, false, 220.0)
+	_add_prop_multimesh("MeadowFlowers", FLOWER_SCENE, flower_xforms, false, 110.0)
+	_add_prop_multimesh("GrassTufts", GRASS_SCENE, grass_xforms, false, 110.0)
+	_add_prop_multimesh("RiverReeds", REED_SCENE, reed_xforms, false, 150.0)
+	_add_prop_multimesh("MeadowRocks", ROCK_SCENE, rock_xforms, false, 220.0)
+	_add_prop_multimesh("RanchFences", FENCE_SCENE, fence_xforms, false, 220.0)
+	_add_prop_multimesh("ChevronSigns", SIGN_SCENE, sign_xforms, false, 220.0)
+	_add_prop_multimesh("HayBales", HAY_SCENE, hay_xforms, false, 200.0)
+	_add_prop_multimesh("TireStacks", TIRE_SCENE, tire_xforms, false, 200.0)
+	_add_prop_multimesh("RaceFlags", FLAG_SCENE, flag_xforms, false, 240.0)
+	_add_prop_multimesh("SkyClouds", CLOUD_SCENE, cloud_xforms, false, 0.0)
 
 
 func _is_near_any_road(wx: float, wz: float, min_dist: float) -> bool:
@@ -898,7 +1101,7 @@ func _is_near_water(wx: float, wz: float, min_dist: float) -> bool:
 	return false
 
 
-func _add_prop_multimesh(mm_name: String, scene: PackedScene, xforms: Array[Transform3D]) -> void:
+func _add_prop_multimesh(mm_name: String, scene: PackedScene, xforms: Array[Transform3D], cast_shadows: bool = false, vis_range: float = 0.0) -> void:
 	if xforms.is_empty():
 		return
 	var root: Node3D = scene.instantiate() as Node3D
@@ -926,6 +1129,10 @@ func _add_prop_multimesh(mm_name: String, scene: PackedScene, xforms: Array[Tran
 			mm.set_instance_transform(idx, xforms[idx] * src_mi.transform)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if vis_range > 0.0:
+			mmi.visibility_range_end = vis_range
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		holder.add_child(mmi)
 	root.queue_free()
 
