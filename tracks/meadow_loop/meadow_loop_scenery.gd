@@ -239,8 +239,8 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 		var cs: float = rng.randf_range(2.2, 4.2)
 		cloud_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * cs), Vector3(cx, cy, cz)))
 
-	_add_prop_multimesh_chunked(parent, "OakTrees", OAK_SCENE, oak_xforms, outline_mat, false, 440.0, false)
-	_add_prop_multimesh_chunked(parent, "PineTrees", PINE_SCENE, pine_xforms, outline_mat, false, 440.0, false)
+	_add_prop_multimesh_chunked(parent, "OakTrees", OAK_SCENE, oak_xforms, outline_mat, false, 440.0, false, true, 128.0)
+	_add_prop_multimesh_chunked(parent, "PineTrees", PINE_SCENE, pine_xforms, outline_mat, false, 440.0, false, true, 128.0)
 	_add_prop_multimesh_chunked(parent, "MeadowBushes", BUSH_SCENE, bush_xforms, outline_mat, false, 120.0, false)
 	_add_prop_multimesh_chunked(parent, "MeadowFlowers", FLOWER_SCENE, flower_xforms, outline_mat, false, 75.0, false)
 	_add_prop_multimesh_chunked(parent, "GrassTufts", GRASS_SCENE, grass_xforms, outline_mat, false, 75.0, false)
@@ -254,7 +254,7 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 	_add_prop_multimesh_chunked(parent, "SkyClouds", CLOUD_SCENE, cloud_xforms, outline_mat, false, 0.0, false, false)
 
 
-func _add_prop_multimesh_chunked(parent: Node3D, mm_name: String, scene: PackedScene, xforms: Array[Transform3D], outline_mat: ShaderMaterial, cast_shadows: bool, vis_range: float, use_outline: bool, use_chunks: bool = true) -> void:
+func _add_prop_multimesh_chunked(parent: Node3D, mm_name: String, scene: PackedScene, xforms: Array[Transform3D], outline_mat: ShaderMaterial, cast_shadows: bool, vis_range: float, use_outline: bool, use_chunks: bool = true, chunk_sz: float = CHUNK_SIZE) -> void:
 	if xforms.is_empty():
 		return
 	var root: Node3D = scene.instantiate() as Node3D
@@ -290,7 +290,7 @@ func _add_prop_multimesh_chunked(parent: Node3D, mm_name: String, scene: PackedS
 	# Bucket instances into 64m x 64m spatial chunks so visibility_range_end never hides nearby props
 	var chunks: Dictionary = {}
 	for xf: Transform3D in xforms:
-		var key := Vector2i(int(floor(xf.origin.x / CHUNK_SIZE)), int(floor(xf.origin.z / CHUNK_SIZE))) if use_chunks else Vector2i.ZERO
+		var key := Vector2i(int(floor(xf.origin.x / chunk_sz)), int(floor(xf.origin.z / chunk_sz))) if use_chunks else Vector2i.ZERO
 		if not chunks.has(key):
 			chunks[key] = []
 		(chunks[key] as Array).append(xf)
