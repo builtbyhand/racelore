@@ -43,6 +43,8 @@ var _outline_material: ShaderMaterial = null
 var _lap_time: float = 0.0
 var _anim_time: float = 0.0
 var _ready_for_play: bool = false
+var _race_manager: RaceManager = null
+var _show_debug_fps: bool = false
 
 
 func _ready() -> void:
@@ -68,6 +70,25 @@ func _ready() -> void:
 	_place_car_at_start()
 
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	_show_debug_fps = "--show-fps" in user_args
+	if _hud_label != null:
+		_hud_label.visible = _show_debug_fps
+
+	var is_preview_cam: bool = false
+	var is_all_ai: bool = "--all-ai" in user_args
+	var skip_cd: bool = "--skip-countdown" in user_args
+	for arg: String in user_args:
+		if arg.begins_with("--cam="):
+			is_preview_cam = true
+		elif arg == "--drive" or arg == "--profile-fps":
+			is_preview_cam = true
+
+	if not is_preview_cam and not ("--no-race" in user_args):
+		_race_manager = RaceManager.new()
+		_race_manager.name = "RaceManager"
+		add_child(_race_manager)
+		_race_manager.setup(self, _car, is_all_ai, skip_cd, DisplayServer.get_name() != "headless")
+
 	for arg: String in user_args:
 		if arg.begins_with("--car="):
 			_apply_car_arg(arg.trim_prefix("--car="))
@@ -105,9 +126,47 @@ func _warm_up_shaders_and_start(user_args: PackedStringArray) -> void:
 		_profile_fps_around_lap()
 		return
 	for arg: String in user_args:
-		if arg.begins_with("--shot="):
+		if arg.begins_with("--race-shot="):
+			_take_race_screenshot_and_quit(arg.trim_prefix("--race-shot="))
+			return
+		elif arg.begins_with("--shot="):
 			_take_screenshot_and_quit(arg.trim_prefix("--shot="), "--drive" in user_args)
 			return
+
+
+func _take_race_screenshot_and_quit(mode: String) -> void:
+	match mode:
+		"grid":
+			var cam: Camera3D = $ChaseCamera as Camera3D
+			if cam != null:
+				cam.set_process(false)
+				cam.global_position = Vector3(-272.0, 6.0, 126.0)
+				cam.look_at(Vector3(-280.0, 2.2, 88.0), Vector3.UP)
+			for _i: int in 8:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("screenshots/race_grid.png")
+		"countdown":
+			for _i: int in 65:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("screenshots/race_countdown.png")
+		"pack":
+			# Skip countdown and let all 8 cars race for 3.2s into the pack
+			if _race_manager != null:
+				_race_manager.skip_countdown = true
+				_race_manager.restart_race()
+			for _i: int in 190:
+				if _car != null:
+					_car.use_player_input = false
+					_car.set_controls(1.0, 0.0, 0.0, false)
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("screenshots/race_pack.png")
+		"results":
+			if _race_manager != null:
+				_race_manager._finish_race_for_player()
+			for _i: int in 8:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("screenshots/race_results.png")
+	get_tree().quit()
 
 
 func _apply_car_arg(val: String) -> void:
@@ -297,7 +356,7 @@ func _process(delta: float) -> void:
 				var col: Color = Color(0.95, 1.0, 0.25) if ci == active_idx else Color(0.18, 0.92, 1.0)
 				mat.set_shader_parameter("albedo_color", col)
 
-	if _car == null or _hud_label == null:
+	if not _show_debug_fps or _car == null or _hud_label == null:
 		return
 	var kmh: int = roundi(absf(_car.get_forward_speed()) * 3.6)
 	var car_name: String = _car.tuning.display_name if _car.tuning != null else "Car"
