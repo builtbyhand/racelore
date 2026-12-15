@@ -69,6 +69,7 @@ landing_boost_min_air_time = 0.25
 steam_charge_time = 0.0
 steam_boost_duration = 0.0
 steam_boost_speed_bonus = 0.0
+ignore_offroad_slowdown = true
 safe_surface_dot = 0.85
 fall_reset_y = -12.0
 flip_dot_threshold = 0.25

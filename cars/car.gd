@@ -3,6 +3,8 @@ extends RigidBody3D
 
 signal was_reset
 
+enum SurfaceType { ROAD, DIRT, GRASS, SAND }
+
 const OUTLINE_SHADER: Shader = preload("res://shaders/outline.gdshader")
 
 @export var tuning: CarTuning
@@ -36,6 +38,7 @@ var _reset_queued: bool = false
 
 var _grounded_count: int = 0
 var _ground_normal: Vector3 = Vector3.UP
+var _surface_type: SurfaceType = SurfaceType.ROAD
 var _hop_cooldown_timer: float = 0.0
 var _front_spin_angle: float = 0.0
 var _rear_spin_angle: float = 0.0
@@ -281,6 +284,14 @@ func get_grounded_count() -> int:
 	return _grounded_count
 
 
+func get_surface_type() -> int:
+	return _surface_type
+
+
+func is_offroad() -> bool:
+	return _surface_type != SurfaceType.ROAD
+
+
 func is_drifting() -> bool:
 	return _drifting
 
@@ -356,6 +367,10 @@ func _update_suspension(delta: float) -> void:
 	var up: Vector3 = global_basis.y
 	var normal_sum: Vector3 = Vector3.ZERO
 	_grounded_count = 0
+	var road_hits: int = 0
+	var dirt_hits: int = 0
+	var grass_hits: int = 0
+	var sand_hits: int = 0
 
 	for i: int in _wheel_rays.size():
 		var ray: RayCast3D = _wheel_rays[i]
@@ -367,6 +382,15 @@ func _update_suspension(delta: float) -> void:
 			_grounded_count += 1
 			var hit_point: Vector3 = ray.get_collision_point()
 			normal_sum += ray.get_collision_normal()
+			match _classify_surface(ray.get_collider(), hit_point):
+				SurfaceType.SAND:
+					sand_hits += 1
+				SurfaceType.GRASS:
+					grass_hits += 1
+				SurfaceType.DIRT:
+					dirt_hits += 1
+				_:
+					road_hits += 1
 			var dist: float = ray.global_position.distance_to(hit_point)
 			var compression: float = clampf((tuning.rest_length - dist) / tuning.rest_length, 0.0, 1.0)
 			var offset: Vector3 = ray.global_position - global_position
@@ -388,6 +412,16 @@ func _update_suspension(delta: float) -> void:
 
 	if _grounded_count > 0:
 		_ground_normal = normal_sum.normalized()
+		if road_hits >= 2:
+			_surface_type = SurfaceType.ROAD
+		elif sand_hits > 0:
+			_surface_type = SurfaceType.SAND
+		elif grass_hits > 0:
+			_surface_type = SurfaceType.GRASS
+		elif dirt_hits > 0:
+			_surface_type = SurfaceType.DIRT
+		else:
+			_surface_type = SurfaceType.ROAD
 		if _grounded_count == 4 and _ground_normal.dot(Vector3.UP) >= tuning.safe_surface_dot:
 			_last_safe_transform = global_transform
 	else:
@@ -525,8 +559,26 @@ func _apply_drive_and_grip(delta: float) -> void:
 	var forward_speed: float = linear_velocity.dot(forward)
 	var lateral_speed: float = linear_velocity.dot(right)
 
-	var current_max_speed: float = tuning.max_speed + _boost_speed_bonus
-	var accel_mult: float = tuning.boost_acceleration_multiplier if is_boosting() else 1.0
+	var surface_speed_mult: float = 1.0
+	var surface_accel_mult: float = 1.0
+	var surface_grip_mult: float = 1.0
+	if not tuning.ignore_offroad_slowdown and not is_boosting():
+		match _surface_type:
+			SurfaceType.DIRT:
+				surface_speed_mult = tuning.dirt_speed_multiplier
+				surface_accel_mult = tuning.offroad_accel_multiplier
+				surface_grip_mult = tuning.offroad_grip_multiplier
+			SurfaceType.GRASS:
+				surface_speed_mult = tuning.grass_speed_multiplier
+				surface_accel_mult = tuning.offroad_accel_multiplier
+				surface_grip_mult = tuning.offroad_grip_multiplier
+			SurfaceType.SAND:
+				surface_speed_mult = tuning.sand_speed_multiplier
+				surface_accel_mult = tuning.offroad_accel_multiplier
+				surface_grip_mult = tuning.offroad_grip_multiplier
+
+	var current_max_speed: float = tuning.max_speed * surface_speed_mult + _boost_speed_bonus
+	var accel_mult: float = (tuning.boost_acceleration_multiplier if is_boosting() else 1.0) * surface_accel_mult
 	var effective_throttle: float = 1.0 if is_boosting() else _throttle_input
 
 	if _brake_input > 0.0:
@@ -535,16 +587,21 @@ func _apply_drive_and_grip(delta: float) -> void:
 		elif forward_speed > -tuning.reverse_max_speed:
 			apply_central_force(-forward * tuning.reverse_acceleration * _brake_input * mass)
 	elif effective_throttle > 0.0:
-		var speed_ratio: float = clampf(forward_speed / current_max_speed, 0.0, 1.0)
-		var accel: float = tuning.acceleration * accel_mult * effective_throttle * (1.0 - speed_ratio * 0.85)
-		if forward_speed < current_max_speed:
-			apply_central_force(forward * accel * mass)
+		if forward_speed > current_max_speed and surface_speed_mult < 1.0 and delta > 0.0:
+			var excess: float = forward_speed - current_max_speed
+			var slow_dv: float = -minf(excess, excess * 3.5 * delta)
+			apply_central_force(forward * (slow_dv / delta) * mass)
+		else:
+			var speed_ratio: float = clampf(forward_speed / maxf(current_max_speed, 1.0), 0.0, 1.0)
+			var accel: float = tuning.acceleration * accel_mult * effective_throttle * (1.0 - speed_ratio * 0.85)
+			if forward_speed < current_max_speed:
+				apply_central_force(forward * accel * mass)
 	else:
 		var drag_dv: float = clampf(-forward_speed * tuning.coast_drag * delta, -absf(forward_speed), absf(forward_speed))
 		if delta > 0.0:
 			apply_central_force(forward * (drag_dv / delta) * mass)
 
-	var grip: float = tuning.drift_lateral_grip if _drifting else tuning.lateral_grip
+	var grip: float = (tuning.drift_lateral_grip if _drifting else tuning.lateral_grip) * surface_grip_mult
 	var lateral_dv: float = clampf(-lateral_speed * grip * delta, -absf(lateral_speed), absf(lateral_speed))
 	if delta > 0.0:
 		apply_central_force(right * (lateral_dv / delta) * mass)
@@ -686,3 +743,19 @@ func _update_visuals(delta: float) -> void:
 		_drift_glow_mat.emission_energy_multiplier = 2.0 + float(_drift_level) * 0.5
 	else:
 		_drift_glow_mesh.visible = false
+
+
+func _classify_surface(collider: Object, hit_point: Vector3) -> SurfaceType:
+	if collider == null:
+		return SurfaceType.ROAD
+	if collider is Node:
+		var n: Node = collider as Node
+		if n.is_in_group("surface_sand"):
+			return SurfaceType.SAND
+		if n.is_in_group("surface_grass"):
+			return SurfaceType.GRASS
+		if n.is_in_group("surface_dirt") or n.name == "ShortcutCollision":
+			return SurfaceType.DIRT
+		if n.get_class() == "Terrain3D":
+			return SurfaceType.SAND if hit_point.y < 0.25 else SurfaceType.GRASS
+	return SurfaceType.ROAD

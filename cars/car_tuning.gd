@@ -82,6 +82,16 @@ extends Resource
 @export var steam_charge_time: float = 0.0
 @export var steam_boost_duration: float = 0.0
 @export var steam_boost_speed_bonus: float = 0.0
+@export var ignore_offroad_slowdown: bool = false
+@export var contact_speed_loss_multiplier: float = 1.0
+@export var auto_hop_hazards: bool = false
+
+@export_group("Off-Road")
+@export var dirt_speed_multiplier: float = 0.86
+@export var grass_speed_multiplier: float = 0.62
+@export var sand_speed_multiplier: float = 0.55
+@export var offroad_accel_multiplier: float = 0.72
+@export var offroad_grip_multiplier: float = 0.84
 
 @export_group("Reset")
 @export var safe_surface_dot: float = 0.85

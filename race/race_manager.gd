@@ -168,7 +168,8 @@ func _physics_process(delta: float) -> void:
 		var pr: RacerState = _racers[0]
 		var kmh: int = roundi(absf(pr.car.get_forward_speed()) * 3.6)
 		var wrong_way: bool = false if player_finished else _is_car_wrong_way(pr.car)
-		_hud.update_race_hud(pr.position, _racers.size(), pr.lap, config.total_laps, race_time, kmh, wrong_way)
+		var display_time: float = pr.finish_time if pr.finished else race_time
+		_hud.update_race_hud(pr.position, _racers.size(), pr.lap, config.total_laps, display_time, kmh, wrong_way)
 		if player_finished:
 			_hud.show_results(get_standings_for_hud())
 
