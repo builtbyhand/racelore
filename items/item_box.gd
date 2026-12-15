@@ -5,6 +5,7 @@ var respawn_time: float = 4.0
 var _respawn_timer: float = 0.0
 var _mesh: MeshInstance3D
 var _inner_mesh: MeshInstance3D
+var _q_label: Label3D
 var _rng := RandomNumberGenerator.new()
 
 
@@ -12,34 +13,46 @@ func _ready() -> void:
 	_rng.randomize()
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.8, 1.8, 1.8)
+	box.size = Vector3(1.85, 1.85, 1.85)
 	cs.shape = box
 	add_child(cs)
 
 	_mesh = MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(1.35, 1.35, 1.35)
+	bm.size = Vector3(1.15, 1.15, 1.15)
 	_mesh.mesh = bm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.20, 0.88, 1.0, 0.72)
+	mat.albedo_color = Color(0.20, 0.88, 1.0, 0.58)
 	mat.emission_enabled = true
 	mat.emission = Color(0.20, 0.82, 1.0)
-	mat.emission_energy_multiplier = 1.6
+	mat.emission_energy_multiplier = 1.4
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mesh.material_override = mat
 	add_child(_mesh)
 
 	_inner_mesh = MeshInstance3D.new()
 	var im := BoxMesh.new()
-	im.size = Vector3(0.7, 0.7, 0.7)
+	im.size = Vector3(0.58, 0.58, 0.58)
 	_inner_mesh.mesh = im
 	var imat := StandardMaterial3D.new()
-	imat.albedo_color = Color(1.0, 0.90, 0.22)
+	imat.albedo_color = Color(1.0, 0.90, 0.22, 0.35)
 	imat.emission_enabled = true
 	imat.emission = Color(1.0, 0.85, 0.15)
-	imat.emission_energy_multiplier = 2.0
+	imat.emission_energy_multiplier = 1.2
+	imat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_inner_mesh.material_override = imat
 	add_child(_inner_mesh)
+
+	_q_label = Label3D.new()
+	_q_label.text = "?"
+	_q_label.font_size = 96
+	_q_label.pixel_size = 0.011
+	_q_label.modulate = Color(1.0, 0.94, 0.20)
+	_q_label.outline_modulate = Color(0.08, 0.08, 0.12)
+	_q_label.outline_size = 14
+	_q_label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_q_label.no_depth_test = false
+	add_child(_q_label)
 
 	body_entered.connect(_on_body_entered)
 
@@ -50,13 +63,16 @@ func _physics_process(delta: float) -> void:
 		if _respawn_timer <= 0.0:
 			_set_active(true)
 		return
+	var bob_y: float = sin(Time.get_ticks_msec() * 0.004 + global_position.x) * 0.16
 	if _mesh != null:
 		_mesh.rotate_y(1.8 * delta)
-		_mesh.position.y = sin(Time.get_ticks_msec() * 0.004 + global_position.x) * 0.18
+		_mesh.position.y = bob_y
 	if _inner_mesh != null:
 		_inner_mesh.rotate_y(-2.4 * delta)
 		_inner_mesh.rotate_x(1.2 * delta)
-		_inner_mesh.position.y = _mesh.position.y
+		_inner_mesh.position.y = bob_y
+	if _q_label != null:
+		_q_label.position.y = bob_y
 
 
 func _set_active(active: bool) -> void:
@@ -65,6 +81,8 @@ func _set_active(active: bool) -> void:
 		_mesh.visible = active
 	if _inner_mesh != null:
 		_inner_mesh.visible = active
+	if _q_label != null:
+		_q_label.visible = active
 
 
 func _on_body_entered(body: Node3D) -> void:
