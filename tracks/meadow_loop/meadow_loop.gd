@@ -161,9 +161,24 @@ func _take_race_screenshot_and_quit(mode: String) -> void:
 			get_viewport().get_texture().get_image().save_png("screenshots/race_pack.png")
 		"results":
 			if _race_manager != null:
-				_race_manager._finish_race_for_player()
-			for _i: int in 8:
-				await get_tree().process_frame
+				_race_manager.skip_countdown = true
+				_race_manager.restart_race()
+				_race_manager.race_time = 214.5
+				var racers: Array[RacerState] = _race_manager.get_racers()
+				for idx: int in racers.size():
+					var rs: RacerState = racers[idx]
+					rs.lap = 3
+					rs.next_cp = 7
+					rs.car.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0 + (-2.5 if idx % 2 == 0 else 2.5), 2.02, 76.0 + float(idx) * 3.5))
+					rs.car.linear_velocity = Vector3(0.0, 0.0, -28.0)
+					rs.car.reset_physics_interpolation()
+					if rs.ai != null:
+						rs.ai.snap_to_nearest_sample()
+						rs.ai.set_current_lap(3)
+						rs.ai.active = true
+				_car.use_player_input = false
+				for _f: int in 90:
+					await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png("screenshots/race_results.png")
 	get_tree().quit()
 
