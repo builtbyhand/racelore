@@ -1257,13 +1257,26 @@ func _test_phase6_abilities_quirks_items() -> void:
 	_assert_true(not car_b.is_low_gravity(), "Zuzu Low Gravity effect must time out")
 	ab_a.reset_state()
 
-	# Rook Snatch
+	# Rook Snatch: must NOT steal from behind or out-of-range, MUST steal from ahead in range
 	car_a.set_driver_profile(load("res://drivers/rook/rook_profile.tres") as DriverProfile)
+	car_a.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, 0.0))
+	car_b.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, 15.0)) # behind car_a
 	it_b.give_item(ItemOddsTable.ITEM_ROCKET)
 	it_a.reset_state()
+	ab_a.reset_state()
+	await _step_frames(2)
+	ab_a.try_activate()
+	_assert_true(not it_a.has_item() and it_b.held_item == ItemOddsTable.ITEM_ROCKET, "Rook Snatch must not steal from rival behind")
+	ab_a.reset_state()
+	car_b.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, -70.0)) # out of range
+	await _step_frames(2)
+	ab_a.try_activate()
+	_assert_true(not it_a.has_item() and it_b.held_item == ItemOddsTable.ITEM_ROCKET, "Rook Snatch must not steal out of range")
+	ab_a.reset_state()
+	car_b.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, -18.0)) # ahead in range
 	await _step_frames(2)
 	_assert_true(ab_a.try_activate(), "Rook Snatch should activate")
-	_assert_true(it_a.held_item == ItemOddsTable.ITEM_ROCKET and not it_b.has_item(), "Rook Snatch should steal rival's held item")
+	_assert_true(it_a.held_item == ItemOddsTable.ITEM_ROCKET and not it_b.has_item(), "Rook Snatch should steal rival's held item ahead in range")
 
 	# Tansy Spike Shield blocking rocket & spinning attacker
 	car_b.set_driver_profile(load("res://drivers/tansy/tansy_profile.tres") as DriverProfile)

@@ -298,15 +298,6 @@ func _activate_rook_snatch() -> void:
 			best_dist = dist
 			best_target = other
 
-	if best_target == null:
-		for other: Car in all_cars:
-			if other == car or not is_instance_valid(other):
-				continue
-			var other_items: Node = other.get_node_or_null("ItemController")
-			if other_items != null and other_items.has_method("has_item") and bool(other_items.call("has_item")):
-				best_target = other
-				break
-
 	if best_target != null and my_items != null:
 		var other_items: Node = best_target.get_node_or_null("ItemController")
 		var stolen_id: String = str(other_items.call("steal_item"))
