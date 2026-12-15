@@ -239,8 +239,8 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 		var cs: float = rng.randf_range(2.2, 4.2)
 		cloud_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * cs), Vector3(cx, cy, cz)))
 
-	_add_prop_multimesh_chunked(parent, "OakTrees", OAK_SCENE, oak_xforms, outline_mat, false, 240.0, false)
-	_add_prop_multimesh_chunked(parent, "PineTrees", PINE_SCENE, pine_xforms, outline_mat, false, 240.0, false)
+	_add_prop_multimesh_chunked(parent, "OakTrees", OAK_SCENE, oak_xforms, outline_mat, false, 440.0, false)
+	_add_prop_multimesh_chunked(parent, "PineTrees", PINE_SCENE, pine_xforms, outline_mat, false, 440.0, false)
 	_add_prop_multimesh_chunked(parent, "MeadowBushes", BUSH_SCENE, bush_xforms, outline_mat, false, 120.0, false)
 	_add_prop_multimesh_chunked(parent, "MeadowFlowers", FLOWER_SCENE, flower_xforms, outline_mat, false, 75.0, false)
 	_add_prop_multimesh_chunked(parent, "GrassTufts", GRASS_SCENE, grass_xforms, outline_mat, false, 75.0, false)
