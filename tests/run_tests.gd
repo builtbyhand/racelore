@@ -864,33 +864,47 @@ func _test_meadow_loop_jump_and_shortcut() -> void:
 	car.use_player_input = false
 	await _step_frames(5)
 
-	# 1. Test Jump over River Gap (spawn on jump approach sample)
+	# 1. Test Jump over River Gap for ALL SIX CARS at normal speed
 	var road_samples: Array[Transform3D] = track.get_road_samples()
 	var jump_spawn := Transform3D(Basis(Vector3.UP, PI), Vector3(285.0, 7.2, -16.0))
 	for xf: Transform3D in road_samples:
 		if xf.origin.x > 250.0 and xf.origin.z >= -24.0 and xf.origin.z <= -14.0:
 			jump_spawn = Transform3D(xf.basis, xf.origin + Vector3.UP * 0.15)
 			break
-	car.global_transform = jump_spawn
-	car.linear_velocity = -jump_spawn.basis.z * 24.0
+	for car_idx: int in 6:
+		track.switch_car(car_idx)
+		await _step_frames(2)
+		car.global_transform = jump_spawn
+		car.linear_velocity = -jump_spawn.basis.z * 22.0
+		car.angular_velocity = Vector3.ZERO
+		car.reset_physics_interpolation()
+		var max_y_over_gap: float = 0.0
+		var min_y_over_gap: float = 999.0
+		var landed_after_gap: bool = false
+		for _f: int in 260:
+			car.set_controls(1.0, 0.0, 0.0, false)
+			await physics_frame
+			var p: Vector3 = car.global_position
+			if p.z >= 26.0 and p.z <= 42.0:
+				max_y_over_gap = maxf(max_y_over_gap, p.y)
+				min_y_over_gap = minf(min_y_over_gap, p.y)
+			if p.z > 46.0 and p.y >= 5.5 and p.y < 8.5:
+				landed_after_gap = true
+				break
+		var cname: String = car.tuning.display_name if car.tuning != null else str(car_idx)
+		_assert_true(max_y_over_gap > 10.6, "%s should launch above ramp lip over river gap (max_y=%.2f)" % [cname, max_y_over_gap])
+		_assert_true(min_y_over_gap > 5.0, "%s should clear river gap without falling (min_y=%.2f)" % [cname, min_y_over_gap])
+		_assert_true(landed_after_gap, "%s should land safely on deck after river jump" % cname)
+
+	# 1b. Test River Respawn Trigger before ramp
+	track.switch_car(0)
+	await _step_frames(2)
+	car.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(285.0, 0.4, 34.0))
+	car.linear_velocity = Vector3.ZERO
 	car.angular_velocity = Vector3.ZERO
 	car.reset_physics_interpolation()
-	var max_y_over_gap: float = 0.0
-	var min_y_over_gap: float = 999.0
-	var landed_after_gap: bool = false
-	for _f: int in 260:
-		car.set_controls(1.0, 0.0, 0.0, false)
-		await physics_frame
-		var p: Vector3 = car.global_position
-		if p.z >= 24.0 and p.z <= 46.0:
-			max_y_over_gap = maxf(max_y_over_gap, p.y)
-			min_y_over_gap = minf(min_y_over_gap, p.y)
-		if p.z > 50.0 and p.y >= 5.5 and p.y < 8.5:
-			landed_after_gap = true
-			break
-	_assert_true(max_y_over_gap > 10.6, "car should launch above ramp lip over river gap (max_y=%.2f)" % max_y_over_gap)
-	_assert_true(min_y_over_gap > 5.0, "car should clear river gap without falling (min_y=%.2f)" % min_y_over_gap)
-	_assert_true(landed_after_gap, "car should land safely on deck after river jump")
+	await _step_frames(10)
+	_assert_true(car.global_position.z < -40.0, "car falling into river should respawn before ramp (z=%.1f)" % car.global_position.z)
 
 	# 2. Test Dirt Shortcut vs Main Road SE Bulge Time Savings (2..4s)
 	var sc_samples: Array[Transform3D] = track.get_shortcut_samples()
