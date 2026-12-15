@@ -60,7 +60,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _set_active(active: bool) -> void:
-	monitoring = active
+	set_deferred("monitoring", active)
 	if _mesh != null:
 		_mesh.visible = active
 	if _inner_mesh != null:
