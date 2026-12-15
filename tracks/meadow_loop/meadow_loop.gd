@@ -81,7 +81,7 @@ func _ready() -> void:
 	for arg: String in user_args:
 		if arg.begins_with("--cam="):
 			is_preview_cam = true
-		elif arg == "--drive" or arg == "--profile-fps":
+		elif arg == "--drive":
 			is_preview_cam = true
 
 	if not is_preview_cam and not ("--no-race" in user_args) and not has_meta("no_race"):
@@ -329,6 +329,10 @@ func _profile_fps_around_lap() -> void:
 	var cam: Camera3D = $ChaseCamera as Camera3D
 	if cam != null:
 		cam.set_process(false)
+	if _race_manager != null:
+		_race_manager.skip_countdown = true
+		_race_manager.all_ai_mode = true
+		_race_manager.restart_race()
 	for pt: Array in pts:
 		if cam != null:
 			cam.global_position = pt[1] as Vector3
