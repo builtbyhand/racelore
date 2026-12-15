@@ -49,6 +49,7 @@ func snap_to_nearest_sample() -> void:
 	_on_shortcut = false
 	_stuck_timer = 0.0
 	_reverse_timer = 0.0
+	_ai_action_cd = 5.0
 
 
 func set_current_lap(lap: int) -> void:

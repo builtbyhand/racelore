@@ -87,7 +87,7 @@ extends Resource
 @export var auto_hop_hazards: bool = false
 
 @export_group("Off-Road")
-@export var dirt_speed_multiplier: float = 0.86
+@export var dirt_speed_multiplier: float = 0.96
 @export var grass_speed_multiplier: float = 0.62
 @export var sand_speed_multiplier: float = 0.55
 @export var offroad_accel_multiplier: float = 0.72

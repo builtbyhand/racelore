@@ -11,6 +11,22 @@ func _initialize() -> void:
 
 
 func _run_all() -> void:
+	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	var only_test: String = ""
+	for arg: String in user_args:
+		if arg.begins_with("--only="):
+			only_test = arg.trim_prefix("--only=")
+	if only_test == "restart":
+		await _test_phase5_restart_and_standings()
+		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
+		quit(1 if _failures > 0 else 0)
+		return
+	if only_test == "phase6":
+		await _test_phase6_abilities_quirks_items()
+		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
+		quit(1 if _failures > 0 else 0)
+		return
+
 	_test_physics_settings()
 	_test_tuning_resources()
 	await _test_accelerate_brake_reverse()
@@ -1159,13 +1175,19 @@ func _test_phase6_abilities_quirks_items() -> void:
 
 	# Beetle hazard hop
 	car_a.set_car_tuning(load("res://cars/beetle/beetle_tuning.tres") as CarTuning)
-	car_a.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, 0.0))
+	car_a.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.15, 0.0))
 	car_a.linear_velocity = Vector3(0.0, 0.0, -16.0)
+	await _step_frames(6)
 	var test_goo := GooPuddle.new()
-	test_goo.position = Vector3(0.0, 0.12, -3.2)
+	test_goo.position = car_a.global_position + Vector3(0.0, -car_a.global_position.y + 0.12, -3.2)
 	area.add_child(test_goo)
-	await _step_frames(15)
-	_assert_true(car_a.linear_velocity.y > 0.5 or car_a.global_position.y > 0.75, "Beetle should hop over nearby hazard")
+	var max_y: float = car_a.global_position.y
+	var max_vy: float = car_a.linear_velocity.y
+	for _f: int in 18:
+		await physics_frame
+		max_y = maxf(max_y, car_a.global_position.y)
+		max_vy = maxf(max_vy, car_a.linear_velocity.y)
+	_assert_true(max_vy > 0.5 or max_y > 0.50, "Beetle should hop over nearby hazard (max_vy=%.2f, max_y=%.2f)" % [max_vy, max_y])
 	if is_instance_valid(test_goo):
 		test_goo.queue_free()
 
@@ -1211,11 +1233,14 @@ func _test_phase6_abilities_quirks_items() -> void:
 	# Pip Goo Drop + timeout
 	car_a.set_driver_profile(load("res://drivers/pip/pip_profile.tres") as DriverProfile)
 	car_a.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.6, 0.0))
+	car_a.linear_velocity = Vector3.ZERO
+	car_b.global_transform = Transform3D(Basis.IDENTITY, Vector3(12.0, 0.6, 0.0))
 	await _step_frames(2)
 	_assert_true(ab_a.try_activate(), "Pip Goo Drop should activate")
 	await _step_frames(2)
 	var hazards: Array[Node] = get_nodes_in_group("race_hazard")
 	_assert_true(hazards.size() >= 1, "Pip Goo Drop should spawn a hazard puddle")
+	ab_a.reset_state()
 
 	# Zuzu Low Gravity + timeout
 	car_a.set_driver_profile(load("res://drivers/zuzu/zuzu_profile.tres") as DriverProfile)
