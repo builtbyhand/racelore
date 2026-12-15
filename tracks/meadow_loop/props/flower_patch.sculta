@@ -1,0 +1,19 @@
+# Cartoon Flower Patch (Z-up, base at z=0)
+
+stems = cyl(0.05, 0.45, segs=6, at=(-0.4, 0.1, 0.22))
+  | add(cyl(0.05, 0.52, segs=6, at=(0.35, -0.2, 0.26)))
+  | add(cyl(0.05, 0.40, segs=6, at=(0.05, 0.42, 0.20)))
+  | mat("stem_green", color=(0.20, 0.58, 0.20), roughness=0.75)
+  | smooth(40)
+
+bloom_yellow = sphere(0.24, segs=8) | scale(1.0, 1.0, 0.45) | move(-0.4, 0.1, 0.48)
+  | mat("flower_yellow", color=(0.98, 0.84, 0.18), roughness=0.5)
+  | smooth(45)
+
+bloom_pink = sphere(0.26, segs=8) | scale(1.0, 1.0, 0.45) | move(0.35, -0.2, 0.55)
+  | mat("flower_pink", color=(0.98, 0.42, 0.62), roughness=0.5)
+  | smooth(45)
+
+bloom_white = sphere(0.22, segs=8) | scale(1.0, 1.0, 0.45) | move(0.05, 0.42, 0.44)
+  | mat("flower_white", color=(0.98, 0.98, 0.94), roughness=0.5)
+  | smooth(45)

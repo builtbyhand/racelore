@@ -1,0 +1,14 @@
+# Cartoon Leafy Bush (Z-up, base at z=0)
+
+main_foliage = sphere(1.05, segs=12, at=(0, 0, 0.85))
+  | add(sphere(0.80, segs=10, at=(-0.75, 0.2, 0.65)))
+  | add(sphere(0.82, segs=10, at=(0.75, -0.15, 0.68)))
+  | add(sphere(0.72, segs=10, at=(0.1, 0.65, 0.72)))
+  | mat("bush_green", color=(0.22, 0.64, 0.24), roughness=0.75)
+  | smooth(55)
+
+berries = sphere(0.14, segs=8, at=(-0.5, -0.7, 0.95))
+  | add(sphere(0.14, segs=8, at=(0.45, -0.75, 1.05)))
+  | add(sphere(0.14, segs=8, at=(0.1, -0.88, 0.65)))
+  | mat("berry_red", color=(0.92, 0.24, 0.22), roughness=0.45)
+  | smooth(55)

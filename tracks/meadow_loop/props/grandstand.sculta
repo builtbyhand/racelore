@@ -1,4 +1,8 @@
-# Cartoon Spectator Grandstand (16m wide along X, Z-up, facing -Y, base at z=0)
+# Cartoon Spectator Grandstand (16m wide along X, Z-up, facing -Y, grounded foundation z=-2.0..0)
+
+foundation = box(16.4, 6.8, 2.0, at=(0, 0, -1.0))
+  | mat("stone_base", color=(0.52, 0.54, 0.56), roughness=0.85)
+  | smooth(35)
 
 deck_base = box(16.0, 6.4, 1.4, at=(0, 0, 0.7)) | bevel(all, 0.1, segs=1)
   | add(box(16.0, 4.4, 1.4, at=(0, 1.0, 2.1)) | bevel(all, 0.1, segs=1))
@@ -12,11 +16,41 @@ seats_blue = box(15.2, 1.2, 0.35, at=(0, -2.0, 1.55))
   | mat("stand_blue", color=(0.20, 0.50, 0.86), roughness=0.5)
   | smooth(45)
 
-roof_posts = cyl(0.22, 6.6, segs=12, at=(-7.4, 2.8, 3.3))
-  | add(cyl(0.22, 6.6, segs=12, at=(7.4, 2.8, 3.3)))
+crowd_red = [
+  cyl(0.28, 0.65, segs=10, at=(-6.0 + i * 3.0, -2.0, 2.05))
+  | add(sphere(0.24, segs=10, at=(-6.0 + i * 3.0, -2.0, 2.58)))
+  | add(cyl(0.09, 0.55, segs=8, at=(-6.25 + i * 3.0, -2.05, 2.68), rot=(0, -25, 0)))
+  | add(cyl(0.09, 0.55, segs=8, at=(-5.75 + i * 3.0, -2.05, 2.68), rot=(0, 25, 0)))
+  for i in range(5)
+]
+  | mat("crowd_red", color=(0.94, 0.28, 0.24), roughness=0.55)
+  | smooth(45)
+
+crowd_gold = [
+  cyl(0.28, 0.65, segs=10, at=(-4.8 + i * 3.0, 0.0, 3.45))
+  | add(sphere(0.24, segs=10, at=(-4.8 + i * 3.0, 0.0, 3.98)))
+  | add(cyl(0.09, 0.55, segs=8, at=(-5.05 + i * 3.0, -0.05, 4.08), rot=(0, -30, 0)))
+  | add(cyl(0.09, 0.55, segs=8, at=(-4.55 + i * 3.0, -0.05, 4.08), rot=(0, 30, 0)))
+  for i in range(4)
+]
+  | mat("crowd_gold", color=(0.96, 0.78, 0.20), roughness=0.55)
+  | smooth(45)
+
+crowd_teal = [
+  cyl(0.28, 0.65, segs=10, at=(-5.5 + i * 2.8, 2.0, 4.85))
+  | add(sphere(0.24, segs=10, at=(-5.5 + i * 2.8, 2.0, 5.38)))
+  | add(cyl(0.09, 0.55, segs=8, at=(-5.75 + i * 2.8, 1.95, 5.48), rot=(0, -25, 0)))
+  | add(cyl(0.09, 0.55, segs=8, at=(-5.25 + i * 2.8, 1.95, 5.48), rot=(0, 25, 0)))
+  for i in range(5)
+]
+  | mat("crowd_teal", color=(0.20, 0.80, 0.68), roughness=0.55)
+  | smooth(45)
+
+roof_posts = cyl(0.22, 7.0, segs=12, at=(-7.4, 2.8, 3.5))
+  | add(cyl(0.22, 7.0, segs=12, at=(7.4, 2.8, 3.5)))
   | mat("steel", color=(0.74, 0.78, 0.82), metallic=0.5, roughness=0.35)
   | smooth(55)
 
-awning = box(16.6, 6.8, 0.45, at=(0, 0.4, 6.8), rot=(10, 0, 0)) | bevel(all, 0.08, segs=1)
+awning = box(16.6, 6.8, 0.45, at=(0, 0.4, 7.1), rot=(10, 0, 0)) | bevel(all, 0.08, segs=1)
   | mat("awning_red", color=(0.90, 0.22, 0.18), roughness=0.5)
   | smooth(45)
