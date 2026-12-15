@@ -129,6 +129,9 @@ func _warm_up_shaders_and_start(user_args: PackedStringArray) -> void:
 	if "--phase6-shots" in user_args:
 		_take_phase6_screenshots_and_quit()
 		return
+	if "--phase7-shots" in user_args:
+		_take_phase7_screenshots_and_quit()
+		return
 	for arg: String in user_args:
 		if arg.begins_with("--race-shot="):
 			_take_race_screenshot_and_quit(arg.trim_prefix("--race-shot="))
@@ -295,6 +298,164 @@ func _take_phase6_screenshots_and_quit() -> void:
 	for _f: int in 8:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png("screenshots/hud_items.png")
+	get_tree().quit()
+
+
+func _take_phase7_screenshots_and_quit() -> void:
+	if _race_manager == null:
+		get_tree().quit()
+		return
+	_race_manager.skip_countdown = true
+	_race_manager.restart_race()
+	var racers: Array[RacerState] = _race_manager.get_racers()
+	var pcar: Car = racers[0].car
+	var rival: Car = racers[1].car
+	pcar.use_player_input = false
+	for rs: RacerState in racers:
+		if rs.ai != null:
+			rs.ai.active = false
+		rs.car.freeze = false
+	var cam: ChaseCamera = $ChaseCamera as ChaseCamera
+	var ab: AbilityController = pcar.get_node_or_null("AbilityController") as AbilityController
+	var it: ItemController = pcar.get_node_or_null("ItemController") as ItemController
+
+	# 1. Drift smoke + skid marks
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 85.0))
+	pcar.linear_velocity = Vector3(0.0, 0.0, -24.0)
+	pcar.reset_physics_interpolation()
+	if cam != null:
+		cam.snap_to_target()
+	for _f: int in 26:
+		pcar.set_controls(1.0, 0.0, 1.0, true)
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/fx_drift_smoke.png")
+
+	# 2. Drift sparks (level 2/3 orange/purple)
+	for _f: int in 65:
+		pcar.set_controls(1.0, 0.0, 1.0, true)
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/fx_drift_sparks.png")
+
+	# 3. Boost flames + speed lines
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 85.0))
+	pcar.linear_velocity = Vector3(0.0, 0.0, -32.0)
+	pcar.reset_physics_interpolation()
+	pcar.apply_boost(2.0, 14.0)
+	if cam != null:
+		cam.snap_to_target()
+	for _f: int in 14:
+		pcar.set_controls(1.0, 0.0, 0.0, false)
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/fx_boost.png")
+
+	# 4. Off-road grass spray
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-252.0, 2.5, 70.0))
+	pcar.linear_velocity = Vector3(0.0, 0.0, -18.0)
+	pcar.reset_physics_interpolation()
+	if cam != null:
+		cam.snap_to_target()
+	for _f: int in 25:
+		pcar.set_controls(1.0, 0.0, 0.0, false)
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/fx_offroad.png")
+
+	# 5. Landing dust
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 4.6, 85.0))
+	pcar.linear_velocity = Vector3(0.0, -4.0, -18.0)
+	pcar.reset_physics_interpolation()
+	if cam != null:
+		cam.snap_to_target()
+	for _f: int in 18:
+		pcar.set_controls(1.0, 0.0, 0.0, false)
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/fx_landing.png")
+
+	# 6. Teapot steam
+	pcar.set_car_tuning(load("res://cars/teapot/teapot_tuning.tres") as CarTuning)
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 85.0))
+	pcar.linear_velocity = Vector3(0.0, 0.0, -28.0)
+	pcar.reset_physics_interpolation()
+	if cam != null:
+		cam.snap_to_target()
+	for _f: int in 70:
+		pcar.set_controls(1.0, 0.0, 0.0, false)
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/fx_teapot_steam.png")
+	pcar.set_car_tuning(load("res://cars/buggy/buggy_tuning.tres") as CarTuning)
+
+	# 7. Rocket explosion (Effekseer)
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 85.0))
+	pcar.linear_velocity = Vector3(0.0, 0.0, -20.0)
+	pcar.reset_physics_interpolation()
+	rival.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 73.0))
+	rival.linear_velocity = Vector3(0.0, 0.0, -14.0)
+	rival.reset_physics_interpolation()
+	if cam != null:
+		cam.snap_to_target()
+	if it != null:
+		it.reset_state()
+		it.give_item(ItemOddsTable.ITEM_ROCKET)
+		it.try_use_item()
+	for _f: int in 10:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/fx_rocket_hit.png")
+
+	# 8. Pip Goo Splash (Effekseer + puddle)
+	pcar.set_driver_profile(load("res://drivers/pip/pip_profile.tres") as DriverProfile)
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 85.0))
+	pcar.linear_velocity = Vector3(0.0, 0.0, -18.0)
+	pcar.reset_physics_interpolation()
+	if ab != null:
+		ab.reset_state()
+		ab.data = pcar.driver_profile.ability_data
+		ab.try_activate()
+	if cam != null:
+		cam.set_process(false)
+		cam.global_position = pcar.global_position + Vector3(5.5, 3.2, 6.0)
+		cam.look_at(pcar.global_position + Vector3(0.0, 0.4, 2.5), Vector3.UP)
+	for _f: int in 8:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/fx_goo.png")
+
+	# 9. Brom Bulldoze shockwave (Effekseer)
+	if cam != null:
+		cam.set_process(true)
+	pcar.set_driver_profile(load("res://drivers/brom/brom_profile.tres") as DriverProfile)
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 85.0))
+	pcar.linear_velocity = Vector3(0.0, 0.0, -24.0)
+	pcar.reset_physics_interpolation()
+	rival.global_transform = Transform3D(Basis.IDENTITY, Vector3(-278.5, 2.02, 83.0))
+	rival.linear_velocity = Vector3(0.0, 0.0, -20.0)
+	rival.reset_physics_interpolation()
+	if cam != null:
+		cam.snap_to_target()
+	if ab != null:
+		ab.reset_state()
+		ab.data = pcar.driver_profile.ability_data
+		ab.try_activate()
+	for _f: int in 8:
+		pcar.set_controls(1.0, 0.0, 0.0, false)
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/fx_bulldoze.png")
+
+	# 10. 8 cars boosting at once + FPS visible
+	_show_debug_fps = true
+	if _hud_label != null:
+		_hud_label.visible = true
+	for idx: int in racers.size():
+		var rc: Car = racers[idx].car
+		rc.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0 + (-3.0 if idx % 2 == 0 else 3.0), 2.02, 82.0 - float(idx) * 3.5))
+		rc.linear_velocity = Vector3(0.0, 0.0, -34.0)
+		rc.reset_physics_interpolation()
+		rc.apply_boost(3.0, 14.0)
+	if cam != null:
+		cam.snap_to_target()
+	for _f: int in 60:
+		for rs: RacerState in racers:
+			rs.car.set_controls(1.0, 0.0, 0.0, false)
+		await get_tree().process_frame
+	print("PACK_BOOST_FPS: %d" % Engine.get_frames_per_second())
+	get_viewport().get_texture().get_image().save_png("screenshots/fx_pack_boost.png")
 	get_tree().quit()
 
 
