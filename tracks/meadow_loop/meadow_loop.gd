@@ -126,6 +126,9 @@ func _warm_up_shaders_and_start(user_args: PackedStringArray) -> void:
 	if "--profile-fps" in user_args:
 		_profile_fps_around_lap()
 		return
+	if "--phase6-shots" in user_args:
+		_take_phase6_screenshots_and_quit()
+		return
 	for arg: String in user_args:
 		if arg.begins_with("--race-shot="):
 			_take_race_screenshot_and_quit(arg.trim_prefix("--race-shot="))
@@ -181,6 +184,117 @@ func _take_race_screenshot_and_quit(mode: String) -> void:
 				for _f: int in 90:
 					await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png("screenshots/race_results.png")
+	get_tree().quit()
+
+
+func _take_phase6_screenshots_and_quit() -> void:
+	if _race_manager == null:
+		get_tree().quit()
+		return
+	_race_manager.skip_countdown = true
+	_race_manager.restart_race()
+	var racers: Array[RacerState] = _race_manager.get_racers()
+	var pcar: Car = racers[0].car
+	var rival: Car = racers[1].car
+	pcar.use_player_input = false
+	for rs: RacerState in racers:
+		if rs.ai != null:
+			rs.ai.active = false
+		rs.car.freeze = false
+	var ab: AbilityController = pcar.get_node_or_null("AbilityController") as AbilityController
+	var it: ItemController = pcar.get_node_or_null("ItemController") as ItemController
+	var it_r: ItemController = rival.get_node_or_null("ItemController") as ItemController
+
+	var shots: Array[Array] = [
+		["res://drivers/nib/nib_profile.tres", "screenshots/ability_nib.png", 10, false],
+		["res://drivers/brom/brom_profile.tres", "screenshots/ability_brom.png", 10, false],
+		["res://drivers/pip/pip_profile.tres", "screenshots/ability_pip.png", 4, true],
+		["res://drivers/zuzu/zuzu_profile.tres", "screenshots/ability_zuzu.png", 12, false],
+		["res://drivers/rook/rook_profile.tres", "screenshots/ability_rook.png", 8, false],
+		["res://drivers/tansy/tansy_profile.tres", "screenshots/ability_tansy.png", 6, false],
+	]
+	var cam: ChaseCamera = $ChaseCamera as ChaseCamera
+	for s: Array in shots:
+		pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 85.0))
+		pcar.linear_velocity = Vector3(0.0, 0.0, -24.0)
+		pcar.reset_physics_interpolation()
+		var rival_z: float = 65.0 if (s[1] as String).ends_with("tansy.png") else 72.0
+		rival.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, rival_z))
+		rival.linear_velocity = Vector3(0.0, 0.0, -22.0)
+		rival.reset_physics_interpolation()
+		pcar.set_driver_profile(load(s[0] as String) as DriverProfile)
+		if it_r != null:
+			it_r.give_item(ItemOddsTable.ITEM_ROCKET)
+		if ab != null:
+			ab.reset_state()
+			ab.data = pcar.driver_profile.ability_data
+			ab.try_activate()
+		if bool(s[3]) and cam != null:
+			cam.set_process(false)
+			cam.global_position = pcar.global_position + Vector3(5.5, 3.2, 6.0)
+			cam.look_at(pcar.global_position + Vector3(0.0, 0.4, 2.5), Vector3.UP)
+		elif cam != null:
+			cam.set_process(true)
+			cam.snap_to_target()
+		for _f: int in int(s[2]):
+			pcar.set_controls(1.0, 0.0, 0.0, false)
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(s[1] as String)
+
+	if cam != null:
+		cam.set_process(true)
+
+	# Item Rocket screenshot (captured mid-flight)
+	if ab != null:
+		ab.reset_state()
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 85.0))
+	pcar.linear_velocity = Vector3(0.0, 0.0, -20.0)
+	pcar.reset_physics_interpolation()
+	rival.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 55.0))
+	rival.linear_velocity = Vector3(0.0, 0.0, -18.0)
+	rival.reset_physics_interpolation()
+	if cam != null:
+		cam.snap_to_target()
+	if it != null:
+		it.reset_state()
+		it.give_item(ItemOddsTable.ITEM_ROCKET)
+		it.try_use_item()
+	for _f: int in 4:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/item_rocket.png")
+
+	# Item Trap screenshot (camera angled to show dropped trap behind car)
+	pcar.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 85.0))
+	pcar.linear_velocity = Vector3(0.0, 0.0, -18.0)
+	pcar.reset_physics_interpolation()
+	if it != null:
+		it.give_item(ItemOddsTable.ITEM_TRAP)
+		it.try_use_item()
+	if cam != null:
+		cam.set_process(false)
+		cam.global_position = pcar.global_position + Vector3(5.0, 3.0, 6.2)
+		cam.look_at(pcar.global_position + Vector3(0.0, 0.4, 2.5), Vector3.UP)
+	for _f: int in 4:
+		pcar.set_controls(1.0, 0.0, 0.0, false)
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/item_trap.png")
+	if cam != null:
+		cam.set_process(true)
+
+	# HUD items + cooldown + item box row screenshot
+	if ab != null and ab.data != null:
+		ab.cooldown_remaining = 6.5
+	if it != null:
+		it.give_item(ItemOddsTable.ITEM_BOOST_CAN)
+	var box_xf: Transform3D = _road.road_samples[int(0.15 * float(_road.road_samples.size()))]
+	pcar.global_transform = Transform3D(box_xf.basis, box_xf.origin + box_xf.basis.z * 16.0 + Vector3.UP * 0.25)
+	pcar.linear_velocity = -box_xf.basis.z * 18.0
+	pcar.reset_physics_interpolation()
+	if cam != null:
+		cam.snap_to_target()
+	for _f: int in 8:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("screenshots/hud_items.png")
 	get_tree().quit()
 
 
