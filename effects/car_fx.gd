@@ -1,11 +1,26 @@
 class_name CarFx
 extends Node3D
 
+const SMOKE_TEX: Texture2D = preload("res://effects/textures/smoke_flipbook.png")
+const SPARK_TEX: Texture2D = preload("res://effects/textures/spark_streak.png")
+const FIRE_NOISE_TEX: Texture2D = preload("res://effects/textures/fire_noise.png")
+const CLUMP_TEX: Texture2D = preload("res://effects/textures/clump_flipbook.png")
+
+const SMOKE_SHADER: Shader = preload("res://shaders/smoke_puff.gdshader")
+const BOOST_FLAME_SHADER: Shader = preload("res://shaders/boost_flame.gdshader")
+const HEAT_DISTORT_SHADER: Shader = preload("res://shaders/heat_distortion.gdshader")
+
 var car: Car = null
 
-var _smoke_l: GPUParticles3D
-var _smoke_r: GPUParticles3D
-var _smoke_mat: StandardMaterial3D
+var _smoke_core_l: GPUParticles3D
+var _smoke_core_r: GPUParticles3D
+var _smoke_outer_l: GPUParticles3D
+var _smoke_outer_r: GPUParticles3D
+var _smoke_core_mat: ShaderMaterial
+var _smoke_outer_mat: ShaderMaterial
+var _smoke_core_proc: ParticleProcessMaterial
+var _smoke_outer_proc: ParticleProcessMaterial
+
 var _sparks_l: GPUParticles3D
 var _sparks_r: GPUParticles3D
 var _spark_mat_l: StandardMaterial3D
@@ -14,12 +29,15 @@ var _spark_proc_l: ParticleProcessMaterial
 var _spark_proc_r: ParticleProcessMaterial
 var _spark_flash: GPUParticles3D
 var _spark_flash_mat: StandardMaterial3D
+var _ground_collider: GPUParticlesCollisionBox3D
+
 var _exhaust: GPUParticles3D
 var _backfire_pop: GPUParticles3D
-var _flame_outer: MeshInstance3D
+var _flame_cone: MeshInstance3D
 var _flame_core: MeshInstance3D
-var _flame_outer_mat: StandardMaterial3D
-var _flame_core_mat: StandardMaterial3D
+var _flame_particles: GPUParticles3D
+var _heat_distort: MeshInstance3D
+
 var _offroad_fx: GPUParticles3D
 var _offroad_mat: StandardMaterial3D
 var _teapot_steam: GPUParticles3D
@@ -29,6 +47,7 @@ var _air_time: float = 0.0
 var _was_boosting: bool = false
 var _prev_drift_level: int = 0
 var _skid_timer: float = 0.0
+var _trail_timer: float = 0.0
 var _flicker_time: float = 0.0
 
 
@@ -38,99 +57,153 @@ func _ready() -> void:
 
 
 func _build_particles() -> void:
-	var smoke_tex: ImageTexture = FxTextures.get_smoke_puff()
-	var spark_tex: ImageTexture = FxTextures.get_spark_streak()
-	var clump_tex: ImageTexture = FxTextures.get_clump()
+	var core_curve := _make_curve_tex([[0.0, 0.45], [0.40, 1.15], [1.0, 1.55]])
+	var outer_curve := _make_curve_tex([[0.0, 0.70], [0.50, 1.65], [1.0, 2.35]])
+	var fade_grad := _make_fade_grad(0.88)
 
-	var smoke_curve := _make_curve_tex([[0.0, 0.45], [0.45, 1.25], [1.0, 1.65]])
-	var fade_grad := _make_fade_grad(0.82)
+	# Local ground collider for realistic spark bounces
+	_ground_collider = GPUParticlesCollisionBox3D.new()
+	_ground_collider.name = "SparkGroundBounce"
+	_ground_collider.size = Vector3(12.0, 0.3, 12.0)
+	_ground_collider.position = Vector3(0.0, -0.15, 0.0)
+	add_child(_ground_collider)
 
-	# 1. Tire smoke: soft rotating billowing puffs with top-lit gradient texture
-	_smoke_mat = _make_billboard_mat(smoke_tex, Color(0.94, 0.94, 0.96, 0.72), false)
-	var smoke_mesh := QuadMesh.new()
-	smoke_mesh.size = Vector2(0.72, 0.72)
-	smoke_mesh.material = _smoke_mat
-	var smoke_proc := _make_proc(Vector3(0.0, 0.35, 1.0), 28.0, 1.6, 3.4, 1.4, 0.65, 1.25)
-	smoke_proc.angular_velocity_min = -110.0
-	smoke_proc.angular_velocity_max = 110.0
-	smoke_proc.scale_curve = smoke_curve
-	smoke_proc.color_ramp = fade_grad
-	_smoke_l = _add_gpu_fx("SmokeL", 10, 0.55, smoke_mesh, smoke_proc, Vector3(-0.78, 0.24, 0.85))
-	_smoke_r = _add_gpu_fx("SmokeR", 10, 0.55, smoke_mesh, smoke_proc, Vector3(0.78, 0.24, 0.85))
+	# 1. Tire smoke: dense core + wispy outer layer (noise flipbook + depth fade + fake directional lighting)
+	_smoke_core_mat = ShaderMaterial.new()
+	_smoke_core_mat.shader = SMOKE_SHADER
+	_smoke_core_mat.set_shader_parameter("smoke_tex", SMOKE_TEX)
+	_smoke_core_mat.set_shader_parameter("tint_color", Color(0.96, 0.96, 0.98, 0.88))
+	_smoke_core_mat.set_shader_parameter("shadow_tint", Color(0.64, 0.68, 0.75, 1.0))
 
-	# 2. Drift sparks: additive stretched streaks with white core + gravity + level-up flash
-	_spark_mat_l = _make_billboard_mat(spark_tex, Color(0.35, 0.78, 1.0), true)
-	_spark_mat_r = _make_billboard_mat(spark_tex, Color(0.35, 0.78, 1.0), true)
+	_smoke_outer_mat = ShaderMaterial.new()
+	_smoke_outer_mat.shader = SMOKE_SHADER
+	_smoke_outer_mat.set_shader_parameter("smoke_tex", SMOKE_TEX)
+	_smoke_outer_mat.set_shader_parameter("tint_color", Color(0.92, 0.94, 0.98, 0.46))
+	_smoke_outer_mat.set_shader_parameter("shadow_tint", Color(0.70, 0.74, 0.80, 1.0))
+
+	var core_mesh := QuadMesh.new()
+	core_mesh.size = Vector2(0.76, 0.76)
+	core_mesh.material = _smoke_core_mat
+	var outer_mesh := QuadMesh.new()
+	outer_mesh.size = Vector2(1.05, 1.05)
+	outer_mesh.material = _smoke_outer_mat
+
+	_smoke_core_proc = _make_proc(Vector3(0.0, 0.25, 1.0), 28.0, 1.8, 3.8, 2.2, 0.7, 1.2)
+	_smoke_core_proc.inherit_velocity_ratio = 0.25
+	_smoke_core_proc.flatness = 0.75
+	_smoke_core_proc.turbulence_enabled = true
+	_smoke_core_proc.turbulence_noise_strength = 1.4
+	_smoke_core_proc.scale_curve = core_curve
+	_smoke_core_proc.color_ramp = fade_grad
+
+	_smoke_outer_proc = _make_proc(Vector3(0.0, 0.35, 1.0), 42.0, 2.2, 4.6, 2.8, 0.85, 1.45)
+	_smoke_outer_proc.inherit_velocity_ratio = 0.22
+	_smoke_outer_proc.flatness = 0.65
+	_smoke_outer_proc.turbulence_enabled = true
+	_smoke_outer_proc.turbulence_noise_strength = 2.0
+	_smoke_outer_proc.scale_curve = outer_curve
+	_smoke_outer_proc.color_ramp = fade_grad
+
+	_smoke_core_l = _add_gpu_fx("SmokeL", 8, 0.60, core_mesh, _smoke_core_proc, Vector3(-0.78, 0.22, 0.85))
+	_smoke_core_r = _add_gpu_fx("SmokeR", 8, 0.60, core_mesh, _smoke_core_proc, Vector3(0.78, 0.22, 0.85))
+	_smoke_outer_l = _add_gpu_fx("SmokeOuterL", 8, 0.75, outer_mesh, _smoke_outer_proc, Vector3(-0.78, 0.26, 0.88))
+	_smoke_outer_r = _add_gpu_fx("SmokeOuterR", 8, 0.75, outer_mesh, _smoke_outer_proc, Vector3(0.78, 0.26, 0.88))
+
+	# 2. Drift sparks: velocity-stretched HDR streaks, white->yellow->orange->red over life, gravity & bounce
+	var spark_grad := GradientTexture1D.new()
+	var sg := Gradient.new()
+	sg.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	sg.add_point(0.28, Color(1.0, 0.94, 0.45, 1.0))
+	sg.add_point(0.65, Color(1.0, 0.55, 0.15, 0.9))
+	sg.set_color(sg.get_point_count() - 1, Color(0.95, 0.18, 0.05, 0.0))
+	spark_grad.gradient = sg
+
+	_spark_mat_l = _make_hdr_spark_mat(SPARK_TEX, Color(0.35, 0.82, 1.0), 3.4)
+	_spark_mat_r = _make_hdr_spark_mat(SPARK_TEX, Color(0.35, 0.82, 1.0), 3.4)
 	var spark_mesh_l := QuadMesh.new()
-	spark_mesh_l.size = Vector2(0.48, 0.20)
+	spark_mesh_l.size = Vector2(0.16, 0.58)
 	spark_mesh_l.material = _spark_mat_l
 	var spark_mesh_r := QuadMesh.new()
-	spark_mesh_r.size = Vector2(0.48, 0.20)
+	spark_mesh_r.size = Vector2(0.16, 0.58)
 	spark_mesh_r.material = _spark_mat_r
-	_spark_proc_l = _make_proc(Vector3(-0.35, 0.45, 1.0), 42.0, 5.0, 9.0, -14.0, 0.65, 1.15)
-	_spark_proc_l.color_ramp = _make_fade_grad(1.0)
-	_spark_proc_r = _make_proc(Vector3(0.35, 0.45, 1.0), 42.0, 5.0, 9.0, -14.0, 0.65, 1.15)
-	_spark_proc_r.color_ramp = _make_fade_grad(1.0)
-	_sparks_l = _add_gpu_fx("SparksL", 10, 0.30, spark_mesh_l, _spark_proc_l, Vector3(-0.78, 0.20, 0.92))
-	_sparks_r = _add_gpu_fx("SparksR", 10, 0.30, spark_mesh_r, _spark_proc_r, Vector3(0.78, 0.20, 0.92))
 
-	_spark_flash_mat = _make_billboard_mat(FxTextures.get_flame_puff(), Color(0.6, 0.92, 1.0), true)
+	_spark_proc_l = _make_proc(Vector3(-0.35, 0.55, 1.0), 38.0, 6.0, 10.5, -16.0, 0.7, 1.25)
+	_spark_proc_l.particle_flag_align_y = true
+	_spark_proc_l.collision_mode = ParticleProcessMaterial.COLLISION_RIGID
+	_spark_proc_l.collision_bounce = 0.55
+	_spark_proc_l.color_ramp = spark_grad
+
+	_spark_proc_r = _make_proc(Vector3(0.35, 0.55, 1.0), 38.0, 6.0, 10.5, -16.0, 0.7, 1.25)
+	_spark_proc_r.particle_flag_align_y = true
+	_spark_proc_r.collision_mode = ParticleProcessMaterial.COLLISION_RIGID
+	_spark_proc_r.collision_bounce = 0.55
+	_spark_proc_r.color_ramp = spark_grad
+
+	_sparks_l = _add_gpu_fx("SparksL", 12, 0.36, spark_mesh_l, _spark_proc_l, Vector3(-0.78, 0.22, 0.92))
+	_sparks_r = _add_gpu_fx("SparksR", 12, 0.36, spark_mesh_r, _spark_proc_r, Vector3(0.78, 0.22, 0.92))
+
+	_spark_flash_mat = _make_hdr_spark_mat(SPARK_TEX, Color(0.65, 0.95, 1.0), 4.2)
+	_spark_flash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	var flash_mesh := QuadMesh.new()
-	flash_mesh.size = Vector2(1.4, 1.4)
+	flash_mesh.size = Vector2(1.5, 0.65)
 	flash_mesh.material = _spark_flash_mat
-	var flash_proc := _make_proc(Vector3(0.0, 0.2, 0.5), 60.0, 1.0, 2.5, 0.0, 0.9, 1.3)
+	var flash_proc := _make_proc(Vector3(0.0, 0.3, 0.4), 70.0, 2.0, 4.5, 0.0, 0.9, 1.4)
 	flash_proc.color_ramp = _make_fade_grad(1.0)
-	_spark_flash = _add_gpu_fx("SparkLevelFlash", 4, 0.18, flash_mesh, flash_proc, Vector3(0.0, 0.30, 1.0))
+	_spark_flash = _add_gpu_fx("SparkLevelFlash", 6, 0.20, flash_mesh, flash_proc, Vector3(0.0, 0.30, 1.0))
 	_spark_flash.one_shot = true
 	_spark_flash.explosiveness = 0.95
 
-	# 3. Exhaust & Boost end backfire pop
-	var ex_mat := _make_billboard_mat(smoke_tex, Color(0.75, 0.77, 0.80, 0.55), false)
+	# 3. Exhaust & Boost-end backfire pop
+	var ex_mat := ShaderMaterial.new()
+	ex_mat.shader = SMOKE_SHADER
+	ex_mat.set_shader_parameter("smoke_tex", SMOKE_TEX)
+	ex_mat.set_shader_parameter("tint_color", Color(0.76, 0.78, 0.82, 0.50))
 	var ex_mesh := QuadMesh.new()
-	ex_mesh.size = Vector2(0.36, 0.36)
+	ex_mesh.size = Vector2(0.38, 0.38)
 	ex_mesh.material = ex_mat
-	var ex_proc := _make_proc(Vector3(0.0, 0.25, 1.0), 20.0, 2.0, 3.8, 1.2, 0.55, 1.15)
+	var ex_proc := _make_proc(Vector3(0.0, 0.25, 1.0), 18.0, 2.0, 3.6, 1.4, 0.55, 1.1)
 	ex_proc.color_ramp = fade_grad
-	_exhaust = _add_gpu_fx("Exhaust", 4, 0.32, ex_mesh, ex_proc, Vector3(0.22, 0.34, 1.32))
+	_exhaust = _add_gpu_fx("Exhaust", 4, 0.34, ex_mesh, ex_proc, Vector3(0.22, 0.34, 1.32))
 
-	var bf_mat := _make_billboard_mat(FxTextures.get_flame_puff(), Color(1.0, 0.65, 0.25), true)
+	var bf_mat := _make_hdr_spark_mat(FIRE_NOISE_TEX, Color(1.0, 0.55, 0.15), 3.8)
+	bf_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	var bf_mesh := QuadMesh.new()
-	bf_mesh.size = Vector2(0.75, 0.75)
+	bf_mesh.size = Vector2(0.82, 0.82)
 	bf_mesh.material = bf_mat
-	var bf_proc := _make_proc(Vector3(0.0, 0.2, 1.0), 35.0, 3.0, 5.5, 0.0, 0.7, 1.2)
+	var bf_proc := _make_proc(Vector3(0.0, 0.2, 1.0), 32.0, 3.5, 6.5, 0.0, 0.7, 1.25)
 	bf_proc.color_ramp = _make_fade_grad(1.0)
-	_backfire_pop = _add_gpu_fx("BackfirePop", 5, 0.20, bf_mesh, bf_proc, Vector3(0.0, 0.36, 1.38))
+	_backfire_pop = _add_gpu_fx("BackfirePop", 6, 0.22, bf_mesh, bf_proc, Vector3(0.0, 0.36, 1.38))
 	_backfire_pop.one_shot = true
 	_backfire_pop.explosiveness = 0.95
 
-	# Layered Boost Flame Cones (outer + white-hot inner core)
-	_flame_outer_mat = StandardMaterial3D.new()
-	_flame_outer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_flame_outer_mat.albedo_color = Color(0.20, 0.82, 1.0, 0.78)
-	_flame_outer_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_flame_outer_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_flame_outer_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var cone_out := CylinderMesh.new()
-	cone_out.top_radius = 0.02
-	cone_out.bottom_radius = 0.28
-	cone_out.height = 1.45
-	cone_out.radial_segments = 10
-	_flame_outer = MeshInstance3D.new()
-	_flame_outer.name = "BoostFlameOuter"
-	_flame_outer.mesh = cone_out
-	_flame_outer.material_override = _flame_outer_mat
-	_flame_outer.position = Vector3(0.0, 0.36, 1.98)
-	_flame_outer.rotation.x = -PI * 0.5
-	_flame_outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flame_outer.visible = false
-	add_child(_flame_outer)
+	# 4. 3-Layer Boost Flame + Heat Distortion
+	var cone_mat := ShaderMaterial.new()
+	cone_mat.shader = BOOST_FLAME_SHADER
+	cone_mat.set_shader_parameter("noise_tex", FIRE_NOISE_TEX)
+	var cone_mesh := CylinderMesh.new()
+	cone_mesh.top_radius = 0.02
+	cone_mesh.bottom_radius = 0.32
+	cone_mesh.height = 1.65
+	cone_mesh.radial_segments = 12
+	_flame_cone = MeshInstance3D.new()
+	_flame_cone.name = "BoostFlameOuter"
+	_flame_cone.mesh = cone_mesh
+	_flame_cone.material_override = cone_mat
+	_flame_cone.position = Vector3(0.0, 0.36, 2.08)
+	_flame_cone.rotation.x = -PI * 0.5
+	_flame_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flame_cone.visible = false
+	add_child(_flame_cone)
 
-	_flame_core_mat = StandardMaterial3D.new()
-	_flame_core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_flame_core_mat.albedo_color = Color(0.95, 0.98, 1.0, 0.95)
-	_flame_core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_flame_core_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_flame_core_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var core_flame_mat := StandardMaterial3D.new()
+	core_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core_flame_mat.albedo_color = Color(1.0, 0.98, 0.92, 0.95)
+	core_flame_mat.emission_enabled = true
+	core_flame_mat.emission = Color(1.0, 0.96, 0.85)
+	core_flame_mat.emission_energy_multiplier = 4.2
+	core_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	core_flame_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	core_flame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var cone_in := CylinderMesh.new()
 	cone_in.top_radius = 0.01
 	cone_in.bottom_radius = 0.14
@@ -139,35 +212,72 @@ func _build_particles() -> void:
 	_flame_core = MeshInstance3D.new()
 	_flame_core.name = "BoostFlameCore"
 	_flame_core.mesh = cone_in
-	_flame_core.material_override = _flame_core_mat
+	_flame_core.material_override = core_flame_mat
 	_flame_core.position = Vector3(0.0, 0.36, 1.72)
 	_flame_core.rotation.x = -PI * 0.5
 	_flame_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flame_core.visible = false
 	add_child(_flame_core)
 
-	# 4. Off-road dust & grass clumps
-	_offroad_mat = _make_billboard_mat(clump_tex, Color(0.32, 0.78, 0.24, 0.92), false)
+	var fp_mat := _make_hdr_spark_mat(SMOKE_TEX, Color(0.32, 0.88, 1.0), 2.8)
+	fp_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var fp_mesh := QuadMesh.new()
+	fp_mesh.size = Vector2(0.55, 0.55)
+	fp_mesh.material = fp_mat
+	var fp_proc := _make_proc(Vector3(0.0, 0.08, 1.0), 16.0, 7.0, 12.0, 0.4, 0.65, 1.15)
+	fp_proc.color_ramp = _make_fade_grad(0.85)
+	_flame_particles = _add_gpu_fx("BoostFlameParticles", 8, 0.22, fp_mesh, fp_proc, Vector3(0.0, 0.36, 1.45))
+
+	var hd_mat := ShaderMaterial.new()
+	hd_mat.shader = HEAT_DISTORT_SHADER
+	hd_mat.set_shader_parameter("noise_tex", FIRE_NOISE_TEX)
+	var hd_cone := CylinderMesh.new()
+	hd_cone.top_radius = 0.18
+	hd_cone.bottom_radius = 0.55
+	hd_cone.height = 1.9
+	hd_cone.radial_segments = 10
+	_heat_distort = MeshInstance3D.new()
+	_heat_distort.name = "BoostHeatDistort"
+	_heat_distort.mesh = hd_cone
+	_heat_distort.material_override = hd_mat
+	_heat_distort.position = Vector3(0.0, 0.38, 2.25)
+	_heat_distort.rotation.x = -PI * 0.5
+	_heat_distort.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_heat_distort.visible = false
+	add_child(_heat_distort)
+
+	# 5. Off-road dust & grass clumps
+	_offroad_mat = StandardMaterial3D.new()
+	_offroad_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_offroad_mat.albedo_texture = CLUMP_TEX
+	_offroad_mat.albedo_color = Color(0.32, 0.78, 0.24, 0.92)
+	_offroad_mat.vertex_color_use_as_albedo = true
+	_offroad_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_offroad_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	_offroad_mat.billboard_keep_scale = true
 	var off_mesh := QuadMesh.new()
-	off_mesh.size = Vector2(0.45, 0.45)
+	off_mesh.size = Vector2(0.52, 0.52)
 	off_mesh.material = _offroad_mat
-	var off_proc := _make_proc(Vector3(0.0, 0.75, 1.0), 48.0, 3.2, 6.5, -12.0, 0.65, 1.25)
+	var off_proc := _make_proc(Vector3(0.0, 0.75, 1.0), 48.0, 3.4, 6.8, -12.0, 0.65, 1.25)
 	off_proc.angular_velocity_min = -180.0
 	off_proc.angular_velocity_max = 180.0
 	off_proc.color_ramp = fade_grad
-	_offroad_fx = _add_gpu_fx("OffroadSpray", 8, 0.42, off_mesh, off_proc, Vector3(0.0, 0.22, 0.95))
+	_offroad_fx = _add_gpu_fx("OffroadSpray", 8, 0.44, off_mesh, off_proc, Vector3(0.0, 0.22, 0.95))
 
-	# 5. Teapot steam
-	var steam_mat := _make_billboard_mat(smoke_tex, Color(0.92, 0.97, 1.0, 0.78), false)
+	# 6. Teapot steam
+	var steam_mat := ShaderMaterial.new()
+	steam_mat.shader = SMOKE_SHADER
+	steam_mat.set_shader_parameter("smoke_tex", SMOKE_TEX)
+	steam_mat.set_shader_parameter("tint_color", Color(0.94, 0.98, 1.0, 0.85))
 	var steam_mesh := QuadMesh.new()
-	steam_mesh.size = Vector2(0.55, 0.55)
+	steam_mesh.size = Vector2(0.62, 0.62)
 	steam_mesh.material = steam_mat
-	var steam_proc := _make_proc(Vector3(0.0, 1.0, 0.2), 24.0, 2.8, 5.0, 2.2, 0.65, 1.45)
-	steam_proc.angular_velocity_min = -90.0
-	steam_proc.angular_velocity_max = 90.0
-	steam_proc.scale_curve = smoke_curve
+	var steam_proc := _make_proc(Vector3(0.0, 1.0, 0.2), 24.0, 2.8, 5.2, 2.4, 0.65, 1.45)
+	steam_proc.turbulence_enabled = true
+	steam_proc.turbulence_noise_strength = 1.2
+	steam_proc.scale_curve = core_curve
 	steam_proc.color_ramp = fade_grad
-	_teapot_steam = _add_gpu_fx("TeapotSteam", 6, 0.52, steam_mesh, steam_proc, Vector3(0.0, 1.05, -0.75))
+	_teapot_steam = _add_gpu_fx("TeapotSteam", 6, 0.55, steam_mesh, steam_proc, Vector3(0.0, 1.05, -0.75))
 
 
 func _physics_process(delta: float) -> void:
@@ -205,22 +315,38 @@ func _physics_process(delta: float) -> void:
 	var wheelspin_or_brake: bool = grounded >= 2 and not slipping and ((car._brake_input > 0.3 and fwd_speed > 8.0) or (car._throttle_input > 0.8 and absf(fwd_speed) < 6.0))
 
 	if distant_skip:
-		_smoke_l.emitting = false
-		_smoke_r.emitting = false
+		_smoke_core_l.emitting = false
+		_smoke_core_r.emitting = false
+		_smoke_outer_l.emitting = false
+		_smoke_outer_r.emitting = false
 	else:
 		var emit_smoke: bool = slipping or wheelspin_or_brake
-		_smoke_l.emitting = emit_smoke
-		_smoke_r.emitting = emit_smoke
+		_smoke_core_l.emitting = emit_smoke
+		_smoke_core_r.emitting = emit_smoke
+		_smoke_outer_l.emitting = emit_smoke and slipping
+		_smoke_outer_r.emitting = emit_smoke and slipping
 		var smoke_ratio: float = (1.0 if slipping else 0.45) * lod_ratio
-		_smoke_l.amount_ratio = smoke_ratio
-		_smoke_r.amount_ratio = smoke_ratio
+		_smoke_core_l.amount_ratio = smoke_ratio
+		_smoke_core_r.amount_ratio = smoke_ratio
+		_smoke_outer_l.amount_ratio = smoke_ratio
+		_smoke_outer_r.amount_ratio = smoke_ratio
 		if emit_smoke:
-			_smoke_mat.albedo_color = _get_smoke_tint()
+			var tint: Color = _get_smoke_tint()
+			_smoke_core_mat.set_shader_parameter("tint_color", tint)
+			_smoke_outer_mat.set_shader_parameter("tint_color", Color(tint.r, tint.g, tint.b, 0.46))
+			# Emit opposite to slip velocity
+			var local_vel: Vector3 = car.global_basis.inverse() * car.linear_velocity
+			var opp_dir: Vector3 = Vector3(-local_vel.x, 0.2, -local_vel.z)
+			if opp_dir.length_squared() > 0.1:
+				var dn: Vector3 = opp_dir.normalized()
+				_smoke_core_proc.direction = dn
+				_smoke_outer_proc.direction = dn
 
 	var drift_lvl: int = car.get_drift_level() if drifting else 0
 	if drift_lvl > _prev_drift_level and drift_lvl > 0 and not distant_skip:
 		var flash_col: Color = _get_drift_color(drift_lvl)
 		_spark_flash_mat.albedo_color = flash_col
+		_spark_flash_mat.emission = flash_col
 		_spark_flash.restart()
 		_spark_flash.emitting = true
 	_prev_drift_level = drift_lvl
@@ -231,13 +357,15 @@ func _physics_process(delta: float) -> void:
 	if show_sparks:
 		var scol: Color = _get_drift_color(drift_lvl)
 		_spark_mat_l.albedo_color = scol
+		_spark_mat_l.emission = scol
 		_spark_mat_r.albedo_color = scol
-		var spark_scale: float = 0.65 + 0.30 * float(drift_lvl)
+		_spark_mat_r.emission = scol
+		var spark_scale: float = 0.70 + 0.30 * float(drift_lvl)
 		_spark_proc_l.scale_min = spark_scale
 		_spark_proc_l.scale_max = spark_scale * 1.45
 		_spark_proc_r.scale_min = spark_scale
 		_spark_proc_r.scale_max = spark_scale * 1.45
-		var s_ratio: float = clampf((0.40 + 0.25 * float(drift_lvl)) * lod_ratio, 0.2, 1.0)
+		var s_ratio: float = clampf((0.45 + 0.25 * float(drift_lvl)) * lod_ratio, 0.25, 1.0)
 		_sparks_l.amount_ratio = s_ratio
 		_sparks_r.amount_ratio = s_ratio
 
@@ -245,14 +373,15 @@ func _physics_process(delta: float) -> void:
 	_exhaust.emitting = not distant_skip and not boosting and absf(fwd_speed) > 3.0
 	_exhaust.amount_ratio = lod_ratio
 
-	# Layered flame cone flicker
-	_flame_outer.visible = boosting
+	_flame_cone.visible = boosting
 	_flame_core.visible = boosting
+	_flame_particles.emitting = boosting and not distant_skip
+	_heat_distort.visible = boosting and not distant_skip
 	if boosting:
 		_flicker_time += delta * 42.0
-		var flick: float = 0.88 + 0.24 * sin(_flicker_time)
-		_flame_outer.scale = Vector3(flick, 0.85 + 0.30 * cos(_flicker_time * 1.3), flick)
-		_flame_core.scale = Vector3(1.0 / maxf(flick, 0.7), 0.9 + 0.25 * sin(_flicker_time * 1.7), 1.0)
+		var flick: float = 0.90 + 0.22 * sin(_flicker_time)
+		_flame_cone.scale = Vector3(flick, 0.85 + 0.28 * cos(_flicker_time * 1.3), flick)
+		_flame_core.scale = Vector3(1.0 / maxf(flick, 0.7), 0.92 + 0.22 * sin(_flicker_time * 1.7), 1.0)
 
 	if boosting and not _was_boosting:
 		var pool: EffectPool = EffectPool.get_or_create(car)
@@ -265,6 +394,24 @@ func _physics_process(delta: float) -> void:
 		_backfire_pop.restart()
 		_backfire_pop.emitting = true
 	_was_boosting = boosting
+
+	# Light trails off rear corners while boosting
+	var rid_base: int = int(car.get_instance_id())
+	if boosting and not distant_skip:
+		_trail_timer += delta
+		if _trail_timer >= 0.03:
+			_trail_timer = 0.0
+			var pool: EffectPool = EffectPool.get_or_create(car)
+			if pool != null:
+				var rear_c: Vector3 = car.global_position + car.global_basis.z * 1.1 + Vector3.UP * 0.45
+				pool.add_trail_ribbon_point(rid_base + 10, rear_c - car.global_basis.x * 0.65, car.global_basis.x, 0.07, Color(0.35, 0.92, 1.0, 0.85))
+				pool.add_trail_ribbon_point(rid_base + 11, rear_c + car.global_basis.x * 0.65, car.global_basis.x, 0.07, Color(0.35, 0.92, 1.0, 0.85))
+	else:
+		_trail_timer = 0.0
+		var pool: EffectPool = EffectPool.get_or_create(car)
+		if pool != null:
+			pool.break_trail_ribbon(rid_base + 10)
+			pool.break_trail_ribbon(rid_base + 11)
 
 	var offroad: bool = not distant_skip and grounded >= 2 and car.is_offroad() and absf(fwd_speed) > 4.0
 	_offroad_fx.emitting = offroad
@@ -283,7 +430,6 @@ func _physics_process(delta: float) -> void:
 	# Continuous surface-aware skid mark ribbons (none on grass)
 	var surf: int = car.get_surface_type()
 	var can_skid: bool = not distant_skip and slipping and surf != Car.SurfaceType.GRASS
-	var rid_base: int = int(car.get_instance_id())
 	if can_skid:
 		_skid_timer += delta
 		if _skid_timer >= 0.035:
@@ -306,22 +452,22 @@ func _physics_process(delta: float) -> void:
 
 func _get_drift_color(level: int) -> Color:
 	if level == 1:
-		return Color(0.32, 0.80, 1.0)
+		return Color(0.32, 0.82, 1.0)
 	if level == 2:
-		return Color(1.0, 0.58, 0.14)
-	return Color(0.92, 0.30, 1.0)
+		return Color(1.0, 0.62, 0.16)
+	return Color(0.94, 0.32, 1.0)
 
 
 func _get_smoke_tint() -> Color:
 	match car.get_surface_type():
 		Car.SurfaceType.DIRT:
-			return Color(0.84, 0.74, 0.62, 0.72)
+			return Color(0.84, 0.74, 0.62, 0.85)
 		Car.SurfaceType.SAND:
-			return Color(0.95, 0.88, 0.74, 0.72)
+			return Color(0.95, 0.88, 0.74, 0.85)
 		Car.SurfaceType.GRASS:
-			return Color(0.80, 0.90, 0.78, 0.68)
+			return Color(0.80, 0.90, 0.78, 0.80)
 		_:
-			return Color(0.95, 0.95, 0.98, 0.72)
+			return Color(0.95, 0.95, 0.98, 0.85)
 
 
 func _add_cam_trauma(amount: float) -> void:
@@ -336,17 +482,17 @@ func _add_cam_fov_kick(amount: float) -> void:
 		cam.add_fov_kick(amount)
 
 
-func _make_billboard_mat(tex: Texture2D, col: Color, additive: bool) -> StandardMaterial3D:
+func _make_hdr_spark_mat(tex: Texture2D, col: Color, energy: float) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_texture = tex
 	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = energy
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if additive:
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	return mat
 
 

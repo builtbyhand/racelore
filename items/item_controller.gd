@@ -1,6 +1,8 @@
 class_name ItemController
 extends Node
 
+const FRESNEL_SHIELD_SHADER: Shader = preload("res://shaders/fresnel_shield.gdshader")
+
 signal item_changed(item_id: String)
 
 var car: Car = null
@@ -31,13 +33,11 @@ func _ensure_visuals() -> void:
 	sph.rings = 10
 	_shield_mesh.mesh = sph
 	_shield_mesh.position = Vector3(0.0, 0.65, 0.0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.25, 0.88, 1.0, 0.34)
-	mat.emission_enabled = true
-	mat.emission = Color(0.25, 0.85, 1.0)
-	mat.emission_energy_multiplier = 1.4
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var mat := ShaderMaterial.new()
+	mat.shader = FRESNEL_SHIELD_SHADER
+	mat.set_shader_parameter("shield_color", Color(0.25, 0.88, 1.0, 1.0))
 	_shield_mesh.material_override = mat
+	_shield_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shield_mesh.visible = false
 	car.add_child(_shield_mesh)
 
@@ -73,6 +73,8 @@ func try_block_hit() -> bool:
 		var pool: EffectPool = EffectPool.get_or_create(car)
 		if pool != null:
 			pool.play_effekseer(EffectPool.FX_SHIELD_POP, car.global_position + Vector3.UP * 0.65, 0.85)
+			pool.play_sparkle_burst(car.global_position + Vector3.UP * 0.65, Color(0.35, 0.92, 1.0))
+			pool.play_shockwave(car.global_position + Vector3.UP * 0.5, -car.global_basis.z, Color(0.35, 0.92, 1.0))
 		AbilitySfx.play_tone(car, "item_shield_block", 660.0, 990.0, 0.20)
 	return true
 

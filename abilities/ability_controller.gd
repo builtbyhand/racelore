@@ -1,6 +1,8 @@
 class_name AbilityController
 extends Node
 
+const FRESNEL_SHIELD_SHADER: Shader = preload("res://shaders/fresnel_shield.gdshader")
+
 signal ability_triggered(ability_id: String)
 
 var car: Car = null
@@ -15,6 +17,9 @@ var spike_shield_timer: float = 0.0
 var _visual_ring: MeshInstance3D = null
 var _visual_mat: StandardMaterial3D = null
 var _spikes_root: Node3D = null
+var _tansy_bubble: MeshInstance3D = null
+var _bulldoze_horns: MeshInstance3D = null
+var _afterimage_timer: float = 0.0
 var _burst_timer: float = 0.0
 var _snatch_beam: MeshInstance3D = null
 var _snatch_beam_timer: float = 0.0
@@ -72,7 +77,37 @@ func _ensure_visuals() -> void:
 		cone.look_at_from_position(cone.position, cone.position + Vector3(cos(ang), 0.15, sin(ang)), Vector3.UP)
 		cone.rotate_object_local(Vector3.RIGHT, PI * 0.5)
 		_spikes_root.add_child(cone)
+
+	_tansy_bubble = MeshInstance3D.new()
+	var b_sph := SphereMesh.new()
+	b_sph.radius = 1.65
+	b_sph.height = 2.2
+	_tansy_bubble.mesh = b_sph
+	_tansy_bubble.position = Vector3(0.0, 0.55, 0.0)
+	var b_mat := ShaderMaterial.new()
+	b_mat.shader = FRESNEL_SHIELD_SHADER
+	b_mat.set_shader_parameter("shield_color", Color(0.25, 0.95, 0.58, 1.0))
+	_tansy_bubble.material_override = b_mat
+	_tansy_bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_spikes_root.add_child(_tansy_bubble)
 	car.add_child(_spikes_root)
+
+	_bulldoze_horns = MeshInstance3D.new()
+	_bulldoze_horns.name = "BulldozeHornsGlow"
+	var h_mesh := BoxMesh.new()
+	h_mesh.size = Vector3(1.55, 0.38, 0.55)
+	_bulldoze_horns.mesh = h_mesh
+	_bulldoze_horns.position = Vector3(0.0, 0.45, -1.45)
+	var h_mat := StandardMaterial3D.new()
+	h_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	h_mat.albedo_color = Color(1.0, 0.72, 0.20, 0.85)
+	h_mat.emission_enabled = true
+	h_mat.emission = Color(1.0, 0.65, 0.15)
+	h_mat.emission_energy_multiplier = 3.2
+	h_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_bulldoze_horns.material_override = h_mat
+	_bulldoze_horns.visible = false
+	car.add_child(_bulldoze_horns)
 
 
 func is_ready() -> bool:
@@ -101,6 +136,8 @@ func try_block_hit(attacker: Car) -> bool:
 		var pool: EffectPool = EffectPool.get_or_create(car)
 		if pool != null:
 			pool.play_effekseer(EffectPool.FX_SPIKE_BURST, car.global_position + Vector3.UP * 0.7, 0.85)
+			pool.play_sparkle_burst(car.global_position + Vector3.UP * 0.7, Color(0.3, 1.0, 0.6))
+			pool.play_shockwave(car.global_position + Vector3.UP * 0.5, -car.global_basis.z, Color(0.3, 1.0, 0.6))
 	if attacker != null and attacker != car and is_instance_valid(attacker):
 		var spin_dur: float = data.spin_duration if data != null else 1.1
 		attacker.apply_hit_spin(spin_dur)
@@ -146,9 +183,21 @@ func _physics_process(delta: float) -> void:
 	if bulldoze_timer > 0.0:
 		bulldoze_timer = maxf(0.0, bulldoze_timer - delta)
 		car.set_unstoppable(bulldoze_timer > 0.0)
+		if _bulldoze_horns != null:
+			_bulldoze_horns.visible = bulldoze_timer > 0.0
 		_apply_bulldoze_push()
 		if bulldoze_timer <= 0.0:
 			car.set_unstoppable(false)
+	elif _bulldoze_horns != null:
+		_bulldoze_horns.visible = false
+
+	if _afterimage_timer > 0.0:
+		var prev_ai: float = _afterimage_timer
+		_afterimage_timer = maxf(0.0, _afterimage_timer - delta)
+		if floori(prev_ai * 10.0) != floori(_afterimage_timer * 10.0):
+			var pool: EffectPool = EffectPool.get_or_create(car)
+			if pool != null:
+				pool.play_afterimage(car.global_transform, Color(0.25, 0.88, 1.0))
 
 	if spike_shield_timer > 0.0:
 		spike_shield_timer = maxf(0.0, spike_shield_timer - delta)
@@ -212,6 +261,9 @@ func _activate_nib_dash() -> void:
 	var pool: EffectPool = EffectPool.get_or_create(car)
 	if pool != null:
 		pool.play_effekseer(EffectPool.FX_DASH, car.global_position + Vector3.UP * 0.6, 0.75)
+		pool.play_shockwave(car.global_position + Vector3.UP * 0.5, -car.global_basis.z, Color(0.25, 0.92, 1.0))
+		pool.play_afterimage(car.global_transform, Color(0.25, 0.88, 1.0))
+	_afterimage_timer = 0.25
 
 
 func _activate_brom_bulldoze() -> void:
@@ -222,6 +274,8 @@ func _activate_brom_bulldoze() -> void:
 	var pool: EffectPool = EffectPool.get_or_create(car)
 	if pool != null:
 		pool.play_effekseer(EffectPool.FX_BULLDOZE, car.global_position + Vector3.UP * 0.4, 0.85)
+		pool.play_shockwave(car.global_position + Vector3.UP * 0.4, -car.global_basis.z, Color(1.0, 0.62, 0.15))
+		pool.play_debris_burst(car.global_position + Vector3.UP * 0.3, Color(0.58, 0.45, 0.28))
 
 
 func _apply_bulldoze_push() -> void:
@@ -256,7 +310,8 @@ func _activate_pip_goo() -> void:
 	AbilitySfx.play_tone(car, "pip_goo", 340.0, 170.0, 0.24)
 	var pool: EffectPool = EffectPool.get_or_create(car)
 	if pool != null:
-		pool.play_effekseer(EffectPool.FX_GOO_SPLASH, back_pos, 0.65)
+		pool.play_effekseer(EffectPool.FX_GOO_SPLASH, back_pos, 0.75)
+		pool.play_sparkle_burst(back_pos + Vector3.UP * 0.2, Color(0.32, 0.95, 0.25))
 
 
 func _activate_zuzu_gravity() -> void:
@@ -264,6 +319,8 @@ func _activate_zuzu_gravity() -> void:
 	var pool: EffectPool = EffectPool.get_or_create(car)
 	if pool != null:
 		pool.play_effekseer(EffectPool.FX_GRAVITY, car.global_position + Vector3.UP * 0.5, 1.05)
+		pool.play_shockwave(car.global_position + Vector3.UP * 0.5, -car.global_basis.z, Color(0.72, 0.38, 1.0))
+		pool.play_sparkle_burst(car.global_position + Vector3.UP * 0.8, Color(0.78, 0.45, 1.0))
 	for other: Car in all_cars:
 		if other == car or not is_instance_valid(other):
 			continue
@@ -275,6 +332,7 @@ func _activate_zuzu_gravity() -> void:
 			other.trigger_driver_hit()
 			if pool != null:
 				pool.play_effekseer(EffectPool.FX_GRAVITY, other.global_position + Vector3.UP * 0.7, 0.55)
+				pool.play_sparkle_burst(other.global_position + Vector3.UP * 0.8, Color(0.78, 0.45, 1.0))
 			affected += 1
 	AbilitySfx.play_tone(car, "zuzu_gravity", 520.0, 880.0 if affected > 0 else 640.0, 0.35)
 
@@ -307,6 +365,7 @@ func _activate_rook_snatch() -> void:
 			var pool: EffectPool = EffectPool.get_or_create(car)
 			if pool != null:
 				pool.play_effekseer(EffectPool.FX_SNATCH, best_target.global_position + Vector3.UP * 0.8, 0.75)
+				pool.play_debris_burst(best_target.global_position + Vector3.UP * 0.9, Color(0.22, 0.16, 0.32))
 			AbilitySfx.play_tone(car, "rook_snatch", 620.0, 980.0, 0.22)
 			return
 
@@ -320,20 +379,31 @@ func _spawn_snatch_beam(target: Car) -> void:
 		return
 	if _snatch_beam != null and is_instance_valid(_snatch_beam):
 		_snatch_beam.queue_free()
-	var mid: Vector3 = (car.global_position + target.global_position) * 0.5 + Vector3(0.0, 1.1, 0.0)
-	var dist: float = maxf(car.global_position.distance_to(target.global_position), 0.5)
+	var imm := ImmediateMesh.new()
+	var p0: Vector3 = car.global_position + Vector3(0.0, 1.15, 0.0)
+	var p2: Vector3 = target.global_position + Vector3(0.0, 1.15, 0.0)
+	var p1: Vector3 = (p0 + p2) * 0.5 + Vector3(0.0, 2.8, 0.0)
+	imm.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var steps: int = 12
+	for s: int in steps + 1:
+		var t: float = float(s) / float(steps)
+		var q0: Vector3 = p0.lerp(p1, t)
+		var q1: Vector3 = p1.lerp(p2, t)
+		var pt: Vector3 = q0.lerp(q1, t)
+		imm.surface_add_vertex(pt + Vector3(0.0, 0.16, 0.0))
+		imm.surface_add_vertex(pt - Vector3(0.0, 0.16, 0.0))
+	imm.surface_end()
 	_snatch_beam = MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.22, 0.22, dist)
-	_snatch_beam.mesh = bm
+	_snatch_beam.mesh = imm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.65, 0.35, 1.0)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.68, 0.38, 1.0)
 	mat.emission_enabled = true
-	mat.emission = Color(0.75, 0.45, 1.0)
-	mat.emission_energy_multiplier = 2.5
+	mat.emission = Color(0.78, 0.45, 1.0)
+	mat.emission_energy_multiplier = 3.5
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_snatch_beam.material_override = mat
 	parent.add_child(_snatch_beam)
-	_snatch_beam.look_at_from_position(mid, target.global_position + Vector3(0.0, 1.1, 0.0), Vector3.UP)
 	_snatch_beam_timer = 0.65
 
 
