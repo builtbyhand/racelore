@@ -3,6 +3,7 @@ extends RigidBody3D
 
 signal was_reset
 signal car_contact(other_car: Car)
+signal hit_taken
 
 enum SurfaceType { ROAD, DIRT, GRASS, SAND }
 
@@ -102,6 +103,10 @@ func _ready() -> void:
 		_drift_glow_mat.emission_enabled = true
 		_drift_glow_mesh.material_override = _drift_glow_mat
 		_drift_glow_mesh.visible = false
+
+	var fx := CarFx.new()
+	fx.name = "CarFx"
+	add_child(fx)
 
 	_apply_tuning_and_model()
 
@@ -311,6 +316,7 @@ func apply_hit_spin(duration: float) -> bool:
 	_boost_speed_bonus = 0.0
 	_cancel_drift()
 	trigger_driver_hit()
+	hit_taken.emit()
 	return true
 
 

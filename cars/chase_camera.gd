@@ -3,9 +3,12 @@ extends Camera3D
 
 @export var target: Car
 @export var tuning: ChaseCameraTuning
+@export var shake_enabled: bool = true
 
 var _smoothed_forward: Vector3 = Vector3.FORWARD
 var _smoothed_height: float = 0.0
+var _trauma: float = 0.0
+var _shake_time: float = 0.0
 
 
 func _ready() -> void:
@@ -16,7 +19,29 @@ func _ready() -> void:
 	if target != null:
 		if not target.was_reset.is_connected(_on_target_reset):
 			target.was_reset.connect(_on_target_reset)
+		if not target.hit_taken.is_connected(_on_target_hit):
+			target.hit_taken.connect(_on_target_hit)
 		snap_to_target()
+
+
+func set_shake_enabled(enabled: bool) -> void:
+	shake_enabled = enabled
+	if not shake_enabled:
+		_trauma = 0.0
+
+
+func add_trauma(amount: float) -> void:
+	if not shake_enabled:
+		return
+	_trauma = clampf(_trauma + amount, 0.0, 1.0)
+
+
+func get_trauma() -> float:
+	return _trauma
+
+
+func _on_target_hit() -> void:
+	add_trauma(0.65)
 
 
 func snap_to_target() -> void:
@@ -27,6 +52,7 @@ func snap_to_target() -> void:
 	_smoothed_height = target_xf.origin.y + tuning.height
 	var look_target: Vector3 = target_xf.origin + Vector3.UP * tuning.look_ahead_height
 	var desired_pos: Vector3 = _compute_desired_position(target_xf.origin)
+	_trauma = 0.0
 	global_position = _resolve_collision(look_target, desired_pos)
 	if global_position.distance_squared_to(look_target) > 0.01:
 		look_at(look_target, Vector3.UP)
@@ -52,6 +78,7 @@ func _process(delta: float) -> void:
 
 	var look_target: Vector3 = target_xf.origin + Vector3.UP * tuning.look_ahead_height
 	var desired_pos: Vector3 = _compute_desired_position(target_xf.origin)
+	_trauma = 0.0
 	global_position = _resolve_collision(look_target, desired_pos)
 
 	if global_position.distance_squared_to(look_target) > 0.01:

@@ -62,5 +62,8 @@ func _on_body_entered(body: Node3D) -> void:
 			queue_free()
 			return
 	if target.apply_hit_spin(spin_duration):
+		var pool: EffectPool = EffectPool.get_or_create(target)
+		if pool != null:
+			pool.play_effekseer(EffectPool.FX_TRAP_HIT, target.global_position + Vector3.UP * 0.6, 0.85)
 		AbilitySfx.play_tone(target, "trap_hit", 280.0, 95.0, 0.25)
 		queue_free()

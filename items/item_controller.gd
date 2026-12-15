@@ -70,6 +70,9 @@ func try_block_hit() -> bool:
 		_shield_mesh.visible = false
 	if car != null:
 		car.trigger_driver_cheer()
+		var pool: EffectPool = EffectPool.get_or_create(car)
+		if pool != null:
+			pool.play_effekseer(EffectPool.FX_SHIELD_POP, car.global_position + Vector3.UP * 0.65, 0.85)
 		AbilitySfx.play_tone(car, "item_shield_block", 660.0, 990.0, 0.20)
 	return true
 
@@ -109,6 +112,9 @@ func try_use_item() -> bool:
 			shield_timer = 8.0
 			if _shield_mesh != null:
 				_shield_mesh.visible = true
+			var pool: EffectPool = EffectPool.get_or_create(car)
+			if pool != null:
+				pool.play_effekseer(EffectPool.FX_SHIELD_POP, car.global_position + Vector3.UP * 0.65, 0.75)
 			AbilitySfx.play_tone(car, "item_shield_on", 450.0, 760.0, 0.24)
 		ItemOddsTable.ITEM_BOOST_CAN:
 			car.apply_boost(1.45, 13.5)

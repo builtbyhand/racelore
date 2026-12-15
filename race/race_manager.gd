@@ -98,6 +98,9 @@ func _spawn_racers(player_car: Car) -> void:
 		rs.car.add_child(it)
 		it.setup(rs.car, _cars)
 
+		if rs.is_player and _hud != null and not rs.car.hit_taken.is_connected(_hud.trigger_hit_flash):
+			rs.car.hit_taken.connect(_hud.trigger_hit_flash)
+
 		var ai := AiDriver.new()
 		ai.name = "AiDriver_%d" % rs.index
 		add_child(ai)
@@ -194,6 +197,8 @@ func _physics_process(delta: float) -> void:
 		var cd_tot: float = ab.data.cooldown if (ab != null and ab.data != null) else 1.0
 		var item_id: String = it.held_item if it != null else ""
 		_hud.update_ability_and_item(ab_name, cd_rem, cd_tot, item_id)
+		var spd_ratio: float = clampf((absf(pr.car.get_forward_speed()) - 28.0) / 14.0, 0.0, 1.0)
+		_hud.update_speed_lines(pr.car.is_boosting() or spd_ratio > 0.25, 1.0 if pr.car.is_boosting() else spd_ratio)
 		if player_finished:
 			_hud.show_results(get_standings_for_hud())
 

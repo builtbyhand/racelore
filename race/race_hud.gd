@@ -15,6 +15,10 @@ var _wrong_way_label: Label
 var _results_panel: PanelContainer
 var _results_list: Label
 var _restart_btn: Button
+var _hit_flash: ColorRect
+var _speed_lines: Control
+var _hit_flash_alpha: float = 0.0
+var _speed_line_intensity: float = 0.0
 
 
 func _ready() -> void:
@@ -127,6 +131,55 @@ func _build_ui() -> void:
 		restart_requested.emit()
 	)
 	vbox.add_child(_restart_btn)
+
+	_speed_lines = Control.new()
+	_speed_lines.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_speed_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speed_lines.visible = false
+	_speed_lines.draw.connect(_draw_speed_lines)
+	add_child(_speed_lines)
+
+	_hit_flash = ColorRect.new()
+	_hit_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hit_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hit_flash.color = Color(1.0, 0.22, 0.14, 0.0)
+	add_child(_hit_flash)
+
+
+func _process(delta: float) -> void:
+	if _hit_flash_alpha > 0.0 and _hit_flash != null:
+		_hit_flash_alpha = maxf(0.0, _hit_flash_alpha - delta * 1.8)
+		_hit_flash.color.a = _hit_flash_alpha
+	if _speed_lines != null and _speed_lines.visible:
+		_speed_lines.queue_redraw()
+
+
+func trigger_hit_flash() -> void:
+	_hit_flash_alpha = 0.36
+	if _hit_flash != null:
+		_hit_flash.color.a = _hit_flash_alpha
+
+
+func update_speed_lines(active: bool, intensity: float) -> void:
+	_speed_line_intensity = clampf(intensity, 0.0, 1.0)
+	if _speed_lines != null:
+		_speed_lines.visible = active and _speed_line_intensity > 0.05
+
+
+func _draw_speed_lines() -> void:
+	if _speed_lines == null:
+		return
+	var sz: Vector2 = _speed_lines.get_viewport_rect().size
+	var center: Vector2 = sz * 0.5
+	var t_off: float = float(Time.get_ticks_msec()) * 0.015
+	var count: int = 24
+	for i: int in count:
+		var ang: float = float(i) * (TAU / float(count)) + sin(t_off + float(i)) * 0.03
+		var dir := Vector2(cos(ang), sin(ang))
+		var inner_r: float = sz.length() * (0.36 + 0.04 * sin(t_off * 2.0 + float(i) * 1.7))
+		var outer_r: float = sz.length() * 0.56
+		var col := Color(1.0, 1.0, 1.0, 0.42 * _speed_line_intensity)
+		_speed_lines.draw_line(center + dir * inner_r, center + dir * outer_r, col, 3.0)
 
 
 func _make_label(font_size: int, col: Color) -> Label:

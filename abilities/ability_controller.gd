@@ -98,6 +98,9 @@ func try_block_hit(attacker: Car) -> bool:
 	if car != null:
 		car.trigger_driver_cheer()
 		AbilitySfx.play_tone(car, "spike_block", 740.0, 1080.0, 0.22)
+		var pool: EffectPool = EffectPool.get_or_create(car)
+		if pool != null:
+			pool.play_effekseer(EffectPool.FX_SPIKE_BURST, car.global_position + Vector3.UP * 0.7, 0.85)
 	if attacker != null and attacker != car and is_instance_valid(attacker):
 		var spin_dur: float = data.spin_duration if data != null else 1.1
 		attacker.apply_hit_spin(spin_dur)
@@ -159,27 +162,9 @@ func _physics_process(delta: float) -> void:
 		try_activate()
 
 
-func _update_visual_ring(delta: float) -> void:
-	if _visual_ring == null or _visual_mat == null:
-		return
-	var show_ring: bool = bulldoze_timer > 0.0 or _burst_timer > 0.0 or car.is_low_gravity()
-	_visual_ring.visible = show_ring
-	if not show_ring:
-		return
-	if bulldoze_timer > 0.0:
-		_visual_mat.albedo_color = Color(1.0, 0.62, 0.15, 0.78)
-		_visual_mat.emission = Color(1.0, 0.55, 0.10)
-		_visual_ring.scale = Vector3.ONE * 1.15
-	elif car.is_low_gravity():
-		_visual_mat.albedo_color = Color(0.72, 0.38, 1.0, 0.72)
-		_visual_mat.emission = Color(0.72, 0.38, 1.0)
-		_visual_ring.scale = Vector3.ONE * 1.05
-	elif data != null:
-		_visual_mat.albedo_color = Color(data.effect_color.r, data.effect_color.g, data.effect_color.b, 0.78)
-		_visual_mat.emission = data.effect_color
-		var expand: float = 1.0 + (1.0 - clampf(_burst_timer / 0.8, 0.0, 1.0)) * 0.9
-		_visual_ring.scale = Vector3.ONE * expand
-	_visual_ring.rotate_y(4.0 * delta)
+func _update_visual_ring(_delta: float) -> void:
+	if _visual_ring != null:
+		_visual_ring.visible = false
 
 
 func try_activate() -> bool:
@@ -224,6 +209,9 @@ func _activate_nib_dash() -> void:
 	var dur: float = data.duration * (1.25 if has_slipstream else 0.85)
 	car.apply_boost(dur, bonus)
 	AbilitySfx.play_tone(car, "nib_dash", 420.0, 960.0 if has_slipstream else 680.0, 0.30)
+	var pool: EffectPool = EffectPool.get_or_create(car)
+	if pool != null:
+		pool.play_effekseer(EffectPool.FX_DASH, car.global_position + Vector3.UP * 0.6, 0.75)
 
 
 func _activate_brom_bulldoze() -> void:
@@ -231,6 +219,9 @@ func _activate_brom_bulldoze() -> void:
 	car.set_unstoppable(true)
 	car.apply_boost(1.2, data.base_bonus)
 	AbilitySfx.play_tone(car, "brom_bulldoze", 180.0, 95.0, 0.36)
+	var pool: EffectPool = EffectPool.get_or_create(car)
+	if pool != null:
+		pool.play_effekseer(EffectPool.FX_BULLDOZE, car.global_position + Vector3.UP * 0.4, 0.85)
 
 
 func _apply_bulldoze_push() -> void:
@@ -263,10 +254,16 @@ func _activate_pip_goo() -> void:
 	puddle.position = back_pos
 	parent.add_child(puddle)
 	AbilitySfx.play_tone(car, "pip_goo", 340.0, 170.0, 0.24)
+	var pool: EffectPool = EffectPool.get_or_create(car)
+	if pool != null:
+		pool.play_effekseer(EffectPool.FX_GOO_SPLASH, back_pos, 0.65)
 
 
 func _activate_zuzu_gravity() -> void:
 	var affected: int = 0
+	var pool: EffectPool = EffectPool.get_or_create(car)
+	if pool != null:
+		pool.play_effekseer(EffectPool.FX_GRAVITY, car.global_position + Vector3.UP * 0.5, 1.05)
 	for other: Car in all_cars:
 		if other == car or not is_instance_valid(other):
 			continue
@@ -276,6 +273,8 @@ func _activate_zuzu_gravity() -> void:
 				continue
 			other.apply_low_gravity(data.duration)
 			other.trigger_driver_hit()
+			if pool != null:
+				pool.play_effekseer(EffectPool.FX_GRAVITY, other.global_position + Vector3.UP * 0.7, 0.55)
 			affected += 1
 	AbilitySfx.play_tone(car, "zuzu_gravity", 520.0, 880.0 if affected > 0 else 640.0, 0.35)
 
@@ -305,6 +304,9 @@ func _activate_rook_snatch() -> void:
 			my_items.call("give_item", stolen_id)
 			best_target.trigger_driver_hit()
 			_spawn_snatch_beam(best_target)
+			var pool: EffectPool = EffectPool.get_or_create(car)
+			if pool != null:
+				pool.play_effekseer(EffectPool.FX_SNATCH, best_target.global_position + Vector3.UP * 0.8, 0.75)
 			AbilitySfx.play_tone(car, "rook_snatch", 620.0, 980.0, 0.22)
 			return
 
