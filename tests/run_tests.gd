@@ -28,6 +28,8 @@ func _run_all() -> void:
 	await _test_meadow_loop_layout_and_terrain()
 	await _test_meadow_loop_full_lap()
 	await _test_meadow_loop_jump_and_shortcut()
+	await _test_phase5_restart_and_standings()
+	await _test_phase5_player_mode_full_race()
 	await _test_phase5_eight_ai_three_lap_race()
 	await _test_five_minute_stability()
 
@@ -1008,18 +1010,106 @@ func _test_meadow_loop_jump_and_shortcut() -> void:
 	await _step_frames(2)
 
 
-func _test_phase5_eight_ai_three_lap_race() -> void:
+func _test_phase5_restart_and_standings() -> void:
 	var track_scene: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
 	var track: Node3D = track_scene.instantiate() as Node3D
 	root.add_child(track)
-	await _step_frames(3)
+	await _step_frames(4)
 
 	var rm: RaceManager = track.get_node_or_null("RaceManager") as RaceManager
-	if rm != null:
-		rm.queue_free()
-		await _step_frames(2)
+	_assert_true(rm != null, "MeadowLoop should instantiate RaceManager")
+	var racers: Array[RacerState] = rm.get_racers()
+	_assert_true(racers.size() == 8, "race should have 8 racers")
 
-	rm = RaceManager.new()
+	# On start grid, player in back slot must be 8th / 8 and grid order 1..8
+	_assert_true(racers[0].position == 8, "player at back of grid should start 8th/8 (got %d)" % racers[0].position)
+	var standings: Array[RacerState] = rm.get_standings()
+	for idx: int in standings.size():
+		_assert_true(standings[idx].grid_slot == idx, "grid slot %d should be in position %d" % [standings[idx].grid_slot, idx + 1])
+
+	# Road projection progress increases along curved road (during active racing)
+	rm.skip_countdown = true
+	rm.restart_race()
+	var rd: TrackRaceData = track.get_race_data()
+	var pcar: Car = racers[0].car
+	var start_prog: float = racers[0].progress
+	var ahead_xf: Transform3D = rd.road_samples[(rd.start_sample_idx + 25) % rd.road_samples.size()]
+	pcar.global_transform = Transform3D(ahead_xf.basis, ahead_xf.origin + Vector3.UP * 0.2)
+	pcar.reset_physics_interpolation()
+	racers[0].next_cp = 1
+	await _step_frames(2)
+	_assert_true(racers[0].progress > start_prog + 20.0, "road-projected progress should advance along track")
+	rm.skip_countdown = false
+
+	# Finish player race -> player car keeps driving via cruise AI (not stopped at line), then restart restores use_player_input
+	rm._finish_race_for_player()
+	_assert_true(rm.player_finished, "player_finished should be true")
+	_assert_true(racers[0].ai != null and racers[0].ai.active, "player car should cruise on AI after finish so it does not block line")
+	rm.restart_race()
+	_assert_true(not rm.player_finished, "restart_race should clear player_finished")
+	_assert_true(pcar.use_player_input, "restart_race must restore use_player_input = true")
+	_assert_true(racers[0].ai != null and not racers[0].ai.active, "restart_race must disable post-finish cruise AI")
+
+	# Step past 3s countdown and verify player car can drive
+	for _f: int in 190:
+		await physics_frame
+	_assert_true(not pcar.freeze and pcar.use_player_input, "player car should be unfrozen and drivable after countdown")
+	pcar.use_player_input = false
+	for _f: int in 45:
+		pcar.set_controls(1.0, 0.0, 0.0, false)
+		await physics_frame
+	_assert_true(pcar.get_forward_speed() > 6.0, "player car should accelerate after restart (speed=%.2f)" % pcar.get_forward_speed())
+
+	track.queue_free()
+	await _step_frames(2)
+
+
+func _test_phase5_player_mode_full_race() -> void:
+	var track_scene: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
+	var track: Node3D = track_scene.instantiate() as Node3D
+	track.set_meta("no_race", true)
+	root.add_child(track)
+	await _step_frames(2)
+
+	var rm := RaceManager.new()
+	rm.name = "RaceManager"
+	track.add_child(rm)
+	var player_car: Car = track.get_node("Car") as Car
+	rm.setup(track, player_car, false, true, false)
+	await _step_frames(2)
+
+	# Drive player car with a scripted controller until player finishes, then let RaceManager cruise it
+	var rd: TrackRaceData = track.get_race_data()
+	var scripted_ai := AiDriver.new()
+	track.add_child(scripted_ai)
+	scripted_ai.setup(player_car, 0, rd.road_samples, rd.shortcut_samples, rm.get_cars())
+	player_car.use_player_input = false
+	scripted_ai.active = true
+
+	for _tick: int in 18000:
+		if rm.player_finished and scripted_ai.active:
+			scripted_ai.active = false
+		await physics_frame
+		if rm.is_all_finished():
+			break
+
+	_assert_true(rm.player_finished, "scripted player should finish 3 laps in player mode")
+	_assert_true(rm.is_all_finished(), "all 8 racers should finish 3 laps in player mode without being blocked")
+	for rs: RacerState in rm.get_standings():
+		_assert_true(rs.finished and rs.finish_time > 0.0, "%s should have valid finish time in player mode" % rs.racer_name)
+
+	track.queue_free()
+	await _step_frames(2)
+
+
+func _test_phase5_eight_ai_three_lap_race() -> void:
+	var track_scene: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
+	var track: Node3D = track_scene.instantiate() as Node3D
+	track.set_meta("no_race", true)
+	root.add_child(track)
+	await _step_frames(2)
+
+	var rm := RaceManager.new()
 	rm.name = "RaceManager"
 	track.add_child(rm)
 	var player_car: Car = track.get_node("Car") as Car
@@ -1029,13 +1119,13 @@ func _test_phase5_eight_ai_three_lap_race() -> void:
 	_assert_true(rm.get_cars().size() == 8, "race should have 8 cars (got %d)" % rm.get_cars().size())
 
 	# Verify checkpoints cannot be skipped: crossing start/finish with next_cp=0 must keep lap=1
-	var racers: Array[Dictionary] = rm.get_racers()
-	var test_car: Car = racers[0]["car"] as Car
+	var racers: Array[RacerState] = rm.get_racers()
+	var test_car: Car = racers[0].car
 	var saved_xf: Transform3D = test_car.global_transform
 	test_car.global_transform = Transform3D(Basis.IDENTITY, Vector3(-280.0, 2.02, 70.0))
 	test_car.reset_physics_interpolation()
 	await _step_frames(4)
-	_assert_true(int(racers[0]["lap"]) == 1, "skipping checkpoints must not increment lap")
+	_assert_true(racers[0].lap == 1, "skipping checkpoints must not increment lap")
 	test_car.global_transform = saved_xf
 	test_car.reset_physics_interpolation()
 	rm.restart_race()
@@ -1050,22 +1140,22 @@ func _test_phase5_eight_ai_three_lap_race() -> void:
 		await physics_frame
 		if tick > 0 and tick % 1800 == 0:
 			var done_cnt: int = 0
-			for r: Dictionary in rm.get_racers():
-				if bool(r["finished"]):
+			for r: RacerState in rm.get_racers():
+				if r.finished:
 					done_cnt += 1
 			print("AI_RACE_PROGRESS t=%.0fs finished=%d/8" % [float(tick) / 60.0, done_cnt])
 		if rm.is_all_finished():
 			break
 
 	_assert_true(rm.is_all_finished(), "all 8 AI racers should finish 3 laps without getting stuck")
-	var standings: Array[Dictionary] = rm.get_standings()
+	var standings: Array[RacerState] = rm.get_standings()
 	var prev_time: float = 0.0
 	for idx: int in standings.size():
-		var s: Dictionary = standings[idx]
-		var ft: float = float(s["finish_time"])
-		print("AI_RACE %d: %s (%s) %.2fs" % [idx + 1, str(s["name"]), str(s["vehicle"]), ft])
-		_assert_true(bool(s["finished"]), "%s did not finish 3 laps" % str(s["name"]))
-		_assert_true(int(s["position"]) == idx + 1, "standing position mismatch for %s" % str(s["name"]))
+		var s: RacerState = standings[idx]
+		var ft: float = s.finish_time
+		print("AI_RACE %d: %s (%s) %.2fs" % [idx + 1, s.racer_name, s.vehicle, ft])
+		_assert_true(s.finished, "%s did not finish 3 laps" % s.racer_name)
+		_assert_true(s.position == idx + 1, "standing position mismatch for %s" % s.racer_name)
 		_assert_true(ft >= prev_time, "finish_time order invalid at rank %d" % [idx + 1])
 		prev_time = ft
 
