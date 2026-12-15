@@ -226,9 +226,9 @@ func _build_road_curve() -> void:
 		Vector3(280.0, 9.0, -60.0),    # Chicane exit (Right)
 		Vector3(285.0, 7.0, -5.0),     # Jump approach straight
 		Vector3(285.0, 6.2, 85.0),     # Jump landing & shortcut fork
-		Vector3(315.0, 5.0, 220.0),    # Corner 5: SE bulge sweeper
-		Vector3(240.0, 4.5, 305.0),    # SE bulge apex
-		Vector3(135.0, 3.8, 290.0),    # SE bulge exit & shortcut merge
+		Vector3(302.0, 5.0, 198.0),    # Corner 5: SE bulge sweeper
+		Vector3(225.0, 4.5, 278.0),    # SE bulge apex
+		Vector3(135.0, 3.8, 282.0),    # SE bulge exit & shortcut merge
 		Vector3(75.0, 3.2, 245.0),     # Corner 6: Village turn
 		Vector3(20.0, 2.8, 220.0),     # Village / Pond straight
 		Vector3(-45.0, 3.8, 265.0),    # Corner 7: Stone Arch Bridge over River
@@ -619,7 +619,7 @@ func _build_terrain() -> void:
 			elif best_d2 < 1225.0: # 35m radius
 				var dist: float = sqrt(best_d2)
 				var is_ramp_zone: bool = wx > 255.0 and wz > -8.0 and wz < 25.0
-				var flat_y: float = best_y - (0.65 if is_ramp_zone else 0.16)
+				var flat_y: float = best_y - (0.65 if is_ramp_zone else 0.45)
 				if dist <= 12.0:
 					final_h = flat_y
 				else:
@@ -721,12 +721,11 @@ func _build_landmarks_and_boost_pads() -> void:
 		ToonShaderHelper.apply_toon_shaders(cottage, _outline_material)
 		add_child(cottage)
 
-	# 4 Large Bright Animated Boost Pads:
-	# Start straight, Hilltop Long Sweeper, Jump Approach Ramp, Shortcut Path
+	# 3 Large Bright Animated Boost Pads:
+	# Start straight, Hilltop Long Sweeper, Jump Approach Ramp
 	_spawn_boost_pad(Vector3(-280.0, 2.02, -30.0), 0.0)
 	_spawn_boost_pad(Vector3(62.0, 23.85, -326.0), deg_to_rad(-102.0))
 	_spawn_boost_pad(Vector3(285.0, 7.05, -10.0), deg_to_rad(180.0))
-	_spawn_boost_pad(Vector3(205.0, 4.74, 192.0), deg_to_rad(132.0))
 
 
 func _spawn_boost_pad(pos: Vector3, yaw: float) -> void:
