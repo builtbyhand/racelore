@@ -172,14 +172,30 @@ func _draw_speed_lines() -> void:
 	var sz: Vector2 = _speed_lines.get_viewport_rect().size
 	var center: Vector2 = sz * 0.5
 	var t_off: float = float(Time.get_ticks_msec()) * 0.015
-	var count: int = 24
+	# Soft multi-step edge vignette during boost / high speed (no hard rectangle edge)
+	var steps: int = 6
+	var max_w: float = sz.x * 0.12
+	var max_h: float = sz.y * 0.14
+	for s: int in steps:
+		var t: float = 1.0 - float(s) / float(steps)
+		var step_a: float = 0.055 * t * _speed_line_intensity
+		var vig_col := Color(0.03, 0.14, 0.28, step_a)
+		var bw: float = max_w * (float(steps - s) / float(steps))
+		var bh: float = max_h * (float(steps - s) / float(steps))
+		_speed_lines.draw_rect(Rect2(0.0, 0.0, sz.x, bh), vig_col)
+		_speed_lines.draw_rect(Rect2(0.0, sz.y - bh, sz.x, bh), vig_col)
+		_speed_lines.draw_rect(Rect2(0.0, 0.0, bw, sz.y), vig_col)
+		_speed_lines.draw_rect(Rect2(sz.x - bw, 0.0, bw, sz.y), vig_col)
+
+	# Speed lines strictly in the outer screen edges
+	var count: int = 28
 	for i: int in count:
-		var ang: float = float(i) * (TAU / float(count)) + sin(t_off + float(i)) * 0.03
+		var ang: float = float(i) * (TAU / float(count)) + sin(t_off + float(i)) * 0.025
 		var dir := Vector2(cos(ang), sin(ang))
-		var inner_r: float = sz.length() * (0.36 + 0.04 * sin(t_off * 2.0 + float(i) * 1.7))
-		var outer_r: float = sz.length() * 0.56
-		var col := Color(1.0, 1.0, 1.0, 0.42 * _speed_line_intensity)
-		_speed_lines.draw_line(center + dir * inner_r, center + dir * outer_r, col, 3.0)
+		var inner_r: float = sz.length() * (0.43 + 0.03 * sin(t_off * 2.0 + float(i) * 1.7))
+		var outer_r: float = sz.length() * 0.58
+		var col := Color(1.0, 1.0, 1.0, 0.45 * _speed_line_intensity)
+		_speed_lines.draw_line(center + dir * inner_r, center + dir * outer_r, col, 2.5)
 
 
 func _make_label(font_size: int, col: Color) -> Label:

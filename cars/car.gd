@@ -778,11 +778,16 @@ func _update_visuals(delta: float) -> void:
 	if _drifting:
 		steer_visual = _drift_direction * tuning.visual_drift_base_angle + _steer_input * tuning.visual_drift_steer_angle
 
+	var wobble_amp: float = clampf(absf(get_forward_speed()) / maxf(tuning.max_speed, 1.0), 0.0, 1.0)
+	if is_offroad():
+		wobble_amp *= 1.8
+	var wobble_t: float = float(Time.get_ticks_msec()) * 0.032
 	for i: int in 4:
 		var yaw: float = steer_visual if i < 2 else 0.0
+		var wobble: float = sin(wobble_t + float(i) * 1.7) * 0.022 * wobble_amp if _grounded_count >= 2 else 0.0
 		var spin: float = _front_spin_angle if i < 2 else _rear_spin_angle
 		for part: Node3D in _wheel_groups[i]:
-			part.rotation = Vector3(spin, yaw, 0.0)
+			part.rotation = Vector3(spin, yaw + wobble * 0.5, wobble)
 
 	if _steering_wheel != null:
 		var tilt: float = deg_to_rad(90.0 - tuning.steering_column_pitch_deg)

@@ -9,6 +9,7 @@ var _smoothed_forward: Vector3 = Vector3.FORWARD
 var _smoothed_height: float = 0.0
 var _trauma: float = 0.0
 var _shake_time: float = 0.0
+var _fov_kick: float = 0.0
 
 
 func _ready() -> void:
@@ -34,6 +35,10 @@ func add_trauma(amount: float) -> void:
 	if not shake_enabled:
 		return
 	_trauma = clampf(_trauma + amount, 0.0, 1.0)
+
+
+func add_fov_kick(amount: float) -> void:
+	_fov_kick = maxf(_fov_kick, clampf(amount, 0.0, 10.0))
 
 
 func get_trauma() -> float:
@@ -88,6 +93,9 @@ func _process(delta: float) -> void:
 	var desired_fov: float = lerpf(tuning.base_fov, tuning.max_fov, speed_ratio)
 	if target.is_boosting():
 		desired_fov += tuning.boost_fov_bonus
+	if _fov_kick > 0.0:
+		_fov_kick = maxf(0.0, _fov_kick - delta * 12.0)
+		desired_fov += _fov_kick
 	var fov_alpha: float = 1.0 - exp(-tuning.fov_stiffness * delta)
 	fov = lerpf(fov, desired_fov, fov_alpha)
 

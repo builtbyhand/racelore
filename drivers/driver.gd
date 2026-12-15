@@ -11,6 +11,8 @@ var _head_pivot: Node3D = null
 var _arm_l_pivot: Node3D = null
 var _arm_r_pivot: Node3D = null
 var _tail_pivot: Node3D = null
+var _secondary_nodes: Array[Node3D] = []
+var _secondary_base_rot: Array[Vector3] = []
 
 var _anim_time: float = 0.0
 var _cheer_timer: float = 0.0
@@ -67,6 +69,8 @@ func _load_model() -> void:
 	_arm_l_pivot = null
 	_arm_r_pivot = null
 	_tail_pivot = null
+	_secondary_nodes.clear()
+	_secondary_base_rot.clear()
 
 	if profile == null or profile.model_scene == null:
 		return
@@ -83,6 +87,17 @@ func _setup_pivots() -> void:
 	_arm_l_pivot = _group_parts_into_pivot("arm_l_", "ArmLPivot", profile.arm_l_pivot_pos)
 	_arm_r_pivot = _group_parts_into_pivot("arm_r_", "ArmRPivot", profile.arm_r_pivot_pos)
 	_tail_pivot = _group_parts_into_pivot("tail_", "TailPivot", profile.tail_pivot_pos)
+	_collect_secondary_nodes(_model_instance)
+
+
+func _collect_secondary_nodes(root: Node) -> void:
+	for child: Node in root.get_children():
+		if child is Node3D:
+			var lname: String = child.name.to_lower()
+			if "ear" in lname or "scarf" in lname or "antenna" in lname or "tuft" in lname:
+				_secondary_nodes.append(child as Node3D)
+				_secondary_base_rot.append((child as Node3D).rotation)
+		_collect_secondary_nodes(child)
 
 
 func _group_parts_into_pivot(prefix: String, pivot_name: String, default_pos: Vector3) -> Node3D:
@@ -163,8 +178,14 @@ func update_animation(delta: float, steer_input: float, speed_ratio: float) -> v
 	if _arm_r_pivot != null:
 		_arm_r_pivot.rotation = _arm_r_pivot.rotation.lerp(target_arm_r_rot, clampf(delta * 14.0, 0.0, 1.0))
 	if _tail_pivot != null:
-		var wag_speed: float = 12.0 if _cheer_timer > 0.0 else (4.0 + 4.0 * clampf(speed_ratio, 0.0, 1.0))
-		var wag_amp: float = 0.24 if _cheer_timer > 0.0 else 0.08
-		_tail_pivot.rotation = Vector3(0.0, sin(_anim_time * wag_speed) * wag_amp, 0.0)
+		var wag_speed: float = 12.0 if _cheer_timer > 0.0 else (4.0 + 5.0 * clampf(speed_ratio, 0.0, 1.0))
+		var wag_amp: float = 0.24 if _cheer_timer > 0.0 else (0.08 + 0.08 * clampf(speed_ratio, 0.0, 1.0))
+		_tail_pivot.rotation = Vector3(-0.12 * clampf(speed_ratio, 0.0, 1.0), sin(_anim_time * wag_speed) * wag_amp, -_steer_blend * 0.14)
+	for idx: int in _secondary_nodes.size():
+		var sn: Node3D = _secondary_nodes[idx]
+		if is_instance_valid(sn):
+			var base_r: Vector3 = _secondary_base_rot[idx]
+			var flutter: float = sin(_anim_time * (9.0 + 7.0 * clampf(speed_ratio, 0.0, 1.0)) + float(idx) * 1.1) * (0.04 + 0.10 * clampf(speed_ratio, 0.0, 1.0))
+			sn.rotation = base_r + Vector3(-0.14 * clampf(speed_ratio, 0.0, 1.0) + flutter, 0.0, -_steer_blend * 0.12)
 	if _model_instance != null:
 		_model_instance.position.y = lerpf(_model_instance.position.y, target_body_y, clampf(delta * 16.0, 0.0, 1.0))
