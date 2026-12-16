@@ -38,6 +38,7 @@ func _run_all() -> void:
 		return
 
 	_test_physics_settings()
+	await _test_mobile_renderer_and_quality_presets()
 	_test_tuning_resources()
 	await _test_accelerate_brake_reverse()
 	await _test_brake_priority_and_boost_cut()
@@ -91,6 +92,34 @@ func _test_physics_settings() -> void:
 	_assert_true(engine_name == "Jolt Physics", "physics engine should be Jolt Physics, got '%s'" % engine_name)
 	var interp: bool = bool(ProjectSettings.get_setting("physics/common/physics_interpolation"))
 	_assert_true(interp, "physics/common/physics_interpolation should be enabled")
+
+
+func _test_mobile_renderer_and_quality_presets() -> void:
+	var r_method: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method"))
+	var r_mobile: String = str(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile"))
+	_assert_true(r_method == "mobile", "rendering_method should be mobile, got '%s'" % r_method)
+	_assert_true(r_mobile == "mobile", "rendering_method.mobile should be mobile, got '%s'" % r_mobile)
+
+	var stretch_mode: String = str(ProjectSettings.get_setting("display/window/stretch/mode"))
+	var stretch_aspect: String = str(ProjectSettings.get_setting("display/window/stretch/aspect"))
+	_assert_true(stretch_mode == "canvas_items", "stretch mode should be canvas_items, got '%s'" % stretch_mode)
+	_assert_true(stretch_aspect == "expand", "stretch aspect should be expand, got '%s'" % stretch_aspect)
+
+	var col: QualityPresetCollection = QualityManager.get_collection()
+	_assert_true(col != null and col.presets.size() == 4, "quality_presets.tres should define 4 presets")
+	_assert_true(col.default_android_preset == "Medium", "Android default preset should be Medium")
+	_assert_true(col.default_desktop_preset == "High", "Desktop default preset should be High")
+
+	var low_p: QualityPreset = QualityManager.apply_preset(null, "Low")
+	var ultra_p: QualityPreset = QualityManager.apply_preset(null, "Ultra")
+	_assert_true(low_p != null and low_p.resolution_scale < 0.8 and not low_p.glow_enabled, "Low preset should lower resolution_scale and disable glow")
+	_assert_true(ultra_p != null and ultra_p.msaa_level == 2 and ultra_p.prop_draw_distance_scale > 1.2, "Ultra preset should enable 4x MSAA and extended draw distance")
+	QualityManager.apply_preset(null, QualityManager.get_default_preset_name())
+
+	var hud := RaceHud.new()
+	var m: Vector4 = hud.compute_safe_margins(Rect2i(80, 40, 2240, 1020), Vector2i(2400, 1080), Vector2(1280.0, 720.0))
+	_assert_true(m.x > 40.0 and m.y > 20.0 and m.z > 40.0 and m.w > 10.0, "safe area margins should scale into viewport space: %s" % str(m))
+	hud.free()
 
 
 func _test_tuning_resources() -> void:

@@ -134,6 +134,9 @@ func _warm_up_shaders_and_start(user_args: PackedStringArray) -> void:
 	if "--profile-fps" in user_args:
 		_profile_fps_around_lap()
 		return
+	if "--profile-mobile" in user_args:
+		_profile_mobile_fps()
+		return
 	if "--phase6-shots" in user_args:
 		_take_phase6_screenshots_and_quit()
 		return
@@ -473,6 +476,46 @@ func _profile_fps_around_lap() -> void:
 		for _i: int in 120:
 			await get_tree().process_frame
 		print("PROFILE_FPS %s: %d" % [pt[0], Engine.get_frames_per_second()])
+	get_tree().quit()
+
+
+func _profile_mobile_fps() -> void:
+	for preset_name: String in ["Low", "Medium", "High"]:
+		QualityManager.apply_preset(self, preset_name)
+		if _race_manager != null:
+			_race_manager.skip_countdown = true
+			_race_manager.all_ai_mode = false
+			_race_manager.restart_race()
+			var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
+			if hud_node != null:
+				hud_node.update_quality_label(preset_name)
+		for _i: int in 90:
+			await get_tree().process_frame
+		var start_fps: int = Engine.get_frames_per_second()
+
+		if _car != null:
+			_car.use_player_input = false
+			for _i: int in 75:
+				_car.set_controls(1.0, 0.0, 0.0, false)
+				await get_tree().process_frame
+			for _i: int in 75:
+				_car.set_controls(1.0, 0.85, 0.0, true)
+				await get_tree().process_frame
+		var drift_fps: int = Engine.get_frames_per_second()
+
+		if _race_manager != null:
+			_race_manager.all_ai_mode = true
+			_race_manager.restart_race()
+		for _i: int in 100:
+			await get_tree().process_frame
+		if _race_manager != null:
+			for r in _race_manager.get_racers():
+				if r.car != null:
+					r.car.apply_boost(2.5, 10.0)
+		for _i: int in 45:
+			await get_tree().process_frame
+		var pack_fps: int = Engine.get_frames_per_second()
+		print("MOBILE_FPS %s: start=%d drift=%d pack=%d" % [preset_name, start_fps, drift_fps, pack_fps])
 	get_tree().quit()
 
 
