@@ -31,6 +31,11 @@ func _run_all() -> void:
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
 		quit(1 if _failures > 0 else 0)
 		return
+	if only_test == "phase8":
+		await _test_phase8_ui_settings_and_audio()
+		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
+		quit(1 if _failures > 0 else 0)
+		return
 	if only_test == "ai_race":
 		await _test_phase5_eight_ai_three_lap_race()
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -59,6 +64,7 @@ func _run_all() -> void:
 	await _test_phase5_player_mode_full_race()
 	await _test_phase6_abilities_quirks_items()
 	await _test_phase7_effects_and_pooling()
+	await _test_phase8_ui_settings_and_audio()
 	await _test_phase5_eight_ai_three_lap_race()
 	await _test_five_minute_stability()
 
@@ -1468,4 +1474,94 @@ func _test_phase5_eight_ai_three_lap_race() -> void:
 		prev_time = ft
 
 	track.queue_free()
+	await _step_frames(2)
+
+
+func _test_phase8_ui_settings_and_audio() -> void:
+	# 1. GameSettings persistence roundtrip
+	var tmp_path: String = "user://test_phase8_settings.cfg"
+	GameSettings.quality_preset = "Low"
+	GameSettings.camera_shake = false
+	GameSettings.steering_sensitivity = 1.45
+	GameSettings.control_layout = "tilt"
+	GameSettings.auto_accelerate = true
+	GameSettings.touch_scale = 1.25
+	GameSettings.swap_touch_sides = true
+	GameSettings.master_volume = 0.7
+	GameSettings.music_volume = 0.4
+	GameSettings.sfx_volume = 0.9
+	GameSettings.last_driver_index = 4
+	GameSettings.last_car_index = 3
+	var save_err: Error = GameSettings.save_to(tmp_path)
+	_assert_true(save_err == OK, "GameSettings.save_to should succeed")
+
+	GameSettings.quality_preset = "Ultra"
+	GameSettings.last_driver_index = 0
+	GameSettings.last_car_index = 0
+	GameSettings.load_from(tmp_path)
+	_assert_true(GameSettings.quality_preset == "Low", "GameSettings should restore quality_preset")
+	_assert_true(not GameSettings.camera_shake, "GameSettings should restore camera_shake")
+	_assert_true(absf(GameSettings.steering_sensitivity - 1.45) < 0.01, "GameSettings should restore steering_sensitivity")
+	_assert_true(GameSettings.control_layout == "tilt", "GameSettings should restore control_layout")
+	_assert_true(GameSettings.auto_accelerate, "GameSettings should restore auto_accelerate")
+	_assert_true(GameSettings.swap_touch_sides, "GameSettings should restore swap_touch_sides")
+	_assert_true(GameSettings.last_driver_index == 4 and GameSettings.last_car_index == 3, "GameSettings should restore last driver & car")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
+	GameSettings.load_from()
+
+	# 2. AudioManager procedural stream synthesis
+	var am := AudioManager.new()
+	var eng: AudioStreamWAV = am._synth_engine_loop()
+	var drf: AudioStreamWAV = am._synth_drift_loop()
+	var mus: AudioStreamWAV = am._synth_music_loop()
+	var swp: AudioStreamWAV = am._synth_sweep(240.0, 680.0, 0.25, 0.4, true)
+	_assert_true(eng != null and eng.data.size() > 1000, "AudioManager engine loop WAV should be non-empty")
+	_assert_true(drf != null and drf.data.size() > 1000, "AudioManager drift loop WAV should be non-empty")
+	_assert_true(mus != null and mus.data.size() > 10000, "AudioManager music loop WAV should be non-empty")
+	_assert_true(swp != null and swp.data.size() > 500, "AudioManager sweep WAV should be non-empty")
+	am.queue_free()
+
+	# 3. TouchControls layout, swap sides, and auto-accelerate toggle
+	var tc := TouchControls.new()
+	root.add_child(tc)
+	await _step_frames(1)
+	GameSettings.swap_touch_sides = false
+	GameSettings.auto_accelerate = false
+	tc.apply_layout(Vector4(20.0, 10.0, 20.0, 10.0))
+	_assert_true(tc._btn_gas.visible, "GAS touch button should be visible when auto_accelerate is false")
+	GameSettings.auto_accelerate = true
+	GameSettings.swap_touch_sides = true
+	tc.apply_layout(Vector4(20.0, 10.0, 20.0, 10.0))
+	_assert_true(not tc._btn_gas.visible, "GAS touch button should hide when auto_accelerate is true")
+	_assert_true(tc._left_area.anchor_left > 0.5, "Stick area should move to right side when swap_touch_sides is true")
+	tc.queue_free()
+	GameSettings.load_from()
+
+	# 4. TrackMinimap setup
+	var mm := TrackMinimap.new()
+	root.add_child(mm)
+	var samples: Array[Transform3D] = [
+		Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.0)),
+		Transform3D(Basis.IDENTITY, Vector3(100.0, 0.0, 0.0)),
+		Transform3D(Basis.IDENTITY, Vector3(100.0, 0.0, 100.0)),
+	]
+	var dummy_racers: Array[RacerState] = []
+	mm.setup(samples, dummy_racers)
+	_assert_true(mm._road_pts.size() == 3, "TrackMinimap should project road samples")
+	mm.queue_free()
+
+	# 5. MainMenu instantiation & screen navigation
+	var menu_scene: PackedScene = load("res://ui/main_menu.tscn") as PackedScene
+	var menu: MainMenu = menu_scene.instantiate() as MainMenu
+	root.add_child(menu)
+	await _step_frames(2)
+	_assert_true(menu._driver_profiles.size() == 6, "MainMenu should load all 6 drivers")
+	_assert_true(menu._car_tunings.size() == 6, "MainMenu should load all 6 cars")
+	menu.show_screen_for_capture(MainMenu.Screen.DRIVER)
+	_assert_true(menu._driver_panel.visible and not menu._title_panel.visible, "MainMenu should show Driver Select")
+	menu.show_screen_for_capture(MainMenu.Screen.CAR)
+	_assert_true(menu._car_panel.visible and not menu._driver_panel.visible, "MainMenu should show Car Select")
+	menu.show_screen_for_capture(MainMenu.Screen.TRACK)
+	_assert_true(menu._track_panel.visible and not menu._car_panel.visible, "MainMenu should show Track Select")
+	menu.queue_free()
 	await _step_frames(2)
