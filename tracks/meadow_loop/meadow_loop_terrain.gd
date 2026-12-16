@@ -206,7 +206,9 @@ func bake_to_scene(road: MeadowLoopRoad, river: MeadowLoopRiver, village_spots: 
 			var x_start: int = cx_i * chunk_quads
 			var x_end: int = (TOTAL_SIZE - 1) if cx_i == CHUNKS_PER_AXIS - 1 else (x_start + chunk_quads)
 			var road_d: float = _chunk_min_road_dist(x_start, x_end, z_start, z_end, road)
-			if road_d <= 45.0:
+			var river_d: float = _chunk_min_river_dist(x_start, x_end, z_start, z_end, river)
+			var near_dist: float = minf(road_d, river_d)
+			if near_dist <= 45.0:
 				var mi0 := MeshInstance3D.new()
 				mi0.name = "Chunk_%d_%d_LOD0" % [cx_i, cz_i]
 				mi0.mesh = _build_chunk_mesh(heights, colors, x_start, x_end, z_start, z_end, 1, toon_mat)
@@ -224,7 +226,7 @@ func bake_to_scene(road: MeadowLoopRoad, river: MeadowLoopRiver, village_spots: 
 				mi1.visibility_range_end = 0.0
 				root.add_child(mi1)
 				mi1.owner = root
-			elif road_d <= 135.0:
+			elif near_dist <= 135.0:
 				var mi1 := MeshInstance3D.new()
 				mi1.name = "Chunk_%d_%d_LOD1" % [cx_i, cz_i]
 				mi1.mesh = _build_chunk_mesh(heights, colors, x_start, x_end, z_start, z_end, 2, toon_mat)
@@ -287,6 +289,24 @@ func _chunk_min_road_dist(x0: int, x1: int, z0: int, z1: int, road: MeadowLoopRo
 		if d2 < best_d2:
 			best_d2 = d2
 	return sqrt(best_d2)
+
+
+func _chunk_min_river_dist(x0: int, x1: int, z0: int, z1: int, river: MeadowLoopRiver) -> float:
+	var min_x: float = ORIGIN_XZ + float(x0) * SPACING
+	var max_x: float = ORIGIN_XZ + float(x1) * SPACING
+	var min_z: float = ORIGIN_XZ + float(z0) * SPACING
+	var max_z: float = ORIGIN_XZ + float(z1) * SPACING
+	var best_d2: float = 1e12
+	for p: Vector3 in river.river_samples:
+		var cx: float = clampf(p.x, min_x, max_x)
+		var cz: float = clampf(p.z, min_z, max_z)
+		var d2: float = (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz)
+		if d2 < best_d2:
+			best_d2 = d2
+	var pcx: float = clampf(MeadowLoopRiver.POND_CENTER.x, min_x, max_x)
+	var pcz: float = clampf(MeadowLoopRiver.POND_CENTER.y, min_z, max_z)
+	var pond_d: float = maxf(0.0, Vector2(MeadowLoopRiver.POND_CENTER.x - pcx, MeadowLoopRiver.POND_CENTER.y - pcz).length() - 56.0)
+	return minf(sqrt(best_d2), pond_d)
 
 
 func _build_chunk_mesh(heights: PackedFloat32Array, colors: PackedColorArray, x0: int, x1: int, z0: int, z1: int, step: int, mat: Material) -> ArrayMesh:
