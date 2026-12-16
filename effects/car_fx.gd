@@ -444,9 +444,9 @@ func _physics_process(delta: float) -> void:
 			var pool: EffectPool = EffectPool.get_or_create(car)
 			if pool != null:
 				var rear_c: Vector3 = car.global_position + car.global_basis.z * 1.05 + Vector3.UP * 0.30
-				var trail_col := Color(1.0, 0.68, 0.24, 0.72)
-				pool.add_trail_ribbon_point(rid_base + 10, rear_c - car.global_basis.x * 0.68, car.global_basis.x, 0.085, trail_col)
-				pool.add_trail_ribbon_point(rid_base + 11, rear_c + car.global_basis.x * 0.68, car.global_basis.x, 0.085, trail_col)
+				var trail_col := Color(1.0, 0.56, 0.16, 0.58)
+				pool.add_trail_ribbon_point(rid_base + 10, rear_c - car.global_basis.x * 0.68, car.global_basis.x, 0.24, trail_col)
+				pool.add_trail_ribbon_point(rid_base + 11, rear_c + car.global_basis.x * 0.68, car.global_basis.x, 0.24, trail_col)
 	else:
 		_trail_timer = 0.0
 		var pool: EffectPool = EffectPool.get_or_create(car)

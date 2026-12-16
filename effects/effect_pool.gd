@@ -49,7 +49,7 @@ var _shockwave_timers: PackedFloat32Array = PackedFloat32Array()
 var _shockwave_cursor: int = 0
 
 var _afterimages: Array[MeshInstance3D] = []
-var _afterimage_mats: Array[ShaderMaterial] = []
+var _afterimage_mats: Array[StandardMaterial3D] = []
 var _afterimage_timers: PackedFloat32Array = PackedFloat32Array()
 var _afterimage_cursor: int = 0
 
@@ -125,9 +125,9 @@ func _process(delta: float) -> void:
 		if _afterimage_timers[i] > 0.0:
 			_afterimage_timers[i] = maxf(0.0, _afterimage_timers[i] - delta)
 			var t: float = _afterimage_timers[i] / 0.28
-			_afterimage_mats[i].set_shader_parameter("hdr_energy", 3.2 * t)
-			var sc_xy: float = lerpf(1.25, 0.75, t)
-			_afterimages[i].scale = Vector3(sc_xy, t * 1.1 + 0.15, sc_xy)
+			_afterimage_mats[i].albedo_color.a = t * 0.65
+			var sc_xy: float = lerpf(1.45, 0.85, t)
+			_afterimages[i].scale = Vector3(sc_xy, sc_xy * 1.15, sc_xy)
 			if _afterimage_timers[i] <= 0.0:
 				_afterimages[i].visible = false
 
@@ -260,9 +260,9 @@ func play_landing_dust(world_pos: Vector3, impact_scale: float = 1.0) -> void:
 		return
 	var p: GPUParticles3D = _dust_pool[_dust_cursor]
 	_dust_cursor = (_dust_cursor + 1) % _dust_pool.size()
-	var imp: float = clampf(impact_scale, 0.5, 1.5)
+	var imp: float = clampf(impact_scale, 0.6, 1.8)
 	p.scale = Vector3.ONE * imp
-	p.amount_ratio = clampf(QualityManager.get_particle_scale() * imp, 0.3, 1.0)
+	p.amount_ratio = clampf(QualityManager.get_particle_scale() * clampf(imp * 0.85, 0.4, 1.0), 0.35, 1.0)
 	p.global_position = world_pos
 	p.visible = true
 	p.restart()
@@ -325,15 +325,13 @@ func play_afterimage(xf: Transform3D, col: Color = Color(0.25, 0.88, 1.0)) -> vo
 	var idx: int = _afterimage_cursor
 	_afterimage_cursor = (_afterimage_cursor + 1) % _afterimages.size()
 	var ai: MeshInstance3D = _afterimages[idx]
-	ai.global_transform = xf
-	ai.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
-	ai.global_position += xf.basis.z * 0.9 + Vector3.UP * 0.52
-	ai.scale = Vector3.ONE
-	_afterimage_mats[idx].set_shader_parameter("mid_color", Color(col.r, col.g, col.b, 1.0))
-	_afterimage_mats[idx].set_shader_parameter("outer_color", Color(col.r * 0.5, col.g * 0.75, col.b, 0.9))
-	_afterimage_mats[idx].set_shader_parameter("hdr_energy", 3.2)
+	ai.global_position = xf.origin + xf.basis.z * 0.65 + Vector3.UP * 0.52
+	ai.scale = Vector3(1.0, 1.15, 1.0)
+	_afterimage_mats[idx].albedo_color = Color(col.r, col.g, col.b, 0.65)
+	_afterimage_mats[idx].emission = col
 	ai.visible = true
 	_afterimage_timers[idx] = 0.28
+	play_sparkle_burst(xf.origin + xf.basis.z * 0.55 + Vector3.UP * 0.45, col)
 	pool_reuses += 1
 
 
@@ -433,21 +431,21 @@ func get_total_pooled_nodes() -> int:
 
 func _init_dust_pool() -> void:
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(1.45, 1.45)
+	mesh.size = Vector2(1.9, 1.9)
 	var mat := ShaderMaterial.new()
 	mat.shader = SMOKE_SHADER
 	mat.set_shader_parameter("smoke_tex", SMOKE_TEX)
-	mat.set_shader_parameter("tint_color", Color(0.92, 0.86, 0.72, 0.92))
-	mat.set_shader_parameter("shadow_tint", Color(0.58, 0.52, 0.42, 1.0))
+	mat.set_shader_parameter("tint_color", Color(0.95, 0.90, 0.78, 0.98))
+	mat.set_shader_parameter("shadow_tint", Color(0.62, 0.54, 0.40, 1.0))
 	mesh.material = mat
 
 	var proc := ParticleProcessMaterial.new()
 	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	proc.emission_sphere_radius = 0.85
-	proc.direction = Vector3(0.0, 0.35, 0.0)
+	proc.emission_sphere_radius = 0.95
+	proc.direction = Vector3(0.0, 0.42, 0.0)
 	proc.spread = 88.0
-	proc.initial_velocity_min = 6.0
-	proc.initial_velocity_max = 10.5
+	proc.initial_velocity_min = 7.5
+	proc.initial_velocity_max = 13.0
 	proc.gravity = Vector3(0.0, -3.5, 0.0)
 	proc.turbulence_enabled = true
 	proc.turbulence_noise_strength = 1.4
@@ -468,7 +466,7 @@ func _init_dust_pool() -> void:
 	for i: int in DUST_POOL_SIZE:
 		var gp := GPUParticles3D.new()
 		gp.name = "LandingDust_%d" % i
-		gp.amount = 18
+		gp.amount = 28
 		gp.lifetime = 0.65
 		gp.one_shot = true
 		gp.explosiveness = 0.92
@@ -600,26 +598,34 @@ func _init_shockwave_pool() -> void:
 
 
 func _init_afterimage_pool() -> void:
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.04
-	cm.bottom_radius = 0.82
-	cm.height = 2.5
-	cm.radial_segments = 14
-	cm.cap_top = false
-	cm.cap_bottom = false
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y: int in 64:
+		for x: int in 64:
+			var dx: float = (float(x) - 31.5) / 31.5
+			var dy: float = (float(y) - 31.5) / 31.5
+			var r: float = sqrt(dx * dx + dy * dy)
+			var a: float = pow(clampf(1.0 - r, 0.0, 1.0), 2.2)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	var soft_tex := ImageTexture.create_from_image(img)
+
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.1, 2.1)
 	_afterimage_timers.resize(AFTERIMAGE_POOL_SIZE)
 	for i: int in AFTERIMAGE_POOL_SIZE:
-		var mat := ShaderMaterial.new()
-		mat.shader = BOOST_FLAME_SHADER
-		mat.set_shader_parameter("noise_tex", preload("res://effects/textures/fire_noise.png"))
-		mat.set_shader_parameter("core_color", Color(0.92, 0.99, 1.0, 1.0))
-		mat.set_shader_parameter("mid_color", Color(0.25, 0.88, 1.0, 1.0))
-		mat.set_shader_parameter("outer_color", Color(0.10, 0.55, 0.95, 0.9))
-		mat.set_shader_parameter("scroll_speed", 5.5)
-		mat.set_shader_parameter("hdr_energy", 3.2)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_texture = soft_tex
+		mat.albedo_color = Color(0.25, 0.88, 1.0, 0.65)
+		mat.emission_enabled = true
+		mat.emission = Color(0.25, 0.88, 1.0)
+		mat.emission_energy_multiplier = 2.4
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
 		var mi := MeshInstance3D.new()
 		mi.name = "Afterimage_%d" % i
-		mi.mesh = cm
+		mi.mesh = qm
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visible = false
@@ -648,10 +654,18 @@ func _init_skid_marks() -> void:
 
 
 func _init_light_trails() -> void:
+	var t_img := Image.create(32, 4, false, Image.FORMAT_RGBA8)
+	for x: int in 32:
+		var u: float = float(x) / 31.0
+		var a: float = pow(sin(u * PI), 1.8)
+		for y: int in 4:
+			t_img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+	var soft_trail_tex := ImageTexture.create_from_image(t_img)
+
 	_trail_imm = ImmediateMesh.new()
 	var trail_mat := StandardMaterial3D.new()
 	trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	trail_mat.albedo_texture = SKID_TEX
+	trail_mat.albedo_texture = soft_trail_tex
 	trail_mat.vertex_color_use_as_albedo = true
 	trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	trail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
