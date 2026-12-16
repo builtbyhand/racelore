@@ -186,3 +186,19 @@
    - `godot --headless --path . --script res://tests/run_tests.gd`: **`SUMMARY: 640 tests run, 0 failures`** (exited `0`), including Phase 8 tests (`_test_phase8_ui_settings_and_audio`) for `GameSettings` roundtrip, `AudioManager` WAV synthesis, `TouchControls` layout/swap/auto-accelerate, `TrackMinimap`, and `MainMenu` screen/resource loading.
 7. **Known Gaps Requiring Physical Hardware**:
    - Real Android phone/tablet touch multi-finger feel, hardware accelerometer (`tilt` steering), physical notch cutouts, and real Android TV remote D-pad hardware could not be tested on this Linux desktop machine; layout and safe areas were verified via `--ui-shots` simulated resolutions and safe-area rects.
+
+# Phase 8 Review Fixes
+
+1. **UI Polish (`ui/`, `race/race_hud.gd`)**:
+   - **Results (`race/race_hud.gd`)**: Added full-screen dark dim backdrop (`_results_backdrop`) and opaque dark panel (`0.97` alpha), hid race HUD/touch controls while Results is open, and displayed both driver and car (`Car / Driver`) with live-updating finish times.
+   - **Safe-Area Centering (`ui/main_menu.gd`, `ui/settings_menu.gd`)**: Forwarded `debug_safe_area_override` into `RaceHud.debug_safe_area_override` and `SettingsMenu._margin` so Settings and all menu screens center cleanly within the safe area on `1080p`, `notch` (`2400x1080`), and `tablet` (`1600x1200`).
+   - **Title (`ui/main_menu.gd`)**: Removed the horizontal background split (`bg_top`), replacing it with a smooth vertical `GradientTexture2D` backdrop and a rotating 3D `PreviewStage` showcase car behind the text-only `RACELORE` title (no logo).
+   - **Touch HUD (`race/race_hud.gd`, `ui/touch_controls.gd`)**: Moved `|| Pause` out of the ability panel to top-center, hid `[Q]`/`[E]` hints when touch is active, added a drawn cooldown arc ring + ability name (`DASH`, `BULLDOZE`, `GOO`, `GRAVITY`, `SNATCH`, `SHIELD`) on the `ABILITY` button, and added item icons on the `ITEM` button.
+   - **Driver & Car Select (`ui/ui_theme.gd`, `ui/main_menu.gd`)**: Added procedural portraits (`make_driver_portrait`) and car badges (`make_car_badge`) on selection buttons while preserving full D-pad/controller focus navigation, plus `outline_size = 4` dark text outlines across HUD and menu labels.
+2. **Audio Overhaul & `--audio-report` (`audio/audio_manager.gd`, `abilities/ability_sfx.gd`, `effects/car_fx.gd`, `race/race_manager.gd`)**:
+   - Synthesized a full 28-sound bank: 4-gear RPM-stepped layered oscillator + filtered noise engine loop, boost whine loop, filtered tire skid loop, off-road gravel loop, landing thump, collision hit, wall scrape, distinct SFX for all 6 driver abilities (`nib_dash`, `brom_bulldoze`, `pip_goo`, `zuzu_gravity`, `rook_snatch`, `tansy_shield`) and all items (`rocket_launch`, `rocket_explode`, `trap`, `boost_can`, `shield_pop`, `item_pickup`), countdown chimes/GO fanfare, race finish fanfare, UI focus/click/back, a calm two-part `menu_music` loop (`4.48s`), and an energetic two-part `race_music` loop (`6.40s`) with bass + drums.
+   - `godot --headless --path . -- --audio-report` verified all 28 sounds have `peak` between `0.239` (`-12.4 dBFS`) and `0.760` (`-2.4 dBFS`) — zero clipping.
+3. **Effect Cleanup (`effects/effect_pool.gd`, `effects/car_fx.gd`, `effects/fx_sheets_runner.gd`)**:
+   - Replaced Nib's `CylinderMesh` cone with a soft radial-falloff additive quad afterimage + speed streaks (no hard polygon edges), widened & feathered `LightTrailRibbonMesh` boost trails with warm orange tint, and boosted `LandingDust` (`28` particles, `1.9` quad, `0.6..1.8x` impact scale) verified in `screenshots/sheets/sheet_nib.png`, `screenshots/sheets/sheet_landing.png`, and `screenshots/fx_boost_driving.png`.
+4. **Tests**:
+   - `godot --headless --path . --script res://tests/run_tests.gd`: **`SUMMARY: 693 tests run, 0 failures`** (exited `0`), including peak-clipping and duration checks across all 28 synthesized audio streams.
