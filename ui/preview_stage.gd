@@ -36,9 +36,8 @@ func _ready() -> void:
 
 	_cam = Camera3D.new()
 	_cam.fov = 38.0
-	_cam.position = Vector3(0.0, 1.35, 3.6)
-	_cam.look_at(Vector3(0.0, 0.55, 0.0), Vector3.UP)
 	_vp.add_child(_cam)
+	_cam.look_at_from_position(Vector3(0.0, 1.35, 3.6), Vector3(0.0, 0.55, 0.0), Vector3.UP)
 
 	_pedestal = Node3D.new()
 	_vp.add_child(_pedestal)
@@ -65,10 +64,12 @@ func show_model(scene: PackedScene, is_car: bool) -> void:
 	_pedestal.add_child(inst)
 	ToonShaderHelper.apply_toon_shaders(inst, _outline_mat)
 	if is_car:
+		_pedestal.rotation.y = PI * 0.72
 		inst.position = Vector3(0.0, 0.18, 0.0)
 		_cam.position = Vector3(0.0, 1.45, 4.1)
 		_cam.look_at(Vector3(0.0, 0.55, 0.0), Vector3.UP)
 	else:
+		_pedestal.rotation.y = PI * 0.85
 		inst.position = Vector3(0.0, 0.10, 0.0)
 		inst.scale = Vector3.ONE * 1.35
 		_cam.position = Vector3(0.0, 1.10, 2.55)

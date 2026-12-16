@@ -45,6 +45,7 @@ func _ready() -> void:
 func _build_ui() -> void:
 	_top_box = VBoxContainer.new()
 	_top_box.position = Vector2(20.0, 16.0)
+	_top_box.add_theme_constant_override("separation", 6)
 	add_child(_top_box)
 
 	_pos_label = _make_label(34, Color(1.0, 0.90, 0.24))

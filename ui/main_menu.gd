@@ -78,15 +78,16 @@ var _car_tunings: Array[CarTuning] = []
 
 func _ready() -> void:
 	var user_args := OS.get_cmdline_user_args()
-	for arg in user_args:
-		if arg == "--ui-shots":
-			call_deferred("_launch_ui_shots")
-			return
-		if arg in ["--fx-sheets", "--profile-mobile", "--profile-fps", "--drive", "--no-race"] or arg.begins_with("--cam=") or arg.begins_with("--shot=") or arg.begins_with("--race-shot="):
-			call_deferred("_redirect_to_track")
-			return
+	if not UiShotsRunner.active:
+		for arg in user_args:
+			if arg == "--ui-shots":
+				call_deferred("_launch_ui_shots")
+				return
+			if arg in ["--fx-sheets", "--profile-mobile", "--profile-fps", "--drive", "--no-race"] or arg.begins_with("--cam=") or arg.begins_with("--shot=") or arg.begins_with("--race-shot="):
+				call_deferred("_redirect_to_track")
+				return
 
-	GameSettings.load_settings()
+	GameSettings.ensure_loaded()
 	GameSettings.apply_to_scene(self)
 	_selected_driver = clampi(GameSettings.last_driver_index, 0, DRIVER_PROFILE_PATHS.size() - 1)
 	_selected_car = clampi(GameSettings.last_car_index, 0, CAR_TUNING_PATHS.size() - 1)
@@ -95,11 +96,14 @@ func _ready() -> void:
 	_build_ui()
 	_show_screen(Screen.TITLE)
 	if not DisplayServer.get_name().to_lower().contains("headless"):
-		AudioManager.ensure_music_playing()
+		var am := AudioManager.get_or_create(self)
+		if am != null:
+			am.start_music()
 
 
 func _launch_ui_shots() -> void:
-	var runner := UiShotsRunner.new()
+	var runner_script: Script = load("res://ui/ui_shots_runner.gd") as Script
+	var runner: Node = runner_script.new()
 	get_tree().root.add_child(runner)
 	queue_free()
 
@@ -501,8 +505,16 @@ func _build_track_screen() -> Control:
 
 
 func _wire_button_audio(btn: Button) -> void:
-	btn.focus_entered.connect(func() -> void: AudioManager.play_ui_move())
-	btn.pressed.connect(func() -> void: AudioManager.play_ui_confirm())
+	btn.focus_entered.connect(func() -> void:
+		var am := AudioManager.get_or_create(self)
+		if am != null:
+			am.play_ui_focus()
+	)
+	btn.pressed.connect(func() -> void:
+		var am := AudioManager.get_or_create(self)
+		if am != null:
+			am.play_ui_click()
+	)
 
 
 func _show_screen(screen: int) -> void:
@@ -538,7 +550,7 @@ func _select_driver(idx: int) -> void:
 		return
 	_selected_driver = clampi(idx, 0, _driver_profiles.size() - 1)
 	GameSettings.last_driver_index = _selected_driver
-	GameSettings.save_settings()
+	GameSettings.save_to()
 	var prof := _driver_profiles[_selected_driver]
 	_driver_name_lbl.text = prof.display_name
 	var lore: Array = DRIVER_LORE.get(prof.driver_id, ["Racer", ""])
@@ -559,7 +571,7 @@ func _select_car(idx: int) -> void:
 		return
 	_selected_car = clampi(idx, 0, _car_tunings.size() - 1)
 	GameSettings.last_car_index = _selected_car
-	GameSettings.save_settings()
+	GameSettings.save_to()
 	var tuning := _car_tunings[_selected_car]
 	_car_name_lbl.text = tuning.display_name
 	var quirk: Array = CAR_QUIRKS.get(tuning.car_id, ["Balanced", ""])
@@ -581,7 +593,7 @@ func _select_car(idx: int) -> void:
 func _start_race() -> void:
 	GameSettings.last_driver_index = _selected_driver
 	GameSettings.last_car_index = _selected_car
-	GameSettings.save_settings()
+	GameSettings.save_to()
 	get_tree().change_scene_to_file("res://tracks/meadow_loop/meadow_loop.tscn")
 
 
@@ -598,7 +610,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ke := event as InputEventKey
 		back_pressed = ke.pressed and not ke.echo and ke.keycode == KEY_BACK
 	if back_pressed:
-		AudioManager.play_ui_move()
+		var am := AudioManager.get_or_create(self)
+		if am != null:
+			am.play_ui_back()
 		match _current_screen:
 			Screen.DRIVER:
 				_show_screen(Screen.TITLE)

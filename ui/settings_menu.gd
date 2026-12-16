@@ -20,7 +20,7 @@ var _back_btn: Button
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	GameSettings.ensure_loaded()
 	_build_ui()
 	UiTheme.apply_safe_margins(_margin, 24)
@@ -32,24 +32,26 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0.04, 0.07, 0.12, 0.86)
 	add_child(dim)
 
 	_margin = MarginContainer.new()
-	_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_margin)
 
 	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_margin.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(720.0, 540.0)
+	panel.custom_minimum_size = Vector2(760.0, 640.0)
 	panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
 	center.add_child(panel)
 
 	var root_box := VBoxContainer.new()
-	root_box.add_theme_constant_override("separation", 12)
+	root_box.add_theme_constant_override("separation", 10)
 	panel.add_child(root_box)
 
 	var title := UiTheme.make_label("SETTINGS", 34, Color(1.0, 0.90, 0.22))
@@ -57,7 +59,7 @@ func _build_ui() -> void:
 	root_box.add_child(title)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(680.0, 390.0)
+	scroll.custom_minimum_size = Vector2(710.0, 500.0)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_box.add_child(scroll)
 
