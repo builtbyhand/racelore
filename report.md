@@ -157,3 +157,32 @@
    - Rebuilt all 13 sheets (`sheet_drift_smoke.png`, `sheet_drift_sparks.png` showing all 3 levels, `sheet_boost.png`, `sheet_nib.png`, `sheet_brom.png`, `sheet_pip.png`, `sheet_zuzu.png`, `sheet_rook.png`, `sheet_tansy.png`, `sheet_rocket.png`, `sheet_trap.png`, `sheet_shield.png`, `sheet_landing.png`) as `3 x 2` grids of `640 x 360` (`1920 x 720`) frames cropped around the effect with HUD and debug overlay hidden, plus `fx_boost_driving.png`, `fx_drift_driving.png`, and `track_river.png`.
 4. Tests:
    - `godot --headless --path . --script res://tests/run_tests.gd`: **`SUMMARY: 619 tests run, 0 failures`** (exited `0`).
+
+# Phase 7 Effect Cleanup Update
+
+1. **Nib's Dash (`effects/effect_pool.gd`)**: Replaced `BoxMesh` afterimage slab in `EffectPool._init_afterimage_pool()` with a tapered noise-eroded cyan speed cone (`BOOST_FLAME_SHADER`) plus streaks (`play_sparkle_burst`). Verified in `screenshots/sheets/sheet_nib.png`.
+2. **Dark Spiky Blob Debris (`effects/effect_pool.gd`)**: Replaced `CLUMP_TEX` spiky blobs in `EffectPool._init_debris_pool()` with faceted falling/fading `SphereMesh` rock chunks, kept `play_debris_burst()` in Brom's Bulldoze ability only (removed from Rook, Rocket, and Trap), and hid pooled GPU particles on `clear_all()`. Verified in `screenshots/sheets/sheet_brom.png`.
+3. **Trap (`items/item_trap.gd`)**: Rebuilt from a flat pink disc to a dark base + pulsing glowing pink dome + 5 cone spikes + trigger shockwave and sparkle burst on hit. Verified in `screenshots/sheets/sheet_trap.png`.
+4. **Landing Dust (`effects/effect_pool.gd`)**: Scaled `EffectPool.play_landing_dust(pos, impact_scale)` by vertical impact velocity with `EMISSION_SHAPE_SPHERE`. Verified in `screenshots/sheets/sheet_landing.png`.
+5. **Boost Trails (`effects/effect_pool.gd`)**: Updated `LightTrailRibbonMesh` with feathered `SKID_TEX` edges and `MAX_TRAIL_AGE = 0.11` so trails taper and fade within ~3 m. Verified in `screenshots/fx_boost_driving.png`.
+
+# Phase 8 Update (Android-First UI, HUD, Input, Audio & Persistence)
+
+1. **Menu & Screen Flow (`ui/`)**:
+   - `ui/main_menu.tscn` & `ui/main_menu.gd` (`application/run/main_scene`): Text-only Title screen (`RACELORE`, no logo/icon files), Driver Select & Car Select with rotating 3D `PreviewStage` (`ui/preview_stage.gd`), stat bars, quirks and ability descriptions, Track Select (`Meadow Loop`), Settings (`ui/settings_menu.gd`), and in-race Pause overlay (`ui/pause_menu.gd`) + Results screen (`race/race_hud.gd` with Restart Race & Main Menu).
+   - `ui/ui_theme.gd`: Unified panel/button styling with gold TV D-pad focus borders and safe-area margin helper (`apply_safe_margins`).
+2. **Mobile-First HUD, Input & Safe Areas (`ui/touch_controls.gd`, `ui/minimap.gd`, `race/race_hud.gd`, `project.godot`)**:
+   - HUD displays position, lap, timer, speed, live track minimap (`TrackMinimap`), held item, ability cooldown, and pause button without overlap.
+   - `TouchControls` provides a virtual thumbstick (or tilt steering mode), Drift, Ability, Item, Brake, and Gas buttons (with Auto-Accelerate toggle, button scale slider, vertical offset slider, and Left/Right swap).
+   - Keyboard (`WASD` / Arrows, `Space`, `Q`, `E`, `Esc`), Gamepad (sticks/triggers/face/shoulder buttons + Start), and Android TV remote D-pad (`ui_cancel` / `KEY_BACK` / `pause` + focus traversal) are supported across all menus and driving.
+3. **Audio (`audio/audio_manager.gd`, `CREDITS.md`)**:
+   - `AudioManager` synthesizes CC0-free procedural 16-bit PCM `AudioStreamWAV` loops and SFX at runtime (speed/boost-pitched engine loop, drift loop, 8-bar cartoon music loop, boost, hit, item pickup, countdown beeps, and UI focus/click/back sounds) routed through `Master`, `Music`, and `SFX` buses.
+4. **Persistence (`ui/game_settings.gd`)**:
+   - Saves/restores quality preset, camera shake, steering sensitivity, control layout (`stick`/`tilt`), auto-accelerate, touch scale/offset/side-swap, audio volumes, and last-used driver and car (`user://racelore_settings.cfg`).
+5. **`--ui-shots` Verification (`ui/ui_shots_runner.gd`)**:
+   - Captured and visually inspected all 21 screenshots across `1080p` (`1920x1080`), `notch` (`2400x1080` with `Rect2i(110, 40, 2180, 1000)` safe-area override), and `tablet` (`1600x1200`): `ui_title_<res>.png`, `ui_driver_select_<res>.png`, `ui_car_select_<res>.png`, `ui_settings_<res>.png`, `ui_hud_touch_<res>.png`, `ui_pause_<res>.png`, and `ui_results_<res>.png`.
+   - Fixed `SettingsMenu` and `TouchControls` full-rect anchor/offset sizing, `PreviewStage` initial front-three-quarter facing angle, `RaceHud` minimap spacing, and `SettingsMenu` panel height so all rows fit cleanly without overlaps or clipped text.
+6. **Tests**:
+   - `godot --headless --path . --script res://tests/run_tests.gd`: **`SUMMARY: 640 tests run, 0 failures`** (exited `0`), including Phase 8 tests (`_test_phase8_ui_settings_and_audio`) for `GameSettings` roundtrip, `AudioManager` WAV synthesis, `TouchControls` layout/swap/auto-accelerate, `TrackMinimap`, and `MainMenu` screen/resource loading.
+7. **Known Gaps Requiring Physical Hardware**:
+   - Real Android phone/tablet touch multi-finger feel, hardware accelerometer (`tilt` steering), physical notch cutouts, and real Android TV remote D-pad hardware could not be tested on this Linux desktop machine; layout and safe areas were verified via `--ui-shots` simulated resolutions and safe-area rects.
