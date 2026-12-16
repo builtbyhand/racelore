@@ -102,5 +102,7 @@ func _on_body_entered(body: Node3D) -> void:
 			pool.play_effekseer(EffectPool.FX_PICKUP, global_position, 0.65)
 			pool.play_sparkle_burst(global_position, Color(1.0, 0.92, 0.3))
 		AbilitySfx.play_tone(car, "item_pickup", 540.0, 920.0, 0.18)
+		if car.use_player_input:
+			AudioManager.play_pickup()
 	_respawn_timer = respawn_time
 	_set_active(false)

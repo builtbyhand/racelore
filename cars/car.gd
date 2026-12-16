@@ -322,6 +322,8 @@ func apply_hit_spin(duration: float) -> bool:
 	_boost_speed_bonus = 0.0
 	_cancel_drift()
 	trigger_driver_hit()
+	if use_player_input:
+		AudioManager.play_hit()
 	hit_taken.emit()
 	return true
 

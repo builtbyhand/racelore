@@ -44,6 +44,7 @@ var _lap_time: float = 0.0
 var _anim_time: float = 0.0
 var _ready_for_play: bool = false
 var _race_manager: RaceManager = null
+var _pause_menu: PauseMenu = null
 var _show_debug_fps: bool = false
 
 
@@ -69,6 +70,11 @@ func _ready() -> void:
 	_scenery.build_instanced_scenery(self, _road, _river, _terrain_builder, _outline_material)
 	_spawn_item_boxes()
 	_place_car_at_start()
+	GameSettings.load_settings()
+	if not _car_tunings.is_empty():
+		switch_car(clampi(GameSettings.last_car_index, 0, _car_tunings.size() - 1))
+	if not _driver_profiles.is_empty():
+		switch_driver(clampi(GameSettings.last_driver_index, 0, _driver_profiles.size() - 1))
 
 	var user_args: PackedStringArray = OS.get_cmdline_user_args()
 	_show_debug_fps = ("--show-fps" in user_args) or ("--debug-hud" in user_args)
@@ -102,7 +108,7 @@ func _ready() -> void:
 			_car.use_player_input = false
 			_car.set_controls(1.0, 0.0, 0.0, false)
 
-	QualityManager.apply_preset(self, QualityManager.get_default_preset_name())
+	GameSettings.apply_to_scene(self)
 	if _race_manager != null:
 		var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
 		var ap := QualityManager.get_active_preset()
@@ -110,6 +116,18 @@ func _ready() -> void:
 			hud_node.set_debug_quality_visible(_show_debug_fps)
 			if ap != null:
 				hud_node.update_quality_label(ap.preset_name)
+			hud_node.pause_requested.connect(_toggle_pause)
+			hud_node.main_menu_requested.connect(_return_to_main_menu)
+		_pause_menu = PauseMenu.new()
+		_pause_menu.resume_requested.connect(func() -> void: _pause_menu.close_pause())
+		_pause_menu.restart_requested.connect(func() -> void:
+			_pause_menu.close_pause()
+			_race_manager.restart_race()
+		)
+		_pause_menu.main_menu_requested.connect(_return_to_main_menu)
+		add_child(_pause_menu)
+		if DisplayServer.get_name() != "headless" and not ("--fx-sheets" in user_args) and not ("--profile-mobile" in user_args):
+			AudioManager.ensure_music_playing()
 
 	if DisplayServer.get_name() != "headless":
 		_warm_up_shaders_and_start(user_args)
@@ -690,7 +708,29 @@ func _place_car_at_start() -> void:
 		cam.snap_to_target()
 
 
+func _toggle_pause() -> void:
+	if _pause_menu == null:
+		return
+	if get_tree().paused:
+		_pause_menu.close_pause()
+	else:
+		_pause_menu.open_pause()
+
+
+func _return_to_main_menu() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	var pause_hit := event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")
+	if not pause_hit and event is InputEventKey:
+		var ke := event as InputEventKey
+		pause_hit = ke.pressed and not ke.echo and ke.keycode == KEY_BACK
+	if pause_hit and _pause_menu != null:
+		_toggle_pause()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key_event: InputEventKey = event as InputEventKey
 		var idx: int = key_event.keycode - KEY_1
