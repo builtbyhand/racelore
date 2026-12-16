@@ -70,7 +70,7 @@ func _ready() -> void:
 	_scenery.build_instanced_scenery(self, _road, _river, _terrain_builder, _outline_material)
 	_spawn_item_boxes()
 	_place_car_at_start()
-	GameSettings.load_settings()
+	GameSettings.ensure_loaded()
 	if not _car_tunings.is_empty():
 		switch_car(clampi(GameSettings.last_car_index, 0, _car_tunings.size() - 1))
 	if not _driver_profiles.is_empty():
@@ -127,7 +127,9 @@ func _ready() -> void:
 		_pause_menu.main_menu_requested.connect(_return_to_main_menu)
 		add_child(_pause_menu)
 		if DisplayServer.get_name() != "headless" and not ("--fx-sheets" in user_args) and not ("--profile-mobile" in user_args):
-			AudioManager.ensure_music_playing()
+			var am := AudioManager.get_or_create(self)
+			if am != null:
+				am.start_music()
 
 	if DisplayServer.get_name() != "headless":
 		_warm_up_shaders_and_start(user_args)
@@ -718,6 +720,9 @@ func _toggle_pause() -> void:
 
 
 func _return_to_main_menu() -> void:
+	var am := AudioManager.get_or_create(self)
+	if am != null:
+		am.stop_race_loops()
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
 

@@ -323,7 +323,9 @@ func apply_hit_spin(duration: float) -> bool:
 	_cancel_drift()
 	trigger_driver_hit()
 	if use_player_input:
-		AudioManager.play_hit()
+		var am := AudioManager.get_or_create(self)
+		if am != null:
+			am.play_hit()
 	hit_taken.emit()
 	return true
 
