@@ -291,9 +291,12 @@ func _physics_process(delta: float) -> void:
 		dist_to_cam = car.global_position.distance_to(active_cam.global_position)
 	var q_detail: int = QualityManager.get_effect_detail()
 	var q_scale: float = QualityManager.get_particle_scale()
-	var skip_dist: float = 46.0 if q_detail == 0 else (62.0 if q_detail == 1 else 78.0)
+	var skip_dist: float = 38.0 if q_detail == 0 else (52.0 if q_detail == 1 else 78.0)
 	var distant_skip: bool = dist_to_cam > skip_dist
 	var lod_ratio: float = clampf((1.0 if dist_to_cam < 38.0 else 0.42) * q_scale, 0.15, 1.0)
+	var depth_fade_on: bool = q_detail >= 2
+	_smoke_core_mat.set_shader_parameter("use_depth_fade", depth_fade_on)
+	_smoke_outer_mat.set_shader_parameter("use_depth_fade", depth_fade_on)
 
 	var grounded: int = car.get_grounded_count()
 	var airborne: bool = grounded < 2

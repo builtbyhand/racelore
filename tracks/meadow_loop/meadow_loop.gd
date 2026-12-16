@@ -106,8 +106,10 @@ func _ready() -> void:
 	if _race_manager != null:
 		var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
 		var ap := QualityManager.get_active_preset()
-		if hud_node != null and ap != null:
-			hud_node.update_quality_label(ap.preset_name)
+		if hud_node != null:
+			hud_node.set_debug_quality_visible(_show_debug_fps)
+			if ap != null:
+				hud_node.update_quality_label(ap.preset_name)
 
 	if DisplayServer.get_name() != "headless":
 		_warm_up_shaders_and_start(user_args)
@@ -480,7 +482,13 @@ func _profile_fps_around_lap() -> void:
 
 
 func _profile_mobile_fps() -> void:
-	for preset_name: String in ["Low", "Medium", "High"]:
+	var budgets: Dictionary = {
+		"Low": {"dc": 900, "tris": 180000, "parts": 250, "tex_mb": 128.0},
+		"Medium": {"dc": 1500, "tris": 320000, "parts": 500, "tex_mb": 192.0},
+		"High": {"dc": 2200, "tris": 500000, "parts": 900, "tex_mb": 256.0},
+		"Ultra": {"dc": 3200, "tris": 800000, "parts": 1400, "tex_mb": 384.0},
+	}
+	for preset_name: String in ["Low", "Medium", "High", "Ultra"]:
 		QualityManager.apply_preset(self, preset_name)
 		if _race_manager != null:
 			_race_manager.skip_countdown = true
@@ -515,8 +523,34 @@ func _profile_mobile_fps() -> void:
 		for _i: int in 45:
 			await get_tree().process_frame
 		var pack_fps: int = Engine.get_frames_per_second()
-		print("MOBILE_FPS %s: start=%d drift=%d pack=%d" % [preset_name, start_fps, drift_fps, pack_fps])
+		var dc: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		var tris: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		var tex_mb: float = Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / (1024.0 * 1024.0)
+		var parts: int = _count_active_particles(self)
+		var b: Dictionary = budgets[preset_name] as Dictionary
+		var over: Array[String] = []
+		if dc > int(b["dc"]):
+			over.append("draw_calls=%d>%d" % [dc, int(b["dc"])])
+		if tris > int(b["tris"]):
+			over.append("tris=%d>%d" % [tris, int(b["tris"])])
+		if parts > int(b["parts"]):
+			over.append("particles=%d>%d" % [parts, int(b["parts"])])
+		if tex_mb > float(b["tex_mb"]):
+			over.append("tex_mb=%.1f>%.0f" % [tex_mb, float(b["tex_mb"])])
+		var status: String = "OK" if over.is_empty() else ("OVER_BUDGET(" + ", ".join(over) + ")")
+		print("MOBILE_PROFILE %s: start=%d drift=%d pack=%d | dc=%d tris=%d particles=%d tex=%.1fMB | %s" % [preset_name, start_fps, drift_fps, pack_fps, dc, tris, parts, tex_mb, status])
 	get_tree().quit()
+
+
+func _count_active_particles(node: Node) -> int:
+	var total: int = 0
+	if node is GPUParticles3D:
+		var gp := node as GPUParticles3D
+		if gp.emitting and gp.visible:
+			total += int(ceil(float(gp.amount) * gp.amount_ratio))
+	for c: Node in node.get_children():
+		total += _count_active_particles(c)
+	return total
 
 
 func _take_screenshot_and_quit(shot_path: String, drive_first: bool = false) -> void:

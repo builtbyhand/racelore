@@ -87,6 +87,7 @@ func _build_ui() -> void:
 	_quality_btn = Button.new()
 	_quality_btn.focus_mode = Control.FOCUS_NONE
 	_quality_btn.add_theme_font_size_override("font_size", 14)
+	_quality_btn.visible = false
 	var active_q := QualityManager.get_active_preset()
 	_quality_btn.text = "[F2] Quality: %s" % (active_q.preset_name if active_q != null else "High")
 	_quality_btn.pressed.connect(func() -> void:
@@ -297,6 +298,14 @@ func update_quality_label(preset_name: String) -> void:
 		_quality_btn.text = "[F2] Quality: %s" % preset_name
 
 
+func set_debug_quality_visible(show_btn: bool) -> void:
+	if _quality_btn != null:
+		_quality_btn.visible = show_btn
+	if _tr_panel != null:
+		var top_off: float = _tr_panel.offset_top
+		_tr_panel.offset_bottom = top_off + (140.0 if show_btn else 108.0)
+
+
 func compute_safe_margins(safe_rect: Rect2i, win_size: Vector2i, vp_size: Vector2) -> Vector4:
 	if win_size.x <= 0 or win_size.y <= 0 or safe_rect.size.x <= 0 or safe_rect.size.y <= 0:
 		return Vector4.ZERO
@@ -322,4 +331,5 @@ func apply_safe_area() -> void:
 	_tr_panel.offset_left = -260.0 - margins.z
 	_tr_panel.offset_right = -20.0 - margins.z
 	_tr_panel.offset_top = 16.0 + margins.y
-	_tr_panel.offset_bottom = 156.0 + margins.y
+	var h: float = 140.0 if (_quality_btn != null and _quality_btn.visible) else 108.0
+	_tr_panel.offset_bottom = _tr_panel.offset_top + h

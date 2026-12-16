@@ -160,6 +160,10 @@ func reset_state() -> void:
 	if _snatch_beam != null and is_instance_valid(_snatch_beam):
 		_snatch_beam.queue_free()
 		_snatch_beam = null
+	if car != null:
+		var pool: EffectPool = EffectPool.get_or_create(car)
+		if pool != null:
+			pool.stop_all_effekseer()
 
 
 func _physics_process(delta: float) -> void:

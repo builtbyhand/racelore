@@ -183,6 +183,17 @@ func play_effekseer(path: String, world_pos: Vector3, scale_val: float = 1.0) ->
 	return em
 
 
+func stop_all_effekseer() -> void:
+	for path_key in _efk_pools:
+		var arr: Array = _efk_pools[path_key] as Array
+		for node in arr:
+			var em: Node3D = node as Node3D
+			if em != null and is_instance_valid(em):
+				if em.has_method("stop"):
+					em.call("stop")
+				em.visible = false
+
+
 func play_landing_dust(world_pos: Vector3) -> void:
 	if _dust_pool.is_empty():
 		return
