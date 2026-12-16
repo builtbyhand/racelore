@@ -79,6 +79,7 @@ func _load_model() -> void:
 		return
 	add_child(_model_instance)
 	_setup_pivots()
+	MeshLodHelper.apply_lods_to_tree(_model_instance)
 	ToonShaderHelper.apply_toon_shaders(_model_instance, _outline_material)
 
 

@@ -158,6 +158,7 @@ func _load_model() -> void:
 
 	_model_instance = tuning.model_scene.instantiate() as Node3D
 	_body_pivot.add_child(_model_instance)
+	MeshLodHelper.apply_lods_to_tree(_model_instance)
 	ToonShaderHelper.apply_toon_shaders(_model_instance, _outline_material)
 	_bind_model_parts(_model_instance)
 	_ensure_driver()

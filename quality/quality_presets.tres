@@ -14,7 +14,7 @@ screen_space_aa = 1
 glow_enabled = false
 particle_scale = 0.30
 effect_detail = 0
-prop_draw_distance_scale = 0.55
+prop_draw_distance_scale = 0.42
 texture_mipmap_bias = 0.75
 
 [sub_resource type="Resource" id="Resource_medium"]
@@ -28,7 +28,7 @@ screen_space_aa = 1
 glow_enabled = false
 particle_scale = 0.55
 effect_detail = 1
-prop_draw_distance_scale = 0.80
+prop_draw_distance_scale = 0.65
 texture_mipmap_bias = 0.25
 
 [sub_resource type="Resource" id="Resource_high"]
@@ -42,7 +42,7 @@ screen_space_aa = 1
 glow_enabled = true
 particle_scale = 0.90
 effect_detail = 2
-prop_draw_distance_scale = 1.0
+prop_draw_distance_scale = 0.95
 texture_mipmap_bias = 0.0
 
 [sub_resource type="Resource" id="Resource_ultra"]
@@ -56,7 +56,7 @@ screen_space_aa = 0
 glow_enabled = true
 particle_scale = 1.30
 effect_detail = 2
-prop_draw_distance_scale = 1.45
+prop_draw_distance_scale = 1.35
 texture_mipmap_bias = -0.25
 
 [resource]

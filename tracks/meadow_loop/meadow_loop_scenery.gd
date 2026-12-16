@@ -286,6 +286,9 @@ func _add_prop_multimesh_chunked(parent: Node3D, mm_name: String, scene: PackedS
 	st_all.index()
 	var merged_mesh: ArrayMesh = st_all.commit()
 	merged_mesh.surface_set_material(0, ToonShaderHelper.make_vertex_color_toon_material(outline_mat if use_outline else null))
+	var lod_mesh: ArrayMesh = MeshLodHelper.generate_lods_for_mesh(merged_mesh)
+	if lod_mesh != null:
+		merged_mesh = lod_mesh
 
 	# Bucket instances into 64m x 64m spatial chunks so visibility_range_end never hides nearby props
 	var chunks: Dictionary = {}
