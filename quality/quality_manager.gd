@@ -118,7 +118,7 @@ static func _apply_to_scene(node: Node, preset: QualityPreset) -> void:
 		var light := node as DirectionalLight3D
 		light.shadow_enabled = preset.shadow_quality > 0
 		light.directional_shadow_max_distance = preset.shadow_distance
-		light.directional_shadow_mode = Light3D.SHADOW_PARALLEL_4_SPLITS if preset.shadow_quality >= 3 else Light3D.SHADOW_ORTHOGONAL
+		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if preset.shadow_quality >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	elif node is WorldEnvironment:
 		var we := node as WorldEnvironment
 		if we.environment != null:
