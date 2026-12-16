@@ -1,0 +1,609 @@
+class_name MainMenu
+extends Control
+
+const DRIVER_PROFILE_PATHS: Array[String] = [
+	"res://drivers/nib/nib_profile.tres",
+	"res://drivers/brom/brom_profile.tres",
+	"res://drivers/pip/pip_profile.tres",
+	"res://drivers/zuzu/zuzu_profile.tres",
+	"res://drivers/rook/rook_profile.tres",
+	"res://drivers/tansy/tansy_profile.tres",
+]
+
+const CAR_TUNING_PATHS: Array[String] = [
+	"res://cars/buggy/buggy_tuning.tres",
+	"res://cars/teapot/teapot_tuning.tres",
+	"res://cars/sardine/sardine_tuning.tres",
+	"res://cars/loaf/loaf_tuning.tres",
+	"res://cars/comet/comet_tuning.tres",
+	"res://cars/beetle/beetle_tuning.tres",
+]
+
+const DRIVER_LORE: Dictionary = {
+	"nib": ["Fox Courier", "Boosts ahead; stronger when drafting behind a rival."],
+	"brom": ["Yak Mechanic", "Plows forward with a heavy shockwave that knocks rivals aside."],
+	"pip": ["Frog Chemist", "Drops a sticky goo puddle behind that slows anyone who hits it."],
+	"zuzu": ["Moth Astronomer", "Reduces gravity for higher jumps and floats smoothly over rough ground."],
+	"rook": ["Crow Thief", "Steals the held item from the nearest rival ahead within range."],
+	"tansy": ["Hedgehog Medic", "Raises a spiked shield that blocks one hit and bumps attackers."],
+}
+
+const CAR_QUIRKS: Dictionary = {
+	"buggy": ["Landing Boost", "Gains a burst of speed after landing a jump."],
+	"teapot": ["Steam Jet", "Builds steam on straights and fires an automatic speed burst."],
+	"sardine": ["Slippery Hull", "Loses much less speed when bumping into other racers."],
+	"loaf": ["Crusty Grip", "Ignores off-road slowdown on grass and sand."],
+	"comet": ["Rocket Spark", "Charges drift mini-turbos faster than any other car."],
+	"beetle": ["Spring Hop", "Automatically hops over traps and goo hazards on contact."],
+}
+
+enum Screen { TITLE, DRIVER, CAR, TRACK, SETTINGS }
+
+var _current_screen: int = Screen.TITLE
+var _selected_driver: int = 0
+var _selected_car: int = 0
+var _debug_safe_area_override: Rect2i = Rect2i()
+
+var _safe_margin: MarginContainer
+var _title_panel: Control
+var _driver_panel: Control
+var _car_panel: Control
+var _track_panel: Control
+var _settings_menu: SettingsMenu
+
+var _race_btn: Button
+var _settings_btn: Button
+
+var _driver_preview: PreviewStage
+var _driver_name_lbl: Label
+var _driver_role_lbl: Label
+var _driver_ability_lbl: Label
+var _driver_desc_lbl: Label
+var _driver_btns: Array[Button] = []
+var _driver_next_btn: Button
+
+var _car_preview: PreviewStage
+var _car_name_lbl: Label
+var _car_quirk_lbl: Label
+var _car_desc_lbl: Label
+var _car_stat_bars: Array[ProgressBar] = []
+var _car_btns: Array[Button] = []
+var _car_next_btn: Button
+
+var _track_start_btn: Button
+
+var _driver_profiles: Array[DriverProfile] = []
+var _car_tunings: Array[CarTuning] = []
+
+
+func _ready() -> void:
+	var user_args := OS.get_cmdline_user_args()
+	for arg in user_args:
+		if arg == "--ui-shots":
+			call_deferred("_launch_ui_shots")
+			return
+		if arg in ["--fx-sheets", "--profile-mobile", "--profile-fps", "--drive", "--no-race"] or arg.begins_with("--cam=") or arg.begins_with("--shot=") or arg.begins_with("--race-shot="):
+			call_deferred("_redirect_to_track")
+			return
+
+	GameSettings.load_settings()
+	GameSettings.apply_to_scene(self)
+	_selected_driver = clampi(GameSettings.last_driver_index, 0, DRIVER_PROFILE_PATHS.size() - 1)
+	_selected_car = clampi(GameSettings.last_car_index, 0, CAR_TUNING_PATHS.size() - 1)
+
+	_load_resources()
+	_build_ui()
+	_show_screen(Screen.TITLE)
+	if not DisplayServer.get_name().to_lower().contains("headless"):
+		AudioManager.ensure_music_playing()
+
+
+func _launch_ui_shots() -> void:
+	var runner := UiShotsRunner.new()
+	get_tree().root.add_child(runner)
+	queue_free()
+
+
+func _redirect_to_track() -> void:
+	get_tree().change_scene_to_file("res://tracks/meadow_loop/meadow_loop.tscn")
+
+
+func set_debug_safe_area(rect: Rect2i) -> void:
+	_debug_safe_area_override = rect
+	_apply_safe_margins()
+
+
+func _apply_safe_margins() -> void:
+	if _safe_margin == null:
+		return
+	var base := 28
+	if _debug_safe_area_override.size != Vector2i.ZERO:
+		var vp_size := get_viewport_rect().size
+		var left := maxi(base, _debug_safe_area_override.position.x + 12)
+		var top := maxi(base, _debug_safe_area_override.position.y + 12)
+		var right := maxi(base, int(vp_size.x) - _debug_safe_area_override.end.x + 12)
+		var bottom := maxi(base, int(vp_size.y) - _debug_safe_area_override.end.y + 12)
+		_safe_margin.add_theme_constant_override("margin_left", left)
+		_safe_margin.add_theme_constant_override("margin_top", top)
+		_safe_margin.add_theme_constant_override("margin_right", right)
+		_safe_margin.add_theme_constant_override("margin_bottom", bottom)
+	else:
+		UiTheme.apply_safe_margins(_safe_margin, base)
+
+
+func _load_resources() -> void:
+	_driver_profiles.clear()
+	for path in DRIVER_PROFILE_PATHS:
+		var prof := load(path) as DriverProfile
+		if prof != null:
+			_driver_profiles.append(prof)
+	_car_tunings.clear()
+	for path in CAR_TUNING_PATHS:
+		var tuning := load(path) as CarTuning
+		if tuning != null:
+			_car_tunings.append(tuning)
+
+
+func _build_ui() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var bg := ColorRect.new()
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.06, 0.11, 0.19, 1.0)
+	add_child(bg)
+
+	var bg_top := ColorRect.new()
+	bg_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bg_top.offset_bottom = 240.0
+	bg_top.color = Color(0.11, 0.22, 0.36, 0.45)
+	bg_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg_top)
+
+	_safe_margin = MarginContainer.new()
+	_safe_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_safe_margin)
+	_apply_safe_margins()
+
+	var root_box := Control.new()
+	root_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_safe_margin.add_child(root_box)
+
+	_title_panel = _build_title_screen()
+	root_box.add_child(_title_panel)
+
+	_driver_panel = _build_driver_screen()
+	root_box.add_child(_driver_panel)
+
+	_car_panel = _build_car_screen()
+	root_box.add_child(_car_panel)
+
+	_track_panel = _build_track_screen()
+	root_box.add_child(_track_panel)
+
+	_settings_menu = SettingsMenu.new()
+	_settings_menu.closed.connect(_on_settings_closed)
+	add_child(_settings_menu)
+
+
+func _build_title_screen() -> Control:
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 18)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_child(vbox)
+
+	var title := UiTheme.make_label("RACELORE", 88, Color(1.0, 0.88, 0.26))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(title)
+
+	var sub := UiTheme.make_label("Cartoon Kart Racing", 26, Color(0.80, 0.90, 1.0))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(sub)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0.0, 18.0)
+	vbox.add_child(spacer)
+
+	_race_btn = Button.new()
+	_race_btn.text = "RACE"
+	UiTheme.style_button(_race_btn, Color(0.18, 0.72, 0.36), Vector2(320.0, 68.0), 28)
+	_wire_button_audio(_race_btn)
+	_race_btn.pressed.connect(func() -> void: _show_screen(Screen.DRIVER))
+	vbox.add_child(_race_btn)
+
+	_settings_btn = Button.new()
+	_settings_btn.text = "SETTINGS"
+	UiTheme.style_button(_settings_btn, Color(0.24, 0.56, 0.90), Vector2(320.0, 62.0), 24)
+	_wire_button_audio(_settings_btn)
+	_settings_btn.pressed.connect(func() -> void: _show_screen(Screen.SETTINGS))
+	vbox.add_child(_settings_btn)
+
+	var quit_btn := Button.new()
+	quit_btn.text = "QUIT"
+	UiTheme.style_button(quit_btn, Color(0.76, 0.30, 0.26), Vector2(320.0, 58.0), 22)
+	_wire_button_audio(quit_btn)
+	quit_btn.pressed.connect(func() -> void: get_tree().quit())
+	vbox.add_child(quit_btn)
+
+	var hint := UiTheme.make_label("D-Pad / Arrows: Navigate   OK / Enter: Select   Back / Esc: Return", 17, Color(0.68, 0.78, 0.90))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(hint)
+
+	return center
+
+
+func _build_driver_screen() -> Control:
+	var outer := VBoxContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer.add_theme_constant_override("separation", 16)
+
+	var header := UiTheme.make_label("CHOOSE YOUR DRIVER", 38, Color(1.0, 0.88, 0.26))
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	outer.add_child(header)
+
+	var hbox := HBoxContainer.new()
+	hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hbox.add_theme_constant_override("separation", 20)
+	outer.add_child(hbox)
+
+	var left_panel := PanelContainer.new()
+	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
+	hbox.add_child(left_panel)
+
+	var left_vbox := VBoxContainer.new()
+	left_vbox.add_theme_constant_override("separation", 10)
+	left_panel.add_child(left_vbox)
+
+	_driver_preview = PreviewStage.new()
+	_driver_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_driver_preview.custom_minimum_size = Vector2(280.0, 240.0)
+	left_vbox.add_child(_driver_preview)
+
+	_driver_name_lbl = UiTheme.make_label("Nib", 32, Color.WHITE)
+	left_vbox.add_child(_driver_name_lbl)
+
+	_driver_role_lbl = UiTheme.make_label("Fox Courier", 20, Color(0.75, 0.88, 1.0))
+	left_vbox.add_child(_driver_role_lbl)
+
+	_driver_ability_lbl = UiTheme.make_label("Ability: Slipstream Dash", 22, Color(0.35, 0.90, 1.0))
+	left_vbox.add_child(_driver_ability_lbl)
+
+	_driver_desc_lbl = UiTheme.make_label("", 18, Color(0.88, 0.93, 1.0))
+	_driver_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left_vbox.add_child(_driver_desc_lbl)
+
+	var right_panel := PanelContainer.new()
+	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
+	hbox.add_child(right_panel)
+
+	var right_vbox := VBoxContainer.new()
+	right_vbox.add_theme_constant_override("separation", 16)
+	right_panel.add_child(right_vbox)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	right_vbox.add_child(grid)
+
+	_driver_btns.clear()
+	for i in range(_driver_profiles.size()):
+		var prof := _driver_profiles[i]
+		var btn := Button.new()
+		btn.text = prof.display_name
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		UiTheme.style_button(btn, Color(0.24, 0.56, 0.90), Vector2(160.0, 64.0), 24)
+		_wire_button_audio(btn)
+		var idx := i
+		btn.pressed.connect(func() -> void: _select_driver(idx))
+		grid.add_child(btn)
+		_driver_btns.append(btn)
+
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 16)
+	right_vbox.add_child(nav)
+
+	var back_btn := Button.new()
+	back_btn.text = "BACK"
+	back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(back_btn, Color(0.45, 0.48, 0.56), Vector2(140.0, 60.0), 22)
+	_wire_button_audio(back_btn)
+	back_btn.pressed.connect(func() -> void: _show_screen(Screen.TITLE))
+	nav.add_child(back_btn)
+
+	_driver_next_btn = Button.new()
+	_driver_next_btn.text = "NEXT: CAR"
+	_driver_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_driver_next_btn, Color(0.18, 0.72, 0.36), Vector2(180.0, 60.0), 22)
+	_wire_button_audio(_driver_next_btn)
+	_driver_next_btn.pressed.connect(func() -> void: _show_screen(Screen.CAR))
+	nav.add_child(_driver_next_btn)
+
+	return outer
+
+
+func _build_car_screen() -> Control:
+	var outer := VBoxContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer.add_theme_constant_override("separation", 16)
+
+	var header := UiTheme.make_label("CHOOSE YOUR CAR", 38, Color(1.0, 0.88, 0.26))
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	outer.add_child(header)
+
+	var hbox := HBoxContainer.new()
+	hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hbox.add_theme_constant_override("separation", 20)
+	outer.add_child(hbox)
+
+	var left_panel := PanelContainer.new()
+	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
+	hbox.add_child(left_panel)
+
+	var left_vbox := VBoxContainer.new()
+	left_vbox.add_theme_constant_override("separation", 8)
+	left_panel.add_child(left_vbox)
+
+	_car_preview = PreviewStage.new()
+	_car_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_car_preview.custom_minimum_size = Vector2(280.0, 210.0)
+	left_vbox.add_child(_car_preview)
+
+	_car_name_lbl = UiTheme.make_label("Buggy", 30, Color.WHITE)
+	left_vbox.add_child(_car_name_lbl)
+
+	_car_quirk_lbl = UiTheme.make_label("Quirk: Landing Boost", 20, Color(1.0, 0.78, 0.30))
+	left_vbox.add_child(_car_quirk_lbl)
+
+	_car_desc_lbl = UiTheme.make_label("", 17, Color(0.88, 0.93, 1.0))
+	_car_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left_vbox.add_child(_car_desc_lbl)
+
+	_car_stat_bars.clear()
+	var stat_names := ["Top Speed", "Acceleration", "Handling", "Weight"]
+	for sname in stat_names:
+		var srow := HBoxContainer.new()
+		srow.add_theme_constant_override("separation", 10)
+		var slbl := UiTheme.make_label(sname, 16, Color(0.82, 0.90, 1.0))
+		slbl.custom_minimum_size = Vector2(115.0, 22.0)
+		srow.add_child(slbl)
+		var bar := ProgressBar.new()
+		bar.max_value = 100.0
+		bar.value = 60.0
+		bar.show_percentage = false
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.custom_minimum_size = Vector2(120.0, 18.0)
+		srow.add_child(bar)
+		left_vbox.add_child(srow)
+		_car_stat_bars.append(bar)
+
+	var right_panel := PanelContainer.new()
+	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
+	hbox.add_child(right_panel)
+
+	var right_vbox := VBoxContainer.new()
+	right_vbox.add_theme_constant_override("separation", 16)
+	right_panel.add_child(right_vbox)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	right_vbox.add_child(grid)
+
+	_car_btns.clear()
+	for i in range(_car_tunings.size()):
+		var tuning := _car_tunings[i]
+		var btn := Button.new()
+		btn.text = tuning.display_name
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		UiTheme.style_button(btn, Color(0.24, 0.56, 0.90), Vector2(160.0, 64.0), 24)
+		_wire_button_audio(btn)
+		var idx := i
+		btn.pressed.connect(func() -> void: _select_car(idx))
+		grid.add_child(btn)
+		_car_btns.append(btn)
+
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 16)
+	right_vbox.add_child(nav)
+
+	var back_btn := Button.new()
+	back_btn.text = "BACK"
+	back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(back_btn, Color(0.45, 0.48, 0.56), Vector2(140.0, 60.0), 22)
+	_wire_button_audio(back_btn)
+	back_btn.pressed.connect(func() -> void: _show_screen(Screen.DRIVER))
+	nav.add_child(back_btn)
+
+	_car_next_btn = Button.new()
+	_car_next_btn.text = "NEXT: TRACK"
+	_car_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_car_next_btn, Color(0.18, 0.72, 0.36), Vector2(180.0, 60.0), 22)
+	_wire_button_audio(_car_next_btn)
+	_car_next_btn.pressed.connect(func() -> void: _show_screen(Screen.TRACK))
+	nav.add_child(_car_next_btn)
+
+	return outer
+
+
+func _build_track_screen() -> Control:
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(640.0, 400.0)
+	panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
+	center.add_child(panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 16)
+	panel.add_child(vbox)
+
+	var header := UiTheme.make_label("SELECT TRACK", 36, Color(1.0, 0.88, 0.26))
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(header)
+
+	var track_card := PanelContainer.new()
+	track_card.add_theme_stylebox_override("panel", UiTheme.make_panel_style(Color(0.12, 0.20, 0.30, 0.95), Color(0.35, 0.86, 0.52, 0.90)))
+	vbox.add_child(track_card)
+
+	var card_vbox := VBoxContainer.new()
+	card_vbox.add_theme_constant_override("separation", 8)
+	track_card.add_child(card_vbox)
+
+	var tname := UiTheme.make_label("Meadow Loop", 30, Color.WHITE)
+	card_vbox.add_child(tname)
+
+	var tdesc := UiTheme.make_label("Sunlit country circuit with a river jump, dirt shortcut, hairpin and village straight.", 19, Color(0.84, 0.92, 1.0))
+	tdesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card_vbox.add_child(tdesc)
+
+	var tstats := UiTheme.make_label("3 Laps   |   8 Racers   |   Item Boxes & Abilities On", 18, Color(0.45, 0.92, 0.65))
+	card_vbox.add_child(tstats)
+
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 16)
+	vbox.add_child(nav)
+
+	var back_btn := Button.new()
+	back_btn.text = "BACK"
+	back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(back_btn, Color(0.45, 0.48, 0.56), Vector2(180.0, 62.0), 22)
+	_wire_button_audio(back_btn)
+	back_btn.pressed.connect(func() -> void: _show_screen(Screen.CAR))
+	nav.add_child(back_btn)
+
+	_track_start_btn = Button.new()
+	_track_start_btn.text = "START RACE"
+	_track_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_track_start_btn, Color(0.18, 0.72, 0.36), Vector2(240.0, 62.0), 24)
+	_wire_button_audio(_track_start_btn)
+	_track_start_btn.pressed.connect(_start_race)
+	nav.add_child(_track_start_btn)
+
+	return center
+
+
+func _wire_button_audio(btn: Button) -> void:
+	btn.focus_entered.connect(func() -> void: AudioManager.play_ui_move())
+	btn.pressed.connect(func() -> void: AudioManager.play_ui_confirm())
+
+
+func _show_screen(screen: int) -> void:
+	_current_screen = screen
+	_title_panel.visible = (screen == Screen.TITLE)
+	_driver_panel.visible = (screen == Screen.DRIVER)
+	_car_panel.visible = (screen == Screen.CAR)
+	_track_panel.visible = (screen == Screen.TRACK)
+	if screen == Screen.SETTINGS:
+		_settings_menu.open_menu()
+	else:
+		_settings_menu.visible = false
+
+	match screen:
+		Screen.TITLE:
+			_race_btn.call_deferred("grab_focus")
+		Screen.DRIVER:
+			_select_driver(_selected_driver)
+			_driver_next_btn.call_deferred("grab_focus")
+		Screen.CAR:
+			_select_car(_selected_car)
+			_car_next_btn.call_deferred("grab_focus")
+		Screen.TRACK:
+			_track_start_btn.call_deferred("grab_focus")
+
+
+func show_screen_for_capture(screen: int) -> void:
+	_show_screen(screen)
+
+
+func _select_driver(idx: int) -> void:
+	if _driver_profiles.is_empty():
+		return
+	_selected_driver = clampi(idx, 0, _driver_profiles.size() - 1)
+	GameSettings.last_driver_index = _selected_driver
+	GameSettings.save_settings()
+	var prof := _driver_profiles[_selected_driver]
+	_driver_name_lbl.text = prof.display_name
+	var lore: Array = DRIVER_LORE.get(prof.driver_id, ["Racer", ""])
+	_driver_role_lbl.text = str(lore[0])
+	if prof.ability_data != null:
+		_driver_ability_lbl.text = "Ability: %s (%.0fs cooldown)" % [prof.ability_data.display_name, prof.ability_data.cooldown]
+	else:
+		_driver_ability_lbl.text = "Ability: None"
+	_driver_desc_lbl.text = str(lore[1])
+	_driver_preview.show_model(prof.model_scene, false)
+	for i in range(_driver_btns.size()):
+		var accent := Color(0.95, 0.65, 0.16) if i == _selected_driver else Color(0.24, 0.56, 0.90)
+		UiTheme.style_button(_driver_btns[i], accent, Vector2(160.0, 64.0), 24)
+
+
+func _select_car(idx: int) -> void:
+	if _car_tunings.is_empty():
+		return
+	_selected_car = clampi(idx, 0, _car_tunings.size() - 1)
+	GameSettings.last_car_index = _selected_car
+	GameSettings.save_settings()
+	var tuning := _car_tunings[_selected_car]
+	_car_name_lbl.text = tuning.display_name
+	var quirk: Array = CAR_QUIRKS.get(tuning.car_id, ["Balanced", ""])
+	_car_quirk_lbl.text = "Quirk: " + str(quirk[0])
+	_car_desc_lbl.text = str(quirk[1])
+	_car_preview.show_model(tuning.model_scene, true)
+
+	if _car_stat_bars.size() == 4:
+		_car_stat_bars[0].value = clampf((tuning.max_speed - 25.0) / 11.0 * 100.0, 20.0, 100.0)
+		_car_stat_bars[1].value = clampf((tuning.acceleration - 20.0) / 14.0 * 100.0, 20.0, 100.0)
+		_car_stat_bars[2].value = clampf((tuning.turn_speed - 1.8) / 1.2 * 100.0, 20.0, 100.0)
+		_car_stat_bars[3].value = clampf((tuning.mass - 90.0) / 80.0 * 100.0, 20.0, 100.0)
+
+	for i in range(_car_btns.size()):
+		var accent := Color(0.95, 0.65, 0.16) if i == _selected_car else Color(0.24, 0.56, 0.90)
+		UiTheme.style_button(_car_btns[i], accent, Vector2(160.0, 64.0), 24)
+
+
+func _start_race() -> void:
+	GameSettings.last_driver_index = _selected_driver
+	GameSettings.last_car_index = _selected_car
+	GameSettings.save_settings()
+	get_tree().change_scene_to_file("res://tracks/meadow_loop/meadow_loop.tscn")
+
+
+func _on_settings_closed() -> void:
+	_show_screen(Screen.TITLE)
+	_settings_btn.call_deferred("grab_focus")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _current_screen == Screen.SETTINGS:
+		return
+	var back_pressed := event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")
+	if not back_pressed and event is InputEventKey:
+		var ke := event as InputEventKey
+		back_pressed = ke.pressed and not ke.echo and ke.keycode == KEY_BACK
+	if back_pressed:
+		AudioManager.play_ui_move()
+		match _current_screen:
+			Screen.DRIVER:
+				_show_screen(Screen.TITLE)
+			Screen.CAR:
+				_show_screen(Screen.DRIVER)
+			Screen.TRACK:
+				_show_screen(Screen.CAR)
+		get_viewport().set_input_as_handled()
