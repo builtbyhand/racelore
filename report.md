@@ -112,3 +112,33 @@
 6. Tests & Screenshots:
    - `godot --headless --path . --script res://tests/run_tests.gd`: **`SUMMARY: 617 tests run, 0 failures`** (exited `0`).
    - Screenshots updated and pushed: `screenshots/preset_low.png`, `screenshots/preset_medium.png`, `screenshots/preset_high.png`, `screenshots/preset_ultra.png`, `screenshots/track_start.png`, `screenshots/track_overview.png`.
+
+# Mobile Step Review 2 Update
+
+1. Colors Fixed (`559a859`):
+   - **Grass / Terrain (`tracks/meadow_loop/meadow_loop_terrain.gd`, sRGB input -> `srgb_to_linear()` vertex colors)**:
+     - Meadow grass: `Color(0.46, 0.68, 0.30)` (natural yellow-green cartoon meadow)
+     - Hill grass: `Color(0.36, 0.56, 0.26)` (deeper hill green)
+     - River/pond sand banks: `Color(0.84, 0.74, 0.50)`
+   - **Road (`tracks/meadow_loop/meadow_loop_road.gd`)**:
+     - Asphalt: `Color(0.24, 0.26, 0.30)`, curbs: `Color(0.90, 0.20, 0.16)` / `Color(0.96, 0.95, 0.92)`, edge line: `Color(0.96, 0.78, 0.24)`, shortcut dirt: `Color(0.64, 0.45, 0.25)` / `Color(0.58, 0.40, 0.22)`
+   - **Water (`shaders/water.gdshader`)**:
+     - Deep water: `vec4(0.02, 0.20, 0.58, 0.97)` (reduced red & raised opacity so sandy bed + warm sunlight do not shift it to lavender)
+     - Shallow water: `vec4(0.06, 0.38, 0.80, 0.95)`
+     - Foam: `vec4(0.90, 0.97, 1.0, 0.98)`
+2. Triangle Budget & LOD Optimization (`559a859`, `d0b557e`):
+   - **Terrain Chunk LODs + Skirts**: `tracks/meadow_loop/meadow_loop_terrain.gd` bakes road-adjacent chunks (`<= 45 m`) with `LOD0` (`step=1`, `0..110 m`) + `LOD1` (`step=2`, `110+ m`), mid chunks (`45..135 m`) at `step=2`, and far outer chunks (`> 135 m`) at `step=4`, with `3.0 m` downward edge skirts to prevent cracks and `cast_shadow = OFF` on terrain chunks. `baked_terrain.scn` shrunk from `11 MB` to `5.9 MB`.
+   - **Props & Cars LODs**: `OakTrees`, `PineTrees`, `MeadowBushes`, `MeadowRocks`, and `TireStacks` use low-poly `LOD1` proxy meshes in `tracks/meadow_loop/meadow_loop_scenery.gd` beyond `76 m` (`45 m` for rocks/tires), while `.glb` cars, drivers, and landmarks retain Godot's `meshes/generate_lods=true` importer LODs driven by `Viewport.mesh_lod_threshold` (`12.0` Low, `6.0` Medium, `2.5` High, `1.0` Ultra) in `quality/quality_manager.gd`.
+3. Final `--profile-mobile` Results (`Intel(R) UHD Graphics (TGL GT2)`, VSync disabled for uncapped measurement):
+   | Preset | Start | Drift | Pack Boost | Draw Calls (Budget) | Triangles (Budget) | Active Particles (Budget) | Texture Mem (Budget) | Status |
+   | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+   | `Low` | 261 FPS | 277 FPS | 261 FPS | 488 (<= 900) | 160,048 (<= 180,000) | 27 (<= 250) | 84.7 MB (<= 128 MB) | `OK` |
+   | `Medium` | 208 FPS | 234 FPS | 205 FPS | 863 (<= 1,500) | 268,850 (<= 320,000) | 43 (<= 500) | 92.1 MB (<= 192 MB) | `OK` |
+   | `High` | 173 FPS | 183 FPS | 171 FPS | 868 (<= 2,200) | 317,326 (<= 500,000) | 66 (<= 900) | 101.6 MB (<= 256 MB) | `OK` |
+   | `Ultra` | 85 FPS | 91 FPS | 89 FPS | 889 (<= 3,200) | 659,716 (<= 800,000) | 64 (<= 1,400) | 164.9 MB (<= 384 MB) | `OK` |
+4. Export Retry Results:
+   - **Android (`arm64`)**: Failed (`EXIT=1`). Missing `/home/mizan/.local/share/godot/export_templates/4.7.2.stable/android_debug.apk` & `android_release.apk`, and `export/android/java_sdk_path` is unset in Editor Settings (OpenJDK is at `/usr/lib/jvm/java-25-openjdk-amd64`).
+   - **Windows (`x86_64`)**: Failed (`EXIT=1`). Missing `/home/mizan/.local/share/godot/export_templates/4.7.2.stable/windows_debug_x86_64.exe` & `windows_release_x86_64.exe`.
+5. Tests & Screenshots:
+   - `godot --headless --path . --script res://tests/run_tests.gd`: **`SUMMARY: 617 tests run, 0 failures`** (exited `0`).
+   - Updated screenshots: `screenshots/track_start.png`, `screenshots/track_overview.png`, `screenshots/track_river.png`, `screenshots/preset_low.png`, `screenshots/preset_high.png`.
