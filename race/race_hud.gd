@@ -4,10 +4,17 @@ extends CanvasLayer
 const RADIAL_VIGNETTE_SHADER: Shader = preload("res://shaders/radial_vignette.gdshader")
 
 signal restart_requested
+signal pause_requested
+signal main_menu_requested
+
+static var debug_safe_area_override: Rect2i = Rect2i()
 
 var _top_box: VBoxContainer
 var _tr_panel: PanelContainer
 var _quality_btn: Button
+var _pause_btn: Button
+var _minimap: TrackMinimap
+var _touch_controls: TouchControls
 var _pos_label: Label
 var _lap_label: Label
 var _time_label: Label
@@ -49,6 +56,11 @@ func _build_ui() -> void:
 	_top_box.add_child(_time_label)
 	_top_box.add_child(_speed_label)
 
+	_minimap = TrackMinimap.new()
+	_minimap.custom_minimum_size = Vector2(118.0, 118.0)
+	_minimap.size = Vector2(118.0, 118.0)
+	_top_box.add_child(_minimap)
+
 	_tr_panel = PanelContainer.new()
 	_tr_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_tr_panel.offset_left = -260.0
@@ -83,6 +95,16 @@ func _build_ui() -> void:
 	_item_label = _make_label(18, Color(1.0, 0.90, 0.30))
 	_item_label.text = "[E] Item: None"
 	tr_box.add_child(_item_label)
+
+	_pause_btn = Button.new()
+	_pause_btn.focus_mode = Control.FOCUS_NONE
+	_pause_btn.text = "|| Pause"
+	_pause_btn.custom_minimum_size = Vector2(110.0, 38.0)
+	_pause_btn.add_theme_font_size_override("font_size", 16)
+	_pause_btn.pressed.connect(func() -> void:
+		pause_requested.emit()
+	)
+	tr_box.add_child(_pause_btn)
 
 	_quality_btn = Button.new()
 	_quality_btn.focus_mode = Control.FOCUS_NONE
@@ -147,13 +169,33 @@ func _build_ui() -> void:
 	_results_list = _make_label(20, Color.WHITE)
 	vbox.add_child(_results_list)
 
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 14)
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_child(btn_row)
+
 	_restart_btn = Button.new()
 	_restart_btn.text = "Restart Race"
+	_restart_btn.custom_minimum_size = Vector2(180.0, 52.0)
 	_restart_btn.add_theme_font_size_override("font_size", 22)
 	_restart_btn.pressed.connect(func() -> void:
 		restart_requested.emit()
 	)
-	vbox.add_child(_restart_btn)
+	btn_row.add_child(_restart_btn)
+
+	var menu_btn := Button.new()
+	menu_btn.text = "Main Menu"
+	menu_btn.custom_minimum_size = Vector2(180.0, 52.0)
+	menu_btn.add_theme_font_size_override("font_size", 22)
+	menu_btn.pressed.connect(func() -> void:
+		main_menu_requested.emit()
+	)
+	btn_row.add_child(menu_btn)
+
+	_touch_controls = TouchControls.new()
+	_touch_controls.visible = OS.get_name() == "Android" or DisplayServer.is_touchscreen_available() or ("--touch" in OS.get_cmdline_user_args())
+	add_child(_touch_controls)
+	move_child(_touch_controls, 0)
 
 	_vignette_rect = ColorRect.new()
 	_vignette_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -272,6 +314,8 @@ func show_results(standings: Array[Dictionary]) -> void:
 			time_str,
 		])
 	_results_list.text = "\n".join(lines)
+	if not _results_panel.visible and _restart_btn != null:
+		_restart_btn.grab_focus()
 	_results_panel.visible = true
 
 
@@ -298,12 +342,28 @@ func update_quality_label(preset_name: String) -> void:
 		_quality_btn.text = "[F2] Quality: %s" % preset_name
 
 
+func setup_minimap(road_samples: Array[Transform3D], racers: Array[RacerState]) -> void:
+	if _minimap != null:
+		_minimap.setup(road_samples, racers)
+
+
+func set_touch_car(car: Car) -> void:
+	if _touch_controls != null:
+		_touch_controls.target_car = car
+
+
+func set_touch_visible(vis: bool) -> void:
+	if _touch_controls != null:
+		_touch_controls.visible = vis
+		apply_safe_area()
+
+
 func set_debug_quality_visible(show_btn: bool) -> void:
 	if _quality_btn != null:
 		_quality_btn.visible = show_btn
 	if _tr_panel != null:
 		var top_off: float = _tr_panel.offset_top
-		_tr_panel.offset_bottom = top_off + (140.0 if show_btn else 108.0)
+		_tr_panel.offset_bottom = top_off + (182.0 if show_btn else 148.0)
 
 
 func compute_safe_margins(safe_rect: Rect2i, win_size: Vector2i, vp_size: Vector2) -> Vector4:
@@ -324,12 +384,14 @@ func apply_safe_area() -> void:
 	var margins := Vector4.ZERO
 	if DisplayServer.get_name() != "headless":
 		var win_size: Vector2i = DisplayServer.window_get_size()
-		var safe_rect: Rect2i = DisplayServer.get_display_safe_area()
+		var safe_rect: Rect2i = debug_safe_area_override if debug_safe_area_override.size.x > 0 else DisplayServer.get_display_safe_area()
 		var vp_size: Vector2 = get_viewport().get_visible_rect().size
 		margins = compute_safe_margins(safe_rect, win_size, vp_size)
 	_top_box.position = Vector2(20.0 + margins.x, 16.0 + margins.y)
 	_tr_panel.offset_left = -260.0 - margins.z
 	_tr_panel.offset_right = -20.0 - margins.z
 	_tr_panel.offset_top = 16.0 + margins.y
-	var h: float = 140.0 if (_quality_btn != null and _quality_btn.visible) else 108.0
+	var h: float = 182.0 if (_quality_btn != null and _quality_btn.visible) else 148.0
 	_tr_panel.offset_bottom = _tr_panel.offset_top + h
+	if _touch_controls != null:
+		_touch_controls.apply_layout(margins)

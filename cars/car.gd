@@ -37,6 +37,11 @@ var _steer_input: float = 0.0
 var _drift_held: bool = false
 var _hop_queued: bool = false
 var _reset_queued: bool = false
+var _touch_active: bool = false
+var _touch_throttle: float = 0.0
+var _touch_brake: float = 0.0
+var _touch_steer: float = 0.0
+var _touch_drift: bool = false
 
 var _grounded_count: int = 0
 var _ground_normal: Vector3 = Vector3.UP
@@ -400,7 +405,18 @@ func _physics_process(delta: float) -> void:
 	_reset_queued = false
 
 
+func set_touch_input(throttle: float, brake: float, steer: float, drift: bool, just_drift: bool) -> void:
+	_touch_active = true
+	_touch_throttle = clampf(throttle, 0.0, 1.0)
+	_touch_brake = clampf(brake, 0.0, 1.0)
+	_touch_steer = clampf(steer, -1.0, 1.0)
+	_touch_drift = drift
+	if just_drift:
+		_hop_queued = true
+
+
 func _read_player_input() -> void:
+	GameSettings.ensure_loaded()
 	_throttle_input = Input.get_action_strength("accelerate")
 	_brake_input = Input.get_action_strength("brake")
 	_steer_input = Input.get_axis("steer_right", "steer_left")
@@ -409,6 +425,21 @@ func _read_player_input() -> void:
 		_hop_queued = true
 	if Input.is_action_just_pressed("reset"):
 		_reset_queued = true
+
+	if GameSettings.control_layout == "tilt" and OS.has_feature("mobile"):
+		var accel: Vector3 = Input.get_accelerometer()
+		var tilt_steer: float = clampf(-accel.y / 4.2, -1.0, 1.0)
+		if absf(tilt_steer) > 0.06:
+			_steer_input = tilt_steer
+
+	if _touch_active:
+		_throttle_input = maxf(_throttle_input, _touch_throttle)
+		_brake_input = maxf(_brake_input, _touch_brake)
+		if absf(_touch_steer) > 0.01:
+			_steer_input = _touch_steer
+		_drift_held = _drift_held or _touch_drift
+
+	_steer_input = clampf(_steer_input * GameSettings.steering_sensitivity, -1.0, 1.0)
 
 
 func _update_timers(delta: float) -> void:

@@ -33,6 +33,8 @@ var _hud: RaceHud = null
 
 var _countdown_timer: float = 3.0
 var _go_banner_timer: float = 0.0
+var _last_countdown_num: int = -1
+var _was_player_boosting: bool = false
 var _start_boost_primed: bool = false
 
 
@@ -51,6 +53,9 @@ func setup(track: Node3D, player_car: Car, p_all_ai: bool = false, p_skip_countd
 		_hud.name = "RaceHud"
 		_hud.restart_requested.connect(restart_race)
 		add_child(_hud)
+		_hud.set_touch_car(player_car)
+		if track.has_method("get_road_samples"):
+			_hud.setup_minimap(track.call("get_road_samples") as Array[Transform3D], _racers)
 
 	restart_race()
 
@@ -169,6 +174,11 @@ func _physics_process(delta: float) -> void:
 			_start_boost_primed = true
 		if _hud != null:
 			var count_num: int = ceili(_countdown_timer)
+			if count_num != _last_countdown_num and count_num >= 1:
+				_last_countdown_num = count_num
+				var am: AudioManager = AudioManager.get_or_create(self)
+				if am != null:
+					am.play_countdown(false)
 			_hud.set_countdown(str(maxi(count_num, 1)), true)
 			_hud.update_race_hud(_racers[0].position, _racers.size(), 1, config.total_laps, 0.0, 0, false)
 		if _countdown_timer <= 0.0:
@@ -201,11 +211,23 @@ func _physics_process(delta: float) -> void:
 		_hud.update_speed_lines(pr.car.is_boosting() or spd_ratio > 0.25, 1.0 if pr.car.is_boosting() else spd_ratio)
 		if player_finished:
 			_hud.show_results(get_standings_for_hud())
+		var am: AudioManager = AudioManager.get_or_create(self)
+		if am != null:
+			var pcar: Car = pr.car
+			var max_spd: float = pcar.tuning.max_speed if pcar.tuning != null else 32.0
+			am.update_car_audio(pcar.get_forward_speed(), max_spd, pcar.is_drifting() and pcar.get_grounded_count() >= 2, pcar.is_boosting(), not player_finished)
+			if pcar.is_boosting() and not _was_player_boosting:
+				am.play_boost()
+			_was_player_boosting = pcar.is_boosting()
 
 
 func _begin_race() -> void:
 	state = RaceState.RACING
 	_go_banner_timer = config.go_banner_seconds
+	_last_countdown_num = -1
+	var am: AudioManager = AudioManager.get_or_create(self)
+	if am != null:
+		am.play_countdown(true)
 	if _hud != null:
 		_hud.set_countdown("GO!", true)
 	for rs: RacerState in _racers:
