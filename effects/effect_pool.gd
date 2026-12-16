@@ -20,7 +20,8 @@ const SKID_TEX: Texture2D = preload("res://effects/textures/skid_ribbon.png")
 const SMOKE_SHADER: Shader = preload("res://shaders/smoke_puff.gdshader")
 
 const MAX_SKID_SEGMENTS: int = 260
-const MAX_TRAIL_SEGMENTS: int = 180
+const MAX_TRAIL_SEGMENTS: int = 48
+const MAX_TRAIL_AGE: float = 0.11
 const DUST_POOL_SIZE: int = 6
 const DEBRIS_POOL_SIZE: int = 6
 const SPARKLE_POOL_SIZE: int = 6
@@ -66,6 +67,7 @@ var _trail_imm: ImmediateMesh = null
 var _trail_l: Array[Vector3] = []
 var _trail_r: Array[Vector3] = []
 var _trail_c: Array[Color] = []
+var _trail_ages: Array[float] = []
 var _trail_prev_l: Dictionary = {}
 var _trail_prev_r: Dictionary = {}
 var _trail_prev_pos: Dictionary = {}
@@ -129,6 +131,19 @@ func _process(delta: float) -> void:
 	if _skid_dirty:
 		_rebuild_skid_mesh()
 		_skid_dirty = false
+	if not _trail_ages.is_empty():
+		var i: int = _trail_ages.size() - 1
+		while i >= 0:
+			_trail_ages[i] += delta
+			if _trail_ages[i] >= MAX_TRAIL_AGE:
+				_trail_l.remove_at(i * 2 + 1)
+				_trail_l.remove_at(i * 2)
+				_trail_r.remove_at(i * 2 + 1)
+				_trail_r.remove_at(i * 2)
+				_trail_c.remove_at(i)
+				_trail_ages.remove_at(i)
+			i -= 1
+		_trail_dirty = true
 	if _trail_dirty:
 		_rebuild_trail_mesh()
 		_trail_dirty = false
@@ -181,6 +196,46 @@ func play_effekseer(path: String, world_pos: Vector3, scale_val: float = 1.0) ->
 		em.call("play")
 	pool_reuses += 1
 	return em
+
+
+func clear_all() -> void:
+	stop_all_effekseer()
+	_skid_ring_l.clear()
+	_skid_ring_r.clear()
+	_skid_ring_a.clear()
+	_skid_prev_l.clear()
+	_skid_prev_r.clear()
+	_skid_prev_pos.clear()
+	_skid_dirty = false
+	if _skid_imm != null:
+		_skid_imm.clear_surfaces()
+
+	_trail_l.clear()
+	_trail_r.clear()
+	_trail_c.clear()
+	_trail_ages.clear()
+	_trail_prev_l.clear()
+	_trail_prev_r.clear()
+	_trail_prev_pos.clear()
+	_trail_dirty = false
+	if _trail_imm != null:
+		_trail_imm.clear_surfaces()
+
+	for p: GPUParticles3D in _dust_pool:
+		if is_instance_valid(p):
+			p.emitting = false
+	for p: GPUParticles3D in _debris_pool:
+		if is_instance_valid(p):
+			p.emitting = false
+	for p: GPUParticles3D in _sparkle_pool:
+		if is_instance_valid(p):
+			p.emitting = false
+	for i: int in _shockwaves.size():
+		_shockwave_timers[i] = 0.0
+		_shockwaves[i].visible = false
+	for i: int in _afterimages.size():
+		_afterimage_timers[i] = 0.0
+		_afterimages[i].visible = false
 
 
 func stop_all_effekseer() -> void:
@@ -323,12 +378,14 @@ func add_trail_ribbon_point(ribbon_id: int, pos: Vector3, right_vec: Vector3, ha
 			_trail_l.append(cur_l)
 			_trail_r.append(cur_r)
 			_trail_c.append(col)
+			_trail_ages.append(0.0)
 			if _trail_c.size() > MAX_TRAIL_SEGMENTS:
 				_trail_l.remove_at(0)
 				_trail_l.remove_at(0)
 				_trail_r.remove_at(0)
 				_trail_r.remove_at(0)
 				_trail_c.remove_at(0)
+				_trail_ages.remove_at(0)
 			_trail_dirty = true
 		elif d2 <= 0.06:
 			return
@@ -601,11 +658,24 @@ func _rebuild_trail_mesh() -> void:
 	if seg_count == 0:
 		return
 	_trail_imm.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var time_s: float = float(Time.get_ticks_msec()) * 0.035
 	for i: int in seg_count:
-		var age_fade: float = float(i + 1) / float(seg_count)
+		var life_t: float = clampf(1.0 - (_trail_ages[i] / MAX_TRAIL_AGE), 0.0, 1.0)
+		var flick: float = 0.72 + 0.28 * sin(time_s + float(i) * 1.7)
 		var c0: Color = _trail_c[i]
-		c0.a *= clampf(age_fade * 1.3, 0.0, 1.0)
-		_emit_quad(_trail_imm, _trail_l[i * 2], _trail_r[i * 2], _trail_l[i * 2 + 1], _trail_r[i * 2 + 1], c0)
+		c0.a *= life_t * life_t * flick
+		var l0: Vector3 = _trail_l[i * 2]
+		var r0: Vector3 = _trail_r[i * 2]
+		var mid0: Vector3 = (l0 + r0) * 0.5
+		l0 = mid0.lerp(l0, life_t)
+		r0 = mid0.lerp(r0, life_t)
+		var l1: Vector3 = _trail_l[i * 2 + 1]
+		var r1: Vector3 = _trail_r[i * 2 + 1]
+		var mid1: Vector3 = (l1 + r1) * 0.5
+		var life_next: float = minf(life_t + 0.15, 1.0)
+		l1 = mid1.lerp(l1, life_next)
+		r1 = mid1.lerp(r1, life_next)
+		_emit_quad(_trail_imm, l0, r0, l1, r1, c0)
 	_trail_imm.surface_end()
 
 

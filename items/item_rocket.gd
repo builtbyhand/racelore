@@ -118,7 +118,7 @@ func _on_body_entered(body: Node3D) -> void:
 	if target.apply_hit_spin(spin_duration):
 		var pool: EffectPool = EffectPool.get_or_create(target)
 		if pool != null:
-			pool.play_effekseer(EffectPool.FX_ROCKET_HIT, target.global_position + Vector3.UP * 0.7, 1.05)
+			pool.play_effekseer(EffectPool.FX_ROCKET_HIT, target.global_position + Vector3.UP * 0.7, 0.65)
 			pool.play_debris_burst(target.global_position + Vector3.UP * 0.5, Color(0.25, 0.22, 0.20))
 			pool.play_shockwave(target.global_position + Vector3.UP * 0.5, Vector3.FORWARD, Color(1.0, 0.45, 0.15))
 		AbilitySfx.play_tone(target, "rocket_hit", 220.0, 75.0, 0.30)

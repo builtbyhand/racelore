@@ -34,6 +34,7 @@ var _ground_collider: GPUParticlesCollisionBox3D
 var _exhaust: GPUParticles3D
 var _backfire_pop: GPUParticles3D
 var _flame_cone: MeshInstance3D
+var _flame_soft: MeshInstance3D
 var _flame_core: MeshInstance3D
 var _flame_particles: GPUParticles3D
 var _heat_distort: MeshInstance3D
@@ -143,13 +144,13 @@ func _build_particles() -> void:
 	_sparks_r = _add_gpu_fx("SparksR", 12, 0.36, spark_mesh_r, _spark_proc_r, Vector3(0.78, 0.22, 0.92))
 
 	_spark_flash_mat = _make_hdr_spark_mat(SPARK_TEX, Color(0.65, 0.95, 1.0), 4.2)
-	_spark_flash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	var flash_mesh := QuadMesh.new()
-	flash_mesh.size = Vector2(1.5, 0.65)
+	flash_mesh.size = Vector2(0.14, 0.56)
 	flash_mesh.material = _spark_flash_mat
-	var flash_proc := _make_proc(Vector3(0.0, 0.3, 0.4), 70.0, 2.0, 4.5, 0.0, 0.9, 1.4)
+	var flash_proc := _make_proc(Vector3(0.0, 0.4, 0.8), 65.0, 4.0, 7.5, -10.0, 0.8, 1.3)
+	flash_proc.particle_flag_align_y = true
 	flash_proc.color_ramp = _make_fade_grad(1.0)
-	_spark_flash = _add_gpu_fx("SparkLevelFlash", 6, 0.20, flash_mesh, flash_proc, Vector3(0.0, 0.30, 1.0))
+	_spark_flash = _add_gpu_fx("SparkLevelFlash", 10, 0.22, flash_mesh, flash_proc, Vector3(0.0, 0.28, 0.95))
 	_spark_flash.one_shot = true
 	_spark_flash.explosiveness = 0.95
 
@@ -194,6 +195,30 @@ func _build_particles() -> void:
 	_flame_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flame_cone.visible = false
 	add_child(_flame_cone)
+
+	var soft_mat := StandardMaterial3D.new()
+	soft_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	soft_mat.albedo_color = Color(1.0, 0.36, 0.06, 0.34)
+	soft_mat.emission_enabled = true
+	soft_mat.emission = Color(1.0, 0.42, 0.08)
+	soft_mat.emission_energy_multiplier = 2.0
+	soft_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	soft_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	soft_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var soft_mesh := CylinderMesh.new()
+	soft_mesh.top_radius = 0.04
+	soft_mesh.bottom_radius = 0.48
+	soft_mesh.height = 1.95
+	soft_mesh.radial_segments = 12
+	_flame_soft = MeshInstance3D.new()
+	_flame_soft.name = "BoostFlameSoftEdge"
+	_flame_soft.mesh = soft_mesh
+	_flame_soft.material_override = soft_mat
+	_flame_soft.position = Vector3(0.0, 0.36, 2.18)
+	_flame_soft.rotation.x = -PI * 0.5
+	_flame_soft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flame_soft.visible = false
+	add_child(_flame_soft)
 
 	var core_flame_mat := StandardMaterial3D.new()
 	core_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -380,20 +405,25 @@ func _physics_process(delta: float) -> void:
 	_exhaust.amount_ratio = lod_ratio
 
 	_flame_cone.visible = boosting
+	_flame_soft.visible = boosting
 	_flame_core.visible = boosting
 	_flame_particles.emitting = boosting and not distant_skip
 	_flame_particles.amount_ratio = lod_ratio
 	_heat_distort.visible = boosting and not distant_skip and q_detail >= 2
 	if boosting:
 		_flicker_time += delta * 42.0
-		var flick: float = 0.90 + 0.22 * sin(_flicker_time)
-		_flame_cone.scale = Vector3(flick, 0.85 + 0.28 * cos(_flicker_time * 1.3), flick)
+		var flick: float = 0.90 + 0.24 * sin(_flicker_time)
+		var pulse: float = 0.92 + 0.28 * cos(_flicker_time * 1.3)
+		_flame_cone.scale = Vector3(flick, pulse, flick)
+		_flame_soft.scale = Vector3(flick * 1.05, pulse * 1.04, flick * 1.05)
 		_flame_core.scale = Vector3(1.0 / maxf(flick, 0.7), 0.92 + 0.22 * sin(_flicker_time * 1.7), 1.0)
 
 	if boosting and not _was_boosting:
 		var pool: EffectPool = EffectPool.get_or_create(car)
 		if pool != null and not distant_skip:
-			pool.play_shockwave(car.global_position + car.global_basis.z * 1.2 + Vector3.UP * 0.45, -car.global_basis.z)
+			var ign_pos: Vector3 = car.global_position + car.global_basis.z * 1.25 + Vector3.UP * 0.38
+			pool.play_shockwave(ign_pos, -car.global_basis.z, Color(1.0, 0.58, 0.16))
+			pool.play_sparkle_burst(ign_pos, Color(1.0, 0.78, 0.28))
 		if car.use_player_input:
 			_add_cam_trauma(0.24)
 			_add_cam_fov_kick(4.8)
@@ -410,9 +440,10 @@ func _physics_process(delta: float) -> void:
 			_trail_timer = 0.0
 			var pool: EffectPool = EffectPool.get_or_create(car)
 			if pool != null:
-				var rear_c: Vector3 = car.global_position + car.global_basis.z * 1.1 + Vector3.UP * 0.45
-				pool.add_trail_ribbon_point(rid_base + 10, rear_c - car.global_basis.x * 0.65, car.global_basis.x, 0.07, Color(0.35, 0.92, 1.0, 0.85))
-				pool.add_trail_ribbon_point(rid_base + 11, rear_c + car.global_basis.x * 0.65, car.global_basis.x, 0.07, Color(0.35, 0.92, 1.0, 0.85))
+				var rear_c: Vector3 = car.global_position + car.global_basis.z * 1.05 + Vector3.UP * 0.32
+				var trail_col := Color(1.0, 0.62, 0.18, 0.78)
+				pool.add_trail_ribbon_point(rid_base + 10, rear_c - car.global_basis.x * 0.68, car.global_basis.x, 0.045, trail_col)
+				pool.add_trail_ribbon_point(rid_base + 11, rear_c + car.global_basis.x * 0.68, car.global_basis.x, 0.045, trail_col)
 	else:
 		_trail_timer = 0.0
 		var pool: EffectPool = EffectPool.get_or_create(car)
@@ -455,6 +486,30 @@ func _physics_process(delta: float) -> void:
 		if pool != null:
 			pool.break_skid_ribbon(rid_base)
 			pool.break_skid_ribbon(rid_base + 1)
+
+
+func reset_fx() -> void:
+	_was_airborne = false
+	_air_time = 0.0
+	_was_boosting = false
+	_prev_drift_level = 0
+	_skid_timer = 0.0
+	_trail_timer = 0.0
+	for gp: GPUParticles3D in [
+		_smoke_core_l, _smoke_core_r, _smoke_outer_l, _smoke_outer_r,
+		_sparks_l, _sparks_r, _spark_flash, _exhaust, _backfire_pop,
+		_flame_particles, _offroad_fx, _teapot_steam
+	]:
+		if gp != null and is_instance_valid(gp):
+			gp.emitting = false
+	if _flame_cone != null:
+		_flame_cone.visible = false
+	if _flame_soft != null:
+		_flame_soft.visible = false
+	if _flame_core != null:
+		_flame_core.visible = false
+	if _heat_distort != null:
+		_heat_distort.visible = false
 
 
 func _get_drift_color(level: int) -> Color:

@@ -135,7 +135,7 @@ func try_block_hit(attacker: Car) -> bool:
 		AbilitySfx.play_tone(car, "spike_block", 740.0, 1080.0, 0.22)
 		var pool: EffectPool = EffectPool.get_or_create(car)
 		if pool != null:
-			pool.play_effekseer(EffectPool.FX_SPIKE_BURST, car.global_position + Vector3.UP * 0.7, 0.85)
+			pool.play_effekseer(EffectPool.FX_SPIKE_BURST, car.global_position + Vector3.UP * 0.7, 0.32)
 			pool.play_sparkle_burst(car.global_position + Vector3.UP * 0.7, Color(0.3, 1.0, 0.6))
 			pool.play_shockwave(car.global_position + Vector3.UP * 0.5, -car.global_basis.z, Color(0.3, 1.0, 0.6))
 	if attacker != null and attacker != car and is_instance_valid(attacker):
@@ -264,7 +264,7 @@ func _activate_nib_dash() -> void:
 	AbilitySfx.play_tone(car, "nib_dash", 420.0, 960.0 if has_slipstream else 680.0, 0.30)
 	var pool: EffectPool = EffectPool.get_or_create(car)
 	if pool != null:
-		pool.play_effekseer(EffectPool.FX_DASH, car.global_position + Vector3.UP * 0.6, 0.75)
+		pool.play_effekseer(EffectPool.FX_DASH, car.global_position + Vector3.UP * 0.55, 0.38)
 		pool.play_shockwave(car.global_position + Vector3.UP * 0.5, -car.global_basis.z, Color(0.25, 0.92, 1.0))
 		pool.play_afterimage(car.global_transform, Color(0.25, 0.88, 1.0))
 	_afterimage_timer = 0.25
@@ -277,7 +277,7 @@ func _activate_brom_bulldoze() -> void:
 	AbilitySfx.play_tone(car, "brom_bulldoze", 180.0, 95.0, 0.36)
 	var pool: EffectPool = EffectPool.get_or_create(car)
 	if pool != null:
-		pool.play_effekseer(EffectPool.FX_BULLDOZE, car.global_position + Vector3.UP * 0.4, 0.85)
+		pool.play_effekseer(EffectPool.FX_BULLDOZE, car.global_position + Vector3.UP * 0.4, 0.42)
 		pool.play_shockwave(car.global_position + Vector3.UP * 0.4, -car.global_basis.z, Color(1.0, 0.62, 0.15))
 		pool.play_debris_burst(car.global_position + Vector3.UP * 0.3, Color(0.58, 0.45, 0.28))
 
@@ -314,7 +314,7 @@ func _activate_pip_goo() -> void:
 	AbilitySfx.play_tone(car, "pip_goo", 340.0, 170.0, 0.24)
 	var pool: EffectPool = EffectPool.get_or_create(car)
 	if pool != null:
-		pool.play_effekseer(EffectPool.FX_GOO_SPLASH, back_pos, 0.75)
+		pool.play_effekseer(EffectPool.FX_GOO_SPLASH, back_pos, 0.38)
 		pool.play_sparkle_burst(back_pos + Vector3.UP * 0.2, Color(0.32, 0.95, 0.25))
 
 
@@ -322,7 +322,7 @@ func _activate_zuzu_gravity() -> void:
 	var affected: int = 0
 	var pool: EffectPool = EffectPool.get_or_create(car)
 	if pool != null:
-		pool.play_effekseer(EffectPool.FX_GRAVITY, car.global_position + Vector3.UP * 0.5, 0.45)
+		pool.play_effekseer(EffectPool.FX_GRAVITY, car.global_position + Vector3.UP * 0.5, 0.14)
 		pool.play_shockwave(car.global_position + Vector3.UP * 0.5, -car.global_basis.z, Color(0.72, 0.38, 1.0))
 		pool.play_sparkle_burst(car.global_position + Vector3.UP * 0.8, Color(0.78, 0.45, 1.0))
 	for other: Car in all_cars:
@@ -335,7 +335,7 @@ func _activate_zuzu_gravity() -> void:
 			other.apply_low_gravity(data.duration)
 			other.trigger_driver_hit()
 			if pool != null:
-				pool.play_effekseer(EffectPool.FX_GRAVITY, other.global_position + Vector3.UP * 0.7, 0.55)
+				pool.play_effekseer(EffectPool.FX_GRAVITY, other.global_position + Vector3.UP * 0.6, 0.16)
 				pool.play_sparkle_burst(other.global_position + Vector3.UP * 0.8, Color(0.78, 0.45, 1.0))
 			affected += 1
 	AbilitySfx.play_tone(car, "zuzu_gravity", 520.0, 880.0 if affected > 0 else 640.0, 0.35)
@@ -368,8 +368,10 @@ func _activate_rook_snatch() -> void:
 			_spawn_snatch_beam(best_target)
 			var pool: EffectPool = EffectPool.get_or_create(car)
 			if pool != null:
-				pool.play_effekseer(EffectPool.FX_SNATCH, best_target.global_position + Vector3.UP * 0.8, 0.25)
-				pool.play_debris_burst(best_target.global_position + Vector3.UP * 0.9, Color(0.22, 0.16, 0.32))
+				pool.play_effekseer(EffectPool.FX_SNATCH, best_target.global_position + Vector3.UP * 0.7, 0.12)
+				pool.play_debris_burst(best_target.global_position + Vector3.UP * 0.9, Color(0.16, 0.12, 0.24))
+				pool.play_debris_burst(car.global_position + Vector3.UP * 1.1, Color(0.22, 0.16, 0.34))
+				pool.play_sparkle_burst(best_target.global_position + Vector3.UP * 0.8, Color(0.72, 0.38, 1.0))
 			AbilitySfx.play_tone(car, "rook_snatch", 620.0, 980.0, 0.22)
 			return
 
@@ -384,31 +386,42 @@ func _spawn_snatch_beam(target: Car) -> void:
 	if _snatch_beam != null and is_instance_valid(_snatch_beam):
 		_snatch_beam.queue_free()
 	var imm := ImmediateMesh.new()
-	var p0: Vector3 = car.global_position + Vector3(0.0, 1.15, 0.0)
-	var p2: Vector3 = target.global_position + Vector3(0.0, 1.15, 0.0)
-	var p1: Vector3 = (p0 + p2) * 0.5 + Vector3(0.0, 2.8, 0.0)
+	var p0: Vector3 = car.global_position + Vector3(0.0, 1.05, 0.0)
+	var p2: Vector3 = target.global_position + Vector3(0.0, 0.95, 0.0)
+	var side_dir: Vector3 = (p2 - p0).cross(Vector3.UP).normalized()
+	if side_dir.length_squared() < 0.01:
+		side_dir = Vector3.RIGHT
+	var p1: Vector3 = (p0 + p2) * 0.5 + Vector3(0.0, 2.2, 0.0) + side_dir * 0.9
 	imm.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	var steps: int = 12
+	var steps: int = 16
 	for s: int in steps + 1:
 		var t: float = float(s) / float(steps)
 		var q0: Vector3 = p0.lerp(p1, t)
 		var q1: Vector3 = p1.lerp(p2, t)
 		var pt: Vector3 = q0.lerp(q1, t)
-		imm.surface_add_vertex(pt + Vector3(0.0, 0.06, 0.0))
-		imm.surface_add_vertex(pt - Vector3(0.0, 0.06, 0.0))
+		var w: float = sin(t * PI) * 0.14 + 0.015
+		var alpha: float = sin(t * PI) * 0.92
+		var col := Color(0.78, 0.42, 1.0, alpha)
+		imm.surface_set_color(col)
+		imm.surface_add_vertex(pt + side_dir * w + Vector3(0.0, w * 0.4, 0.0))
+		imm.surface_set_color(col)
+		imm.surface_add_vertex(pt - side_dir * w - Vector3(0.0, w * 0.4, 0.0))
 	imm.surface_end()
 	_snatch_beam = MeshInstance3D.new()
 	_snatch_beam.mesh = imm
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.68, 0.38, 1.0)
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color(0.85, 0.52, 1.0, 1.0)
 	mat.emission_enabled = true
-	mat.emission = Color(0.78, 0.45, 1.0)
-	mat.emission_energy_multiplier = 3.5
+	mat.emission = Color(0.78, 0.42, 1.0)
+	mat.emission_energy_multiplier = 3.2
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_snatch_beam.material_override = mat
 	parent.add_child(_snatch_beam)
-	_snatch_beam_timer = 0.65
+	_snatch_beam_timer = 0.55
 
 
 func _activate_tansy_shield() -> void:
