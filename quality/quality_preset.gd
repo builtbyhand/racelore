@@ -6,6 +6,7 @@ extends Resource
 @export_range(0, 3, 1) var shadow_quality: int = 2
 @export_range(20.0, 140.0, 5.0) var shadow_distance: float = 75.0
 @export_range(0, 2, 1) var msaa_level: int = 1
+@export_range(0, 1, 1) var screen_space_aa: int = 0
 @export var glow_enabled: bool = true
 @export_range(0.25, 1.5, 0.05) var particle_scale: float = 1.0
 @export_range(0, 2, 1) var effect_detail: int = 2

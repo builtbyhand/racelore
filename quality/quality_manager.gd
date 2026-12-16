@@ -90,6 +90,7 @@ static func apply_preset(root: Node, preset_name: String) -> QualityPreset:
 				vp.msaa_3d = Viewport.MSAA_2X
 			_:
 				vp.msaa_3d = Viewport.MSAA_4X
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if preset.screen_space_aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		vp.texture_mipmap_bias = preset.texture_mipmap_bias
 
 	if DisplayServer.get_name() != "headless":
@@ -117,10 +118,14 @@ static func _apply_to_scene(node: Node, preset: QualityPreset) -> void:
 		var light := node as DirectionalLight3D
 		light.shadow_enabled = preset.shadow_quality > 0
 		light.directional_shadow_max_distance = preset.shadow_distance
+		light.directional_shadow_mode = Light3D.SHADOW_PARALLEL_4_SPLITS if preset.shadow_quality >= 3 else Light3D.SHADOW_ORTHOGONAL
 	elif node is WorldEnvironment:
 		var we := node as WorldEnvironment
 		if we.environment != null:
 			we.environment.glow_enabled = preset.glow_enabled
+			if preset.glow_enabled:
+				we.environment.glow_intensity = 0.62 if preset.shadow_quality >= 3 else 0.44
+				we.environment.glow_bloom = 0.06 if preset.shadow_quality >= 3 else 0.02
 	elif node is MultiMeshInstance3D:
 		var mmi := node as MultiMeshInstance3D
 		if mmi.has_meta("base_vis_range"):
