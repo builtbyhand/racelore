@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="QualityPresetCollection" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://quality/quality_preset_collection.gd" id="1_col"]
+[ext_resource type="Script" path="res://quality/quality_preset.gd" id="2_pre"]
+
+[sub_resource type="Resource" id="Resource_low"]
+script = ExtResource("2_pre")
+preset_name = "Low"
+resolution_scale = 0.7
+shadow_quality = 0
+shadow_distance = 30.0
+msaa_level = 0
+glow_enabled = false
+particle_scale = 0.35
+effect_detail = 0
+prop_draw_distance_scale = 0.55
+texture_mipmap_bias = 1.0
+
+[sub_resource type="Resource" id="Resource_medium"]
+script = ExtResource("2_pre")
+preset_name = "Medium"
+resolution_scale = 0.85
+shadow_quality = 1
+shadow_distance = 50.0
+msaa_level = 0
+glow_enabled = true
+particle_scale = 0.65
+effect_detail = 1
+prop_draw_distance_scale = 0.8
+texture_mipmap_bias = 0.5
+
+[sub_resource type="Resource" id="Resource_high"]
+script = ExtResource("2_pre")
+preset_name = "High"
+resolution_scale = 1.0
+shadow_quality = 2
+shadow_distance = 75.0
+msaa_level = 1
+glow_enabled = true
+particle_scale = 1.0
+effect_detail = 2
+prop_draw_distance_scale = 1.0
+texture_mipmap_bias = 0.0
+
+[sub_resource type="Resource" id="Resource_ultra"]
+script = ExtResource("2_pre")
+preset_name = "Ultra"
+resolution_scale = 1.0
+shadow_quality = 3
+shadow_distance = 110.0
+msaa_level = 2
+glow_enabled = true
+particle_scale = 1.25
+effect_detail = 2
+prop_draw_distance_scale = 1.35
+texture_mipmap_bias = -0.25
+
+[resource]
+script = ExtResource("1_col")
+presets = Array[ExtResource("2_pre")]([SubResource("Resource_low"), SubResource("Resource_medium"), SubResource("Resource_high"), SubResource("Resource_ultra")])
+default_android_preset = "Medium"
+default_desktop_preset = "High"
