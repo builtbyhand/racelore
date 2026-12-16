@@ -80,3 +80,35 @@
    - On desktop Mobile renderer startup, Godot logs one `Index p_mipmap = 1 is out of bounds (named_texture.format.mipmaps = 1)` error at `render_scene_buffers_rd.cpp:441` during initial frame/environment setup; visuals render cleanly.
    - `High` preset drops to `37 FPS` at the start line on Intel UHD (`TGL GT2`) with 2x MSAA and 2048px soft shadows, while `Low` and `Medium` hold `60 FPS`.
    - Android APK and Windows EXE builds and on-device Android verification (including touch/safe-area testing, Terrain3D, and Effekseer on mobile GPUs) could not be completed because `4.7.2.stable` export templates are not installed.
+
+# Mobile Step Review Update
+
+1. Look & Contrast Restore (`413518a`):
+   - Tuned `tracks/meadow_loop/meadow_loop.tscn` (`WorldEnvironment` and `DirectionalLight3D`) to remove the Mobile renderer haze and restore crisp cartoon contrast and saturation matching the pre-switch `track_start.png`: `ambient_light_energy = 0.34`, `ambient_light_sky_contribution = 0.20`, `tonemap_exposure = 0.90`, `glow_bloom = 0.03`, `glow_hdr_threshold = 1.40`, `fog_density = 0.00014`, `fog_sky_affect = 0.12`, and `light_energy = 1.12`.
+2. Baked Chunked Terrain (`652fbd7`, zero runtime `Terrain3D`):
+   - **How terrain is now built**: `tracks/meadow_loop/meadow_loop_terrain.gd` retains the full `512 x 512` (`2.8 m` spacing) heightmap and grass/hill/sand color generation math (`generate_maps()`). Running `tools/bake_meadow_terrain.gd` (`bake_to_scene()`) bakes an `8 x 8` grid of `64 x 64`-quad `MeshInstance3D` chunks (`toon.gdshader` with `use_vertex_color = true`, `rim_strength = 0.0`, `srgb_to_linear()` vertex colors, and analytical finite-difference normals for seamless chunk joins) alongside a `StaticBody3D` + `HeightMapShape3D` into `res://tracks/meadow_loop/baked_terrain.scn`.
+   - At runtime, `MeadowLoopTerrain.load_baked()` instantiates `baked_terrain.scn` and exposes `get_height()` via bilinear interpolation on the baked `HeightMapShape3D.map_data` — **zero `Terrain3D` node or shader runs on any platform**.
+   - `MEADOW LOOP BUGGY LAP TIME` stayed identical (`71.33 s` vs `71.32 s`), and `tests/run_tests.gd` asserts `track.get_node_or_null("Terrain3D") == null`.
+3. Presets, Mobile FX Budget, HUD & Rook Sheet Fix (`1986562`, `faf151e`, `6187adb`):
+   - **Presets (`quality/quality_presets.tres`)**:
+     - `Low`: `0.78x` res + **FXAA** (`screen_space_aa = 1`) to eliminate jagged edges, shadows off, no bloom, `0.30x` particle cap, `effect_detail = 0` (no depth-faded smoke, no heat distortion, no spark flash, no afterimages), `0.55x` prop draw distance.
+     - `Medium`: `0.88x` res + FXAA, hard shadows (`50 m`), **no bloom**, `0.55x` particle cap, `effect_detail = 1` (simpler soft smoke without depth-texture reads, no heat distortion), `0.80x` prop draw distance.
+     - `High`: `1.0x` res + FXAA (replacing 2x MSAA so Start Line holds `60 FPS` on Intel UHD), soft shadows (`70 m`), bloom on (`glow_bloom = 0.02`), `0.90x` particle cap, `effect_detail = 2`, `1.0x` prop draw distance.
+     - `Ultra`: `1.0x` res + **4x MSAA**, 4-split shadows (`120 m`), stronger bloom (`glow_bloom = 0.06`), `1.30x` particle cap, `1.45x` prop draw distance.
+   - **Smoke depth-fade toggle**: `shaders/smoke_puff.gdshader` skips `depth_tex` reads when `use_depth_fade = false` (`Low` and `Medium`).
+   - **HUD**: Hid `[F2] Quality` button in normal play (`RaceHud.set_debug_quality_visible(_show_debug_fps)`).
+   - **Rook sheet fix**: `EffectPool.stop_all_effekseer()` is now called in `AbilityController.reset_state()` so residual Effekseer lightning does not carry over between sheets.
+4. `--profile-mobile` FPS & Resource Budgets (`Intel(R) UHD Graphics (TGL GT2)`, Vulkan Forward Mobile):
+   | Preset | Start | Drift | Pack Boost | Draw Calls (Budget) | Triangles (Budget) | Active Particles (Budget) | Texture Mem (Budget) | Status |
+   | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+   | `Low` | 60 FPS | 60 FPS | 60 FPS | 484 (<= 900) | 454,990 (<= 180,000) | 6 (<= 250) | 84.7 MB (<= 128 MB) | `OVER_BUDGET` (tris) |
+   | `Medium` | 60 FPS | 60 FPS | 60 FPS | 768 (<= 1,500) | 609,386 (<= 320,000) | 18 (<= 500) | 92.1 MB (<= 192 MB) | `OVER_BUDGET` (tris) |
+   | `High` | 60 FPS | 60 FPS | 60 FPS | 887 (<= 2,200) | 651,162 (<= 500,000) | 46 (<= 900) | 101.6 MB (<= 256 MB) | `OVER_BUDGET` (tris) |
+   | `Ultra` | 52 FPS | 59 FPS | 60 FPS | 914 (<= 3,200) | 1,019,136 (<= 800,000) | 52 (<= 1,400) | 164.9 MB (<= 384 MB) | `OVER_BUDGET` (tris) |
+   - Draw calls (`768 <= 1500` on Medium), particle counts, and texture memory are all within budget; `High` start-line FPS improved from `37` to `60 FPS`. Triangle counts exceed the strict mobile budgets across all 4 presets due to the `512 x 512` terrain mesh + detailed Sculta prop meshes without mesh LODs.
+5. Export Retry Results:
+   - `godot --headless --export-debug "Android" build/racelore-debug.apk`: exited `1` — missing `/home/mizan/.local/share/godot/export_templates/4.7.2.stable/android_debug.apk` & `android_release.apk`, and `export/android/java_sdk_path` is unset in Editor Settings (OpenJDK is at `/usr/lib/jvm/java-25-openjdk-amd64`).
+   - `godot --headless --export-debug "Windows Desktop" build/racelore.exe`: exited `1` — missing `/home/mizan/.local/share/godot/export_templates/4.7.2.stable/windows_debug_x86_64.exe` & `windows_release_x86_64.exe`.
+6. Tests & Screenshots:
+   - `godot --headless --path . --script res://tests/run_tests.gd`: **`SUMMARY: 617 tests run, 0 failures`** (exited `0`).
+   - Screenshots updated and pushed: `screenshots/preset_low.png`, `screenshots/preset_medium.png`, `screenshots/preset_high.png`, `screenshots/preset_ultra.png`, `screenshots/track_start.png`, `screenshots/track_overview.png`.
