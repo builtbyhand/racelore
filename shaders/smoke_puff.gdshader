@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
 
 uniform sampler2D smoke_tex : source_color, filter_linear;
-uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
+uniform sampler2D depth_tex : hint_depth_texture, filter_linear;
 uniform vec4 tint_color : source_color = vec4(0.95, 0.95, 0.98, 0.85);
 uniform vec4 shadow_tint : source_color = vec4(0.68, 0.72, 0.78, 1.0);
 uniform float soft_fade_dist : hint_range(0.1, 3.0) = 0.75;
@@ -22,7 +22,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 tex = texture(smoke_tex, UV);
+	float f = floor(clamp(v_life, 0.0, 0.999) * 16.0);
+	vec2 flip_uv = (UV + vec2(mod(f, 4.0), floor(f / 4.0))) * 0.25;
+	vec4 tex = texture(smoke_tex, flip_uv);
 	// Noise-eroded alpha as particle ages
 	float erode = smoothstep(0.08 + v_life * 0.52, 0.45 + v_life * 0.45, tex.a);
 	float alpha = erode * COLOR.a * tint_color.a;
