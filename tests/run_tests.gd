@@ -1392,6 +1392,14 @@ func _test_phase7_effects_and_pooling() -> void:
 	await _step_frames(2)
 	_assert_true(flame_outer != null and flame_outer.visible and flame_core != null and flame_core.visible, "BoostFlameOuter and BoostFlameCore should be visible while boosting")
 
+	pool.add_trail_ribbon_point(99, Vector3(0.0, 0.5, 0.0), Vector3.RIGHT, 0.1, Color.CYAN)
+	pool.add_trail_ribbon_point(99, Vector3(0.0, 0.5, -1.5), Vector3.RIGHT, 0.1, Color.CYAN)
+	pool.play_shockwave(Vector3.ZERO, Vector3.FORWARD, Color.WHITE)
+	pool.clear_all()
+	_assert_true(pool._trail_ages.is_empty() and pool._skid_ring_a.is_empty(), "EffectPool.clear_all() must clear trail and skid ribbons")
+	_assert_true(not pool._shockwaves[0].visible, "EffectPool.clear_all() must hide active shockwaves")
+	fx.reset_fx()
+
 	area.queue_free()
 	await _step_frames(2)
 
