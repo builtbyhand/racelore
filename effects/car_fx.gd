@@ -45,6 +45,7 @@ var _teapot_steam: GPUParticles3D
 
 var _was_airborne: bool = false
 var _air_time: float = 0.0
+var _prev_vy: float = 0.0
 var _was_boosting: bool = false
 var _prev_drift_level: int = 0
 var _skid_timer: float = 0.0
@@ -331,13 +332,15 @@ func _physics_process(delta: float) -> void:
 		if not distant_skip:
 			var pool: EffectPool = EffectPool.get_or_create(car)
 			if pool != null:
-				pool.play_landing_dust(car.global_position + Vector3.UP * 0.15)
+				var impact: float = clampf(absf(_prev_vy) / 8.0, 0.55, 1.45)
+				pool.play_landing_dust(car.global_position + Vector3.UP * 0.15, impact)
 		if car.use_player_input:
 			_add_cam_trauma(0.32)
 		_air_time = 0.0
 	else:
 		_air_time = 0.0
 	_was_airborne = airborne
+	_prev_vy = car.linear_velocity.y
 
 	var fwd_speed: float = car.get_forward_speed()
 	var lateral_speed: float = absf(car.linear_velocity.dot(car.global_basis.x))
@@ -440,10 +443,10 @@ func _physics_process(delta: float) -> void:
 			_trail_timer = 0.0
 			var pool: EffectPool = EffectPool.get_or_create(car)
 			if pool != null:
-				var rear_c: Vector3 = car.global_position + car.global_basis.z * 1.05 + Vector3.UP * 0.32
-				var trail_col := Color(1.0, 0.62, 0.18, 0.78)
-				pool.add_trail_ribbon_point(rid_base + 10, rear_c - car.global_basis.x * 0.68, car.global_basis.x, 0.045, trail_col)
-				pool.add_trail_ribbon_point(rid_base + 11, rear_c + car.global_basis.x * 0.68, car.global_basis.x, 0.045, trail_col)
+				var rear_c: Vector3 = car.global_position + car.global_basis.z * 1.05 + Vector3.UP * 0.30
+				var trail_col := Color(1.0, 0.68, 0.24, 0.72)
+				pool.add_trail_ribbon_point(rid_base + 10, rear_c - car.global_basis.x * 0.68, car.global_basis.x, 0.085, trail_col)
+				pool.add_trail_ribbon_point(rid_base + 11, rear_c + car.global_basis.x * 0.68, car.global_basis.x, 0.085, trail_col)
 	else:
 		_trail_timer = 0.0
 		var pool: EffectPool = EffectPool.get_or_create(car)

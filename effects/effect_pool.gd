@@ -255,12 +255,14 @@ func stop_all_effekseer() -> void:
 				em.visible = false
 
 
-func play_landing_dust(world_pos: Vector3) -> void:
+func play_landing_dust(world_pos: Vector3, impact_scale: float = 1.0) -> void:
 	if _dust_pool.is_empty():
 		return
 	var p: GPUParticles3D = _dust_pool[_dust_cursor]
 	_dust_cursor = (_dust_cursor + 1) % _dust_pool.size()
-	p.amount_ratio = clampf(QualityManager.get_particle_scale(), 0.25, 1.0)
+	var imp: float = clampf(impact_scale, 0.5, 1.5)
+	p.scale = Vector3.ONE * imp
+	p.amount_ratio = clampf(QualityManager.get_particle_scale() * imp, 0.3, 1.0)
 	p.global_position = world_pos
 	p.visible = true
 	p.restart()
@@ -431,11 +433,11 @@ func get_total_pooled_nodes() -> int:
 
 func _init_dust_pool() -> void:
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(1.15, 1.15)
+	mesh.size = Vector2(1.45, 1.45)
 	var mat := ShaderMaterial.new()
 	mat.shader = SMOKE_SHADER
 	mat.set_shader_parameter("smoke_tex", SMOKE_TEX)
-	mat.set_shader_parameter("tint_color", Color(0.88, 0.82, 0.68, 0.82))
+	mat.set_shader_parameter("tint_color", Color(0.92, 0.86, 0.72, 0.92))
 	mat.set_shader_parameter("shadow_tint", Color(0.58, 0.52, 0.42, 1.0))
 	mesh.material = mat
 
@@ -464,8 +466,8 @@ func _init_dust_pool() -> void:
 	for i: int in DUST_POOL_SIZE:
 		var gp := GPUParticles3D.new()
 		gp.name = "LandingDust_%d" % i
-		gp.amount = 12
-		gp.lifetime = 0.60
+		gp.amount = 18
+		gp.lifetime = 0.65
 		gp.one_shot = true
 		gp.explosiveness = 0.92
 		gp.emitting = false
@@ -647,6 +649,7 @@ func _init_light_trails() -> void:
 	_trail_imm = ImmediateMesh.new()
 	var trail_mat := StandardMaterial3D.new()
 	trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	trail_mat.albedo_texture = SKID_TEX
 	trail_mat.vertex_color_use_as_albedo = true
 	trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	trail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
