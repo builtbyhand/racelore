@@ -267,6 +267,7 @@ func _activate_nib_dash() -> void:
 		pool.play_effekseer(EffectPool.FX_DASH, car.global_position + Vector3.UP * 0.55, 0.38)
 		pool.play_shockwave(car.global_position + Vector3.UP * 0.5, -car.global_basis.z, Color(0.25, 0.92, 1.0))
 		pool.play_afterimage(car.global_transform, Color(0.25, 0.88, 1.0))
+		pool.play_sparkle_burst(car.global_position + Vector3.UP * 0.5, Color(0.32, 0.94, 1.0))
 	_afterimage_timer = 0.25
 
 
