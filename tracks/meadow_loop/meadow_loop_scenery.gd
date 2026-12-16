@@ -239,22 +239,22 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 		var cs: float = rng.randf_range(2.2, 4.2)
 		cloud_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * cs), Vector3(cx, cy, cz)))
 
-	_add_prop_multimesh_chunked(parent, "OakTrees", OAK_SCENE, oak_xforms, outline_mat, false, 440.0, false, true, 128.0)
-	_add_prop_multimesh_chunked(parent, "PineTrees", PINE_SCENE, pine_xforms, outline_mat, false, 440.0, false, true, 128.0)
-	_add_prop_multimesh_chunked(parent, "MeadowBushes", BUSH_SCENE, bush_xforms, outline_mat, false, 120.0, false)
-	_add_prop_multimesh_chunked(parent, "MeadowFlowers", FLOWER_SCENE, flower_xforms, outline_mat, false, 75.0, false)
-	_add_prop_multimesh_chunked(parent, "GrassTufts", GRASS_SCENE, grass_xforms, outline_mat, false, 75.0, false)
-	_add_prop_multimesh_chunked(parent, "RiverReeds", REED_SCENE, reed_xforms, outline_mat, false, 110.0, false)
-	_add_prop_multimesh_chunked(parent, "MeadowRocks", ROCK_SCENE, rock_xforms, outline_mat, false, 120.0, false)
-	_add_prop_multimesh_chunked(parent, "RanchFences", FENCE_SCENE, fence_xforms, outline_mat, false, 140.0, false)
-	_add_prop_multimesh_chunked(parent, "ChevronSigns", SIGN_SCENE, sign_xforms, outline_mat, false, 160.0, true)
-	_add_prop_multimesh_chunked(parent, "HayBales", HAY_SCENE, hay_xforms, outline_mat, false, 120.0, false)
-	_add_prop_multimesh_chunked(parent, "TireStacks", TIRE_SCENE, tire_xforms, outline_mat, false, 120.0, false)
-	_add_prop_multimesh_chunked(parent, "RaceFlags", FLAG_SCENE, flag_xforms, outline_mat, false, 160.0, true)
+	_add_prop_multimesh_chunked(parent, "OakTrees", OAK_SCENE, oak_xforms, outline_mat, false, 260.0, false, true, 128.0, 68.0, _make_tree_lod_mesh(Color(0.24, 0.66, 0.24), Color(0.45, 0.28, 0.14), false))
+	_add_prop_multimesh_chunked(parent, "PineTrees", PINE_SCENE, pine_xforms, outline_mat, false, 260.0, false, true, 128.0, 68.0, _make_tree_lod_mesh(Color(0.16, 0.48, 0.22), Color(0.38, 0.24, 0.12), true))
+	_add_prop_multimesh_chunked(parent, "MeadowBushes", BUSH_SCENE, bush_xforms, outline_mat, false, 110.0, false, true, CHUNK_SIZE, 42.0, _make_blob_lod_mesh(Color(0.24, 0.64, 0.24), Vector3(1.1, 0.85, 1.1), 0.7))
+	_add_prop_multimesh_chunked(parent, "MeadowFlowers", FLOWER_SCENE, flower_xforms, outline_mat, false, 65.0, false)
+	_add_prop_multimesh_chunked(parent, "GrassTufts", GRASS_SCENE, grass_xforms, outline_mat, false, 65.0, false)
+	_add_prop_multimesh_chunked(parent, "RiverReeds", REED_SCENE, reed_xforms, outline_mat, false, 95.0, false)
+	_add_prop_multimesh_chunked(parent, "MeadowRocks", ROCK_SCENE, rock_xforms, outline_mat, false, 110.0, false, true, CHUNK_SIZE, 45.0, _make_blob_lod_mesh(Color(0.48, 0.47, 0.45), Vector3(1.1, 0.75, 1.0), 0.5))
+	_add_prop_multimesh_chunked(parent, "RanchFences", FENCE_SCENE, fence_xforms, outline_mat, false, 115.0, false)
+	_add_prop_multimesh_chunked(parent, "ChevronSigns", SIGN_SCENE, sign_xforms, outline_mat, false, 140.0, true)
+	_add_prop_multimesh_chunked(parent, "HayBales", HAY_SCENE, hay_xforms, outline_mat, false, 110.0, false)
+	_add_prop_multimesh_chunked(parent, "TireStacks", TIRE_SCENE, tire_xforms, outline_mat, false, 110.0, false, true, CHUNK_SIZE, 45.0, _make_blob_lod_mesh(Color(0.75, 0.20, 0.18), Vector3(0.7, 0.8, 0.7), 0.5))
+	_add_prop_multimesh_chunked(parent, "RaceFlags", FLAG_SCENE, flag_xforms, outline_mat, false, 140.0, true)
 	_add_prop_multimesh_chunked(parent, "SkyClouds", CLOUD_SCENE, cloud_xforms, outline_mat, false, 0.0, false, false)
 
 
-func _add_prop_multimesh_chunked(parent: Node3D, mm_name: String, scene: PackedScene, xforms: Array[Transform3D], outline_mat: ShaderMaterial, cast_shadows: bool, vis_range: float, use_outline: bool, use_chunks: bool = true, chunk_sz: float = CHUNK_SIZE) -> void:
+func _add_prop_multimesh_chunked(parent: Node3D, mm_name: String, scene: PackedScene, xforms: Array[Transform3D], outline_mat: ShaderMaterial, cast_shadows: bool, vis_range: float, use_outline: bool, use_chunks: bool = true, chunk_sz: float = CHUNK_SIZE, lod_split_dist: float = 0.0, lod1_mesh: ArrayMesh = null) -> void:
 	if xforms.is_empty():
 		return
 	var root: Node3D = scene.instantiate() as Node3D
@@ -316,12 +316,87 @@ func _add_prop_multimesh_chunked(parent: Node3D, mm_name: String, scene: PackedS
 		mmi.position = chunk_center
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if vis_range > 0.0:
+		if lod1_mesh != null and lod_split_dist > 0.0:
+			mmi.set_meta("base_vis_range", lod_split_dist)
+			mmi.visibility_range_end = lod_split_dist
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			var mm_far := MultiMesh.new()
+			mm_far.transform_format = MultiMesh.TRANSFORM_3D
+			mm_far.mesh = lod1_mesh
+			mm_far.instance_count = chunk_xforms.size()
+			for idx: int in chunk_xforms.size():
+				var cxf: Transform3D = chunk_xforms[idx] as Transform3D
+				mm_far.set_instance_transform(idx, Transform3D(cxf.basis, cxf.origin - chunk_center))
+			var mmi_far := MultiMeshInstance3D.new()
+			mmi_far.name = "%s_%d_%d_LOD1" % [mm_name, chunk_key.x, chunk_key.y]
+			mmi_far.position = chunk_center
+			mmi_far.multimesh = mm_far
+			mmi_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi_far.set_meta("base_vis_begin", lod_split_dist)
+			mmi_far.visibility_range_begin = lod_split_dist
+			if vis_range > 0.0:
+				mmi_far.set_meta("base_vis_range", vis_range)
+				mmi_far.visibility_range_end = vis_range
+			mmi_far.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			holder.add_child(mmi_far)
+		elif vis_range > 0.0:
 			mmi.set_meta("base_vis_range", vis_range)
 			mmi.visibility_range_end = vis_range
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		holder.add_child(mmi)
 	root.queue_free()
+
+
+func _make_tree_lod_mesh(canopy_col: Color, trunk_col: Color, is_cone: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_prim_to_st(st, CylinderMesh.new(), Transform3D(Basis().scaled(Vector3(0.45, 1.4, 0.45)), Vector3(0.0, 1.4, 0.0)), trunk_col.srgb_to_linear(), 6)
+	if is_cone:
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.05
+		cone.bottom_radius = 1.9
+		cone.height = 4.2
+		cone.radial_segments = 6
+		cone.rings = 1
+		_append_prim_to_st(st, cone, Transform3D(Basis.IDENTITY, Vector3(0.0, 4.1, 0.0)), canopy_col.srgb_to_linear(), 6)
+	else:
+		var sp := SphereMesh.new()
+		sp.radius = 2.1
+		sp.height = 3.4
+		sp.radial_segments = 6
+		sp.rings = 3
+		_append_prim_to_st(st, sp, Transform3D(Basis.IDENTITY, Vector3(0.0, 4.0, 0.0)), canopy_col.srgb_to_linear(), 6)
+	var m: ArrayMesh = st.commit()
+	m.surface_set_material(0, ToonShaderHelper.make_vertex_color_toon_material(null))
+	return m
+
+
+func _make_blob_lod_mesh(col: Color, scale_v: Vector3, y_off: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sp := SphereMesh.new()
+	sp.radius = 0.95
+	sp.height = 1.7
+	sp.radial_segments = 6
+	sp.rings = 3
+	_append_prim_to_st(st, sp, Transform3D(Basis().scaled(scale_v), Vector3(0.0, y_off, 0.0)), col.srgb_to_linear(), 6)
+	var m: ArrayMesh = st.commit()
+	m.surface_set_material(0, ToonShaderHelper.make_vertex_color_toon_material(null))
+	return m
+
+
+func _append_prim_to_st(st: SurfaceTool, prim: PrimitiveMesh, xf: Transform3D, lin_col: Color, segs: int) -> void:
+	if prim is CylinderMesh:
+		(prim as CylinderMesh).radial_segments = segs
+		(prim as CylinderMesh).rings = 1
+	var arr: Array = prim.get_mesh_arrays()
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] as PackedInt32Array
+	for i: int in idx:
+		st.set_normal((xf.basis * norms[i]).normalized())
+		st.set_color(lin_col)
+		st.add_vertex(xf * verts[i])
 
 
 func _collect_meshes(node: Node, out: Array[MeshInstance3D]) -> void:

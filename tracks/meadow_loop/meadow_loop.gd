@@ -482,6 +482,7 @@ func _profile_fps_around_lap() -> void:
 
 
 func _profile_mobile_fps() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var budgets: Dictionary = {
 		"Low": {"dc": 900, "tris": 180000, "parts": 250, "tex_mb": 128.0},
 		"Medium": {"dc": 1500, "tris": 320000, "parts": 500, "tex_mb": 192.0},
@@ -502,32 +503,44 @@ func _profile_mobile_fps() -> void:
 			var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
 			if hud_node != null:
 				hud_node.update_quality_label(preset_name)
-		for _i: int in 90:
+		for _w: int in 2:
 			await get_tree().process_frame
-		var start_fps: int = Engine.get_frames_per_second()
+		var t_start: int = Time.get_ticks_msec()
+		var f_start: int = 0
+		while Time.get_ticks_msec() - t_start < 1200:
+			await get_tree().process_frame
+			f_start += 1
+		var start_fps: int = int(round(float(f_start) / maxf(float(Time.get_ticks_msec() - t_start) * 0.001, 0.01)))
 
+		var drift_fps: int = start_fps
 		if _car != null:
 			_car.use_player_input = false
-			for _i: int in 75:
+			for _i: int in 60:
 				_car.set_controls(1.0, 0.0, 0.0, false)
 				await get_tree().process_frame
-			for _i: int in 75:
+			var t_drift: int = Time.get_ticks_msec()
+			var f_drift: int = 0
+			while Time.get_ticks_msec() - t_drift < 1200:
 				_car.set_controls(1.0, 0.85, 0.0, true)
 				await get_tree().process_frame
-		var drift_fps: int = Engine.get_frames_per_second()
+				f_drift += 1
+			drift_fps = int(round(float(f_drift) / maxf(float(Time.get_ticks_msec() - t_drift) * 0.001, 0.01)))
 
 		if _race_manager != null:
 			_race_manager.all_ai_mode = true
 			_race_manager.restart_race()
-		for _i: int in 100:
+		for _i: int in 90:
 			await get_tree().process_frame
 		if _race_manager != null:
 			for r in _race_manager.get_racers():
 				if r.car != null:
 					r.car.apply_boost(2.5, 10.0)
-		for _i: int in 45:
+		var t_pack: int = Time.get_ticks_msec()
+		var f_pack: int = 0
+		while Time.get_ticks_msec() - t_pack < 1200:
 			await get_tree().process_frame
-		var pack_fps: int = Engine.get_frames_per_second()
+			f_pack += 1
+		var pack_fps: int = int(round(float(f_pack) / maxf(float(Time.get_ticks_msec() - t_pack) * 0.001, 0.01)))
 		var dc: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		var tris: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		var tex_mb: float = Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / (1024.0 * 1024.0)

@@ -92,7 +92,7 @@ static func apply_preset(root: Node, preset_name: String) -> QualityPreset:
 				vp.msaa_3d = Viewport.MSAA_4X
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if preset.screen_space_aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		vp.texture_mipmap_bias = preset.texture_mipmap_bias
-		vp.mesh_lod_threshold = 10.0 if preset.effect_detail == 0 else (5.0 if preset.effect_detail == 1 else (2.2 if preset.shadow_quality <= 2 else 1.0))
+		vp.mesh_lod_threshold = 12.0 if preset.effect_detail == 0 else (6.0 if preset.effect_detail == 1 else (2.5 if preset.shadow_quality <= 2 else 1.0))
 
 	if DisplayServer.get_name() != "headless":
 		match preset.shadow_quality:
@@ -133,5 +133,9 @@ static func _apply_to_scene(node: Node, preset: QualityPreset) -> void:
 			var base_r: float = float(mmi.get_meta("base_vis_range"))
 			if base_r > 0.0:
 				mmi.visibility_range_end = base_r * preset.prop_draw_distance_scale
+		if mmi.has_meta("base_vis_begin"):
+			var base_b: float = float(mmi.get_meta("base_vis_begin"))
+			if base_b > 0.0:
+				mmi.visibility_range_begin = base_b * preset.prop_draw_distance_scale
 	for child: Node in node.get_children():
 		_apply_to_scene(child, preset)
