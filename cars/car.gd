@@ -819,23 +819,8 @@ func _update_visuals(delta: float) -> void:
 	if _drift_glow_mesh == null or _drift_glow_mat == null:
 		return
 
-	if is_boosting():
-		_drift_glow_mesh.visible = true
-		_drift_glow_mat.albedo_color = Color(0.2, 0.95, 1.0)
-		_drift_glow_mat.emission = Color(0.2, 0.95, 1.0)
-		_drift_glow_mat.emission_energy_multiplier = 3.0
-	elif _drifting and _drift_level > 0:
-		_drift_glow_mesh.visible = true
-		var color: Color = Color(0.25, 0.65, 1.0)
-		if _drift_level == 2:
-			color = Color(1.0, 0.55, 0.1)
-		elif _drift_level == 3:
-			color = Color(0.8, 0.25, 1.0)
-		_drift_glow_mat.albedo_color = color
-		_drift_glow_mat.emission = color
-		_drift_glow_mat.emission_energy_multiplier = 2.0 + float(_drift_level) * 0.5
-	else:
-		_drift_glow_mesh.visible = false
+	# CarFx renders layered boost flames and stretched drift sparks; keep legacy bumper box hidden
+	_drift_glow_mesh.visible = false
 
 
 func _classify_surface(collider: Object, hit_point: Vector3) -> SurfaceType:

@@ -6,6 +6,7 @@ const FRAME_H: int = 360
 
 
 static func run(track: Node3D, race_manager: RaceManager, cam: ChaseCamera) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if race_manager == null:
 		track.get_tree().quit()
 		return
@@ -49,7 +50,9 @@ static func run(track: Node3D, race_manager: RaceManager, cam: ChaseCamera) -> v
 			for _f: int in 4:
 				pcar.set_controls(1.0, 0.0, 1.0, true)
 				await track.get_tree().process_frame
-			_blit_grid_frame(spark_sheet, _grab_cropped_frame(track, 0.70), spark_idx)
+			_set_cam_behind(cam, pcar, 3.2, 1.15)
+			await track.get_tree().process_frame
+			_blit_grid_frame(spark_sheet, _grab_cropped_frame(track, 0.68), spark_idx)
 			spark_idx += 1
 	spark_sheet.save_png("screenshots/sheets/sheet_drift_sparks.png")
 
@@ -145,10 +148,10 @@ static func run(track: Node3D, race_manager: RaceManager, cam: ChaseCamera) -> v
 
 	# 13. Landing dust sheet
 	await _clear_all_effects(track, racers)
-	_place_pair(pcar, rival, Vector3(-280.0, 4.4, 85.0), -18.0, Vector3(-280.0, 2.02, 40.0), -20.0)
-	pcar.linear_velocity.y = -6.5
-	_set_cam_behind(cam, pcar, 4.0, 1.5)
-	await _capture_sheet(track, pcar, "screenshots/sheets/sheet_landing.png", false, 0.0, 4, 0.74)
+	_place_pair(pcar, rival, Vector3(-280.0, 2.9, 85.0), -18.0, Vector3(-280.0, 2.02, 40.0), -20.0)
+	pcar.linear_velocity.y = -8.5
+	_set_cam_behind(cam, pcar, 3.8, 1.4)
+	await _capture_sheet(track, pcar, "screenshots/sheets/sheet_landing.png", false, 0.0, 4, 0.72)
 
 	track.get_tree().quit()
 
