@@ -314,6 +314,7 @@ func _add_prop_multimesh_chunked(parent: Node3D, mm_name: String, scene: PackedS
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if vis_range > 0.0:
+			mmi.set_meta("base_vis_range", vis_range)
 			mmi.visibility_range_end = vis_range
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		holder.add_child(mmi)

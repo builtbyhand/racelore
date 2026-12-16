@@ -102,6 +102,13 @@ func _ready() -> void:
 			_car.use_player_input = false
 			_car.set_controls(1.0, 0.0, 0.0, false)
 
+	QualityManager.apply_preset(self, QualityManager.get_default_preset_name())
+	if _race_manager != null:
+		var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
+		var ap := QualityManager.get_active_preset()
+		if hud_node != null and ap != null:
+			hud_node.update_quality_label(ap.preset_name)
+
 	if DisplayServer.get_name() != "headless":
 		_warm_up_shaders_and_start(user_args)
 	else:
@@ -132,6 +139,9 @@ func _warm_up_shaders_and_start(user_args: PackedStringArray) -> void:
 		return
 	if "--phase7-shots" in user_args:
 		_take_phase7_screenshots_and_quit()
+		return
+	if "--fx-sheets" in user_args:
+		FxSheetsRunner.run(self, _race_manager, $ChaseCamera as ChaseCamera)
 		return
 	for arg: String in user_args:
 		if arg.begins_with("--race-shot="):
@@ -599,6 +609,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_car.trigger_driver_cheer()
 		elif key_event.keycode == KEY_H and _car != null:
 			_car.trigger_driver_hit()
+		elif key_event.keycode == KEY_F2:
+			var next_q := QualityManager.cycle_preset(self)
+			if next_q != null and _race_manager != null:
+				var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
+				if hud_node != null:
+					hud_node.update_quality_label(next_q.preset_name)
 
 
 func switch_car(index: int) -> void:

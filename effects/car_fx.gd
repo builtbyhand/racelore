@@ -289,8 +289,11 @@ func _physics_process(delta: float) -> void:
 	var active_cam: Camera3D = vp.get_camera_3d() if vp != null else null
 	if active_cam != null:
 		dist_to_cam = car.global_position.distance_to(active_cam.global_position)
-	var distant_skip: bool = dist_to_cam > 78.0
-	var lod_ratio: float = 1.0 if dist_to_cam < 38.0 else 0.42
+	var q_detail: int = QualityManager.get_effect_detail()
+	var q_scale: float = QualityManager.get_particle_scale()
+	var skip_dist: float = 46.0 if q_detail == 0 else (62.0 if q_detail == 1 else 78.0)
+	var distant_skip: bool = dist_to_cam > skip_dist
+	var lod_ratio: float = clampf((1.0 if dist_to_cam < 38.0 else 0.42) * q_scale, 0.15, 1.0)
 
 	var grounded: int = car.get_grounded_count()
 	var airborne: bool = grounded < 2
@@ -343,7 +346,7 @@ func _physics_process(delta: float) -> void:
 				_smoke_outer_proc.direction = dn
 
 	var drift_lvl: int = car.get_drift_level() if drifting else 0
-	if drift_lvl > _prev_drift_level and drift_lvl > 0 and not distant_skip:
+	if drift_lvl > _prev_drift_level and drift_lvl > 0 and not distant_skip and q_detail > 0:
 		var flash_col: Color = _get_drift_color(drift_lvl)
 		_spark_flash_mat.albedo_color = flash_col
 		_spark_flash_mat.emission = flash_col
@@ -376,7 +379,8 @@ func _physics_process(delta: float) -> void:
 	_flame_cone.visible = boosting
 	_flame_core.visible = boosting
 	_flame_particles.emitting = boosting and not distant_skip
-	_heat_distort.visible = boosting and not distant_skip
+	_flame_particles.amount_ratio = lod_ratio
+	_heat_distort.visible = boosting and not distant_skip and q_detail >= 2
 	if boosting:
 		_flicker_time += delta * 42.0
 		var flick: float = 0.90 + 0.22 * sin(_flicker_time)

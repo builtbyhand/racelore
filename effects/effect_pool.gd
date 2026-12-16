@@ -188,6 +188,7 @@ func play_landing_dust(world_pos: Vector3) -> void:
 		return
 	var p: GPUParticles3D = _dust_pool[_dust_cursor]
 	_dust_cursor = (_dust_cursor + 1) % _dust_pool.size()
+	p.amount_ratio = clampf(QualityManager.get_particle_scale(), 0.25, 1.0)
 	p.global_position = world_pos
 	p.restart()
 	p.emitting = true
@@ -201,6 +202,7 @@ func play_debris_burst(world_pos: Vector3, col: Color = Color(0.55, 0.42, 0.28))
 	_debris_cursor = (_debris_cursor + 1) % _debris_pool.size()
 	_debris_mats[idx].albedo_color = col
 	var p: GPUParticles3D = _debris_pool[idx]
+	p.amount_ratio = clampf(QualityManager.get_particle_scale(), 0.25, 1.0)
 	p.global_position = world_pos
 	p.restart()
 	p.emitting = true
@@ -215,6 +217,7 @@ func play_sparkle_burst(world_pos: Vector3, col: Color = Color(0.6, 0.95, 1.0)) 
 	_sparkle_mats[idx].albedo_color = col
 	_sparkle_mats[idx].emission = col
 	var p: GPUParticles3D = _sparkle_pool[idx]
+	p.amount_ratio = clampf(QualityManager.get_particle_scale(), 0.25, 1.0)
 	p.global_position = world_pos
 	p.restart()
 	p.emitting = true
@@ -240,7 +243,7 @@ func play_shockwave(world_pos: Vector3, forward: Vector3, col: Color = Color(0.4
 
 
 func play_afterimage(xf: Transform3D, col: Color = Color(0.25, 0.88, 1.0)) -> void:
-	if _afterimages.is_empty():
+	if _afterimages.is_empty() or QualityManager.get_effect_detail() == 0:
 		return
 	var idx: int = _afterimage_cursor
 	_afterimage_cursor = (_afterimage_cursor + 1) % _afterimages.size()

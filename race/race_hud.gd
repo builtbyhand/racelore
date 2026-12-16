@@ -5,6 +5,9 @@ const RADIAL_VIGNETTE_SHADER: Shader = preload("res://shaders/radial_vignette.gd
 
 signal restart_requested
 
+var _top_box: VBoxContainer
+var _tr_panel: PanelContainer
+var _quality_btn: Button
 var _pos_label: Label
 var _lap_label: Label
 var _time_label: Label
@@ -27,36 +30,39 @@ var _speed_line_intensity: float = 0.0
 
 func _ready() -> void:
 	_build_ui()
+	apply_safe_area()
+	if get_viewport() != null:
+		get_viewport().size_changed.connect(apply_safe_area)
 
 
 func _build_ui() -> void:
-	var top_box := VBoxContainer.new()
-	top_box.position = Vector2(20.0, 16.0)
-	add_child(top_box)
+	_top_box = VBoxContainer.new()
+	_top_box.position = Vector2(20.0, 16.0)
+	add_child(_top_box)
 
 	_pos_label = _make_label(34, Color(1.0, 0.90, 0.24))
 	_lap_label = _make_label(24, Color.WHITE)
 	_time_label = _make_label(22, Color(0.90, 0.96, 1.0))
 	_speed_label = _make_label(20, Color(0.75, 0.95, 0.85))
-	top_box.add_child(_pos_label)
-	top_box.add_child(_lap_label)
-	top_box.add_child(_time_label)
-	top_box.add_child(_speed_label)
+	_top_box.add_child(_pos_label)
+	_top_box.add_child(_lap_label)
+	_top_box.add_child(_time_label)
+	_top_box.add_child(_speed_label)
 
-	var tr_panel := PanelContainer.new()
-	tr_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr_panel.offset_left = -260.0
-	tr_panel.offset_right = -20.0
-	tr_panel.offset_top = 16.0
-	tr_panel.offset_bottom = 128.0
-	add_child(tr_panel)
+	_tr_panel = PanelContainer.new()
+	_tr_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_tr_panel.offset_left = -260.0
+	_tr_panel.offset_right = -20.0
+	_tr_panel.offset_top = 16.0
+	_tr_panel.offset_bottom = 156.0
+	add_child(_tr_panel)
 
 	var tr_margin := MarginContainer.new()
 	tr_margin.add_theme_constant_override("margin_left", 12)
 	tr_margin.add_theme_constant_override("margin_right", 12)
 	tr_margin.add_theme_constant_override("margin_top", 8)
 	tr_margin.add_theme_constant_override("margin_bottom", 8)
-	tr_panel.add_child(tr_margin)
+	_tr_panel.add_child(tr_margin)
 
 	var tr_box := VBoxContainer.new()
 	tr_box.add_theme_constant_override("separation", 6)
@@ -77,6 +83,18 @@ func _build_ui() -> void:
 	_item_label = _make_label(18, Color(1.0, 0.90, 0.30))
 	_item_label.text = "[E] Item: None"
 	tr_box.add_child(_item_label)
+
+	_quality_btn = Button.new()
+	_quality_btn.focus_mode = Control.FOCUS_NONE
+	_quality_btn.add_theme_font_size_override("font_size", 14)
+	var active_q := QualityManager.get_active_preset()
+	_quality_btn.text = "[F2] Quality: %s" % (active_q.preset_name if active_q != null else "High")
+	_quality_btn.pressed.connect(func() -> void:
+		var next_q := QualityManager.cycle_preset(get_tree().current_scene)
+		if next_q != null:
+			update_quality_label(next_q.preset_name)
+	)
+	tr_box.add_child(_quality_btn)
 
 	_center_label = _make_label(72, Color(1.0, 0.92, 0.20))
 	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -272,3 +290,36 @@ func _format_time(t: float) -> String:
 	var mins: int = int(floor(t / 60.0))
 	var secs: float = fmod(t, 60.0)
 	return "%02d:%05.2f" % [mins, secs]
+
+
+func update_quality_label(preset_name: String) -> void:
+	if _quality_btn != null:
+		_quality_btn.text = "[F2] Quality: %s" % preset_name
+
+
+func compute_safe_margins(safe_rect: Rect2i, win_size: Vector2i, vp_size: Vector2) -> Vector4:
+	if win_size.x <= 0 or win_size.y <= 0 or safe_rect.size.x <= 0 or safe_rect.size.y <= 0:
+		return Vector4.ZERO
+	var sx: float = vp_size.x / float(win_size.x)
+	var sy: float = vp_size.y / float(win_size.y)
+	var left: float = maxf(0.0, float(safe_rect.position.x) * sx)
+	var top: float = maxf(0.0, float(safe_rect.position.y) * sy)
+	var right: float = maxf(0.0, float(win_size.x - (safe_rect.position.x + safe_rect.size.x)) * sx)
+	var bottom: float = maxf(0.0, float(win_size.y - (safe_rect.position.y + safe_rect.size.y)) * sy)
+	return Vector4(left, top, right, bottom)
+
+
+func apply_safe_area() -> void:
+	if _top_box == null or _tr_panel == null or get_viewport() == null:
+		return
+	var margins := Vector4.ZERO
+	if DisplayServer.get_name() != "headless":
+		var win_size: Vector2i = DisplayServer.window_get_size()
+		var safe_rect: Rect2i = DisplayServer.get_display_safe_area()
+		var vp_size: Vector2 = get_viewport().get_visible_rect().size
+		margins = compute_safe_margins(safe_rect, win_size, vp_size)
+	_top_box.position = Vector2(20.0 + margins.x, 16.0 + margins.y)
+	_tr_panel.offset_left = -260.0 - margins.z
+	_tr_panel.offset_right = -20.0 - margins.z
+	_tr_panel.offset_top = 16.0 + margins.y
+	_tr_panel.offset_bottom = 156.0 + margins.y
