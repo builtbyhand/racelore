@@ -227,12 +227,15 @@ func clear_all() -> void:
 	for p: GPUParticles3D in _dust_pool:
 		if is_instance_valid(p):
 			p.emitting = false
+			p.visible = false
 	for p: GPUParticles3D in _debris_pool:
 		if is_instance_valid(p):
 			p.emitting = false
+			p.visible = false
 	for p: GPUParticles3D in _sparkle_pool:
 		if is_instance_valid(p):
 			p.emitting = false
+			p.visible = false
 	for i: int in _shockwaves.size():
 		_shockwave_timers[i] = 0.0
 		_shockwaves[i].visible = false
@@ -259,6 +262,7 @@ func play_landing_dust(world_pos: Vector3) -> void:
 	_dust_cursor = (_dust_cursor + 1) % _dust_pool.size()
 	p.amount_ratio = clampf(QualityManager.get_particle_scale(), 0.25, 1.0)
 	p.global_position = world_pos
+	p.visible = true
 	p.restart()
 	p.emitting = true
 	pool_reuses += 1
@@ -273,6 +277,7 @@ func play_debris_burst(world_pos: Vector3, col: Color = Color(0.55, 0.42, 0.28))
 	var p: GPUParticles3D = _debris_pool[idx]
 	p.amount_ratio = clampf(QualityManager.get_particle_scale(), 0.25, 1.0)
 	p.global_position = world_pos
+	p.visible = true
 	p.restart()
 	p.emitting = true
 	pool_reuses += 1
@@ -288,6 +293,7 @@ func play_sparkle_burst(world_pos: Vector3, col: Color = Color(0.6, 0.95, 1.0)) 
 	var p: GPUParticles3D = _sparkle_pool[idx]
 	p.amount_ratio = clampf(QualityManager.get_particle_scale(), 0.25, 1.0)
 	p.global_position = world_pos
+	p.visible = true
 	p.restart()
 	p.emitting = true
 	pool_reuses += 1
@@ -474,28 +480,36 @@ func _init_dust_pool() -> void:
 func _init_debris_pool() -> void:
 	var proc := ParticleProcessMaterial.new()
 	proc.direction = Vector3(0.0, 1.0, 0.0)
-	proc.spread = 75.0
-	proc.initial_velocity_min = 5.0
-	proc.initial_velocity_max = 11.0
-	proc.gravity = Vector3(0.0, -18.0, 0.0)
+	proc.spread = 70.0
+	proc.initial_velocity_min = 4.5
+	proc.initial_velocity_max = 9.5
+	proc.gravity = Vector3(0.0, -24.0, 0.0)
 	proc.angular_velocity_min = -240.0
 	proc.angular_velocity_max = 240.0
+	proc.particle_flag_rotate_y = true
+	var sc := CurveTexture.new()
+	var c := Curve.new()
+	c.add_point(Vector2(0.0, 1.0))
+	c.add_point(Vector2(0.65, 0.9))
+	c.add_point(Vector2(1.0, 0.0))
+	sc.curve = c
+	proc.scale_curve = sc
 
 	for i: int in DEBRIS_POOL_SIZE:
 		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_texture = CLUMP_TEX
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		mat.albedo_color = Color(0.55, 0.42, 0.28)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mat.billboard_keep_scale = true
-		var mesh := QuadMesh.new()
-		mesh.size = Vector2(0.45, 0.45)
+		mat.roughness = 0.85
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.16
+		mesh.height = 0.24
+		mesh.radial_segments = 5
+		mesh.rings = 2
 		mesh.material = mat
 		var gp := GPUParticles3D.new()
 		gp.name = "DebrisBurst_%d" % i
-		gp.amount = 12
-		gp.lifetime = 0.65
+		gp.amount = 10
+		gp.lifetime = 0.55
 		gp.one_shot = true
 		gp.explosiveness = 0.95
 		gp.emitting = false

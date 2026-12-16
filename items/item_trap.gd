@@ -65,7 +65,7 @@ func _on_body_entered(body: Node3D) -> void:
 		var pool: EffectPool = EffectPool.get_or_create(target)
 		if pool != null:
 			pool.play_effekseer(EffectPool.FX_TRAP_HIT, target.global_position + Vector3.UP * 0.6, 0.45)
-			pool.play_debris_burst(target.global_position + Vector3.UP * 0.5, Color(0.95, 0.25, 0.58))
+			pool.play_sparkle_burst(target.global_position + Vector3.UP * 0.6, Color(1.0, 0.35, 0.72))
 			pool.play_shockwave(target.global_position + Vector3.UP * 0.4, Vector3.FORWARD, Color(0.95, 0.25, 0.58))
 		AbilitySfx.play_tone(target, "trap_hit", 280.0, 95.0, 0.25)
 		queue_free()

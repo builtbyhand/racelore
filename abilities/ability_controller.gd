@@ -370,9 +370,8 @@ func _activate_rook_snatch() -> void:
 			var pool: EffectPool = EffectPool.get_or_create(car)
 			if pool != null:
 				pool.play_effekseer(EffectPool.FX_SNATCH, best_target.global_position + Vector3.UP * 0.7, 0.12)
-				pool.play_debris_burst(best_target.global_position + Vector3.UP * 0.9, Color(0.16, 0.12, 0.24))
-				pool.play_debris_burst(car.global_position + Vector3.UP * 1.1, Color(0.22, 0.16, 0.34))
 				pool.play_sparkle_burst(best_target.global_position + Vector3.UP * 0.8, Color(0.72, 0.38, 1.0))
+				pool.play_sparkle_burst(car.global_position + Vector3.UP * 1.1, Color(0.58, 0.28, 0.95))
 			AbilitySfx.play_tone(car, "rook_snatch", 620.0, 980.0, 0.22)
 			return
 
