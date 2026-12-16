@@ -80,6 +80,9 @@ func _ready() -> void:
 	var user_args := OS.get_cmdline_user_args()
 	if not UiShotsRunner.active:
 		for arg in user_args:
+			if arg == "--audio-report":
+				call_deferred("_run_audio_report")
+				return
 			if arg == "--ui-shots":
 				call_deferred("_launch_ui_shots")
 				return
@@ -99,6 +102,13 @@ func _ready() -> void:
 		var am := AudioManager.get_or_create(self)
 		if am != null:
 			am.start_music()
+
+
+func _run_audio_report() -> void:
+	var am := AudioManager.get_or_create(self)
+	if am != null:
+		am.print_audio_report()
+	get_tree().quit()
 
 
 func _launch_ui_shots() -> void:

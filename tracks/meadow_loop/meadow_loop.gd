@@ -129,7 +129,7 @@ func _ready() -> void:
 		if DisplayServer.get_name() != "headless" and not ("--fx-sheets" in user_args) and not ("--profile-mobile" in user_args):
 			var am := AudioManager.get_or_create(self)
 			if am != null:
-				am.start_music()
+				am.start_race_music()
 
 	if DisplayServer.get_name() != "headless":
 		_warm_up_shaders_and_start(user_args)
@@ -723,6 +723,7 @@ func _return_to_main_menu() -> void:
 	var am := AudioManager.get_or_create(self)
 	if am != null:
 		am.stop_race_loops()
+		am.start_menu_music()
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
 

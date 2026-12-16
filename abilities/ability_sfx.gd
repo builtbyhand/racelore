@@ -7,9 +7,15 @@ static var _cache: Dictionary = {}
 static func play_tone(parent: Node3D, id: String, freq_start: float, freq_end: float, duration: float = 0.28) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
-	var stream: AudioStreamWAV = _get_or_build_wav(id, freq_start, freq_end, duration)
+	var stream: AudioStreamWAV = null
+	var am: AudioManager = AudioManager.get_or_create(parent)
+	if am != null:
+		stream = am.get_named_stream(id)
+	if stream == null:
+		stream = _get_or_build_wav(id, freq_start, freq_end, duration)
 	var player := AudioStreamPlayer3D.new()
 	player.stream = stream
+	player.bus = "SFX"
 	player.volume_db = -6.0
 	player.max_distance = 55.0
 	parent.add_child(player)

@@ -1509,16 +1509,16 @@ func _test_phase8_ui_settings_and_audio() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
 	GameSettings.load_from()
 
-	# 2. AudioManager procedural stream synthesis
+	# 2. AudioManager procedural stream synthesis & zero-clipping check
 	var am := AudioManager.new()
-	var eng: AudioStreamWAV = am._synth_engine_loop()
-	var drf: AudioStreamWAV = am._synth_drift_loop()
-	var mus: AudioStreamWAV = am._synth_music_loop()
-	var swp: AudioStreamWAV = am._synth_sweep(240.0, 680.0, 0.25, 0.4, true)
-	_assert_true(eng != null and eng.data.size() > 1000, "AudioManager engine loop WAV should be non-empty")
-	_assert_true(drf != null and drf.data.size() > 1000, "AudioManager drift loop WAV should be non-empty")
-	_assert_true(mus != null and mus.data.size() > 10000, "AudioManager music loop WAV should be non-empty")
-	_assert_true(swp != null and swp.data.size() > 500, "AudioManager sweep WAV should be non-empty")
+	var stats: Array[Dictionary] = am.get_all_sound_stats()
+	_assert_true(stats.size() >= 25, "AudioManager should synthesize full sound bank, got %d" % stats.size())
+	for st: Dictionary in stats:
+		var sname: String = str(st["name"])
+		var peak: float = float(st["peak"])
+		var dur: float = float(st["duration_s"])
+		_assert_true(dur > 0.04, "Audio '%s' duration should be > 0.04s" % sname)
+		_assert_true(peak > 0.02 and peak <= 0.98, "Audio '%s' peak %.3f must not clip or be silent" % [sname, peak])
 	am.queue_free()
 
 	# 3. TouchControls layout, swap sides, and auto-accelerate toggle

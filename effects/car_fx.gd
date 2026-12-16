@@ -336,6 +336,9 @@ func _physics_process(delta: float) -> void:
 				pool.play_landing_dust(car.global_position + Vector3.UP * 0.15, impact)
 		if car.use_player_input:
 			_add_cam_trauma(0.32)
+			var am: AudioManager = AudioManager.get_or_create(car)
+			if am != null:
+				am.play_landing_thump(clampf(absf(_prev_vy) / 8.0, 0.55, 1.45))
 		_air_time = 0.0
 	else:
 		_air_time = 0.0

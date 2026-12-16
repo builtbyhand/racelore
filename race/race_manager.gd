@@ -215,7 +215,7 @@ func _physics_process(delta: float) -> void:
 		if am != null:
 			var pcar: Car = pr.car
 			var max_spd: float = pcar.tuning.max_speed if pcar.tuning != null else 32.0
-			am.update_car_audio(pcar.get_forward_speed(), max_spd, pcar.is_drifting() and pcar.get_grounded_count() >= 2, pcar.is_boosting(), not player_finished)
+			am.update_car_audio(pcar.get_forward_speed(), max_spd, pcar.is_drifting() and pcar.get_grounded_count() >= 2, pcar.is_boosting(), not player_finished, pcar.is_offroad())
 			if pcar.is_boosting() and not _was_player_boosting:
 				am.play_boost()
 			_was_player_boosting = pcar.is_boosting()
@@ -365,6 +365,9 @@ func _finish_race_for_player() -> void:
 		pr.ai.active = true
 	if _hud != null:
 		_hud.show_results(get_standings_for_hud())
+	var am: AudioManager = AudioManager.get_or_create(self)
+	if am != null:
+		am.play_finish()
 
 
 func _is_car_wrong_way(c: Car) -> bool:
