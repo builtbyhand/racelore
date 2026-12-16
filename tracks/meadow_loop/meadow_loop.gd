@@ -488,7 +488,12 @@ func _profile_mobile_fps() -> void:
 		"High": {"dc": 2200, "tris": 500000, "parts": 900, "tex_mb": 256.0},
 		"Ultra": {"dc": 3200, "tris": 800000, "parts": 1400, "tex_mb": 384.0},
 	}
-	for preset_name: String in ["Low", "Medium", "High", "Ultra"]:
+	var presets_to_test: Array[String] = ["Low", "Medium", "High", "Ultra"]
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--quality="):
+			presets_to_test = [arg.trim_prefix("--quality=").strip_edges()]
+			break
+	for preset_name: String in presets_to_test:
 		QualityManager.apply_preset(self, preset_name)
 		if _race_manager != null:
 			_race_manager.skip_countdown = true
