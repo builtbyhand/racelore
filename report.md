@@ -40,3 +40,43 @@
    - On integrated Intel UHD Graphics (`TGL GT2`), HDR glow + depth-faded smoke + screen-reading heat distortion reduces FPS below `60` (`FPS_START: 44` during initial capture, `FPS_DRIFT: 54`, `FPS_PACK_BOOST: 56`).
    - In `screenshots/sheets/sheet_rook.png`, frames 1–3 show residual `ef_holy01.efkefc` lightning from the preceding `sheet_zuzu` capture because `AbilityController.reset_state()` does not force-stop previously active `EffekseerEmitter3D` nodes.
    - `ef_barrior01.efkefc` remains excluded because `mt_barrior01.efkmat` uses `isFrontFace` (unsupported in Godot 4.7); re-exporting from the Effekseer editor without `TwoSided` custom materials would allow using it if desired.
+
+# Mobile Renderer & Cross-Platform Readiness Report
+
+1. Scope and status:
+   - Switched the project to the **Mobile** renderer for all platforms (`Android` primary, `Windows` secondary; single codebase).
+   - Added 4 quality presets (`Low`, `Medium`, `High`, `Ultra`), UI scaling + safe-area notch margins, and Android (`arm64-v8a`) + Windows (`x86_64`) export presets.
+2. Files changed and why:
+   - `project.godot`: switched `rendering/renderer/rendering_method` and `rendering/renderer/rendering_method.mobile` to `"mobile"`, updated `config/features` to `"Mobile"`, set `display/window/stretch/mode="canvas_items"`, `display/window/stretch/aspect="expand"`, and `display/window/handheld/orientation=6` (sensor landscape) so UI scales cleanly from small phones to 4K TVs.
+   - `shaders/smoke_puff.gdshader` & `shaders/heat_distortion.gdshader`: changed `hint_depth_texture` / `hint_screen_texture` from `filter_linear_mipmap` to `filter_linear` because Mobile renderer scene depth/screen buffers only allocate 1 mipmap level.
+   - `quality/quality_preset.gd`, `quality/quality_preset_collection.gd`, `quality/quality_presets.tres`: defined the `Low`, `Medium`, `High`, and `Ultra` presets covering `resolution_scale`, `shadow_quality`, `shadow_distance`, `msaa_level`, `glow_enabled`, `particle_scale`, `effect_detail`, `prop_draw_distance_scale`, and `texture_mipmap_bias`, with `default_android_preset = "Medium"` and `default_desktop_preset = "High"`.
+   - `quality/quality_manager.gd`: loads `quality_presets.tres`, selects the platform default (or `--quality=<name>`), applies viewport/shadow/environment/prop settings, and exposes `cycle_preset()`.
+   - `tracks/meadow_loop/meadow_loop.gd`: applies the active quality preset on startup, supports `F2` to cycle presets, and adds `--profile-mobile` for benchmarking `Low`, `Medium`, and `High`.
+   - `tracks/meadow_loop/meadow_loop_scenery.gd`: stores `base_vis_range` metadata on each 64 m prop `MultiMeshInstance3D` chunk so `QualityManager` can scale prop draw distance.
+   - `effects/car_fx.gd` & `effects/effect_pool.gd`: scales particle `amount_ratio` and distance culling by the active preset (`effect_detail` / `particle_scale`), disabling heat distortion, spark level-up flash, and afterimages on `Low`.
+   - `race/race_hud.gd`: added `compute_safe_margins()` / `apply_safe_area()` using `DisplayServer.get_display_safe_area()` (connected to `viewport.size_changed`) to keep HUD panels clear of notches and rounded corners, plus a `[F2] Quality: <preset>` selector button.
+   - `export_presets.cfg`: added `Android` (`arm64-v8a`, Mobile, immersive mode) and `Windows Desktop` (`x86_64`) export presets.
+   - `tests/run_tests.gd`: added `_test_mobile_renderer_and_quality_presets()` verifying Mobile renderer config, `canvas_items` + `expand` scaling, quality presets, and safe-area margin math.
+3. Mobile renderer FPS on this machine (`Intel(R) UHD Graphics (TGL GT2)`, Vulkan Forward Mobile):
+   | Preset | Start Line | Drift | 8-Car Pack Boost |
+   | --- | --- | --- | --- |
+   | `Low` | 60 FPS | 60 FPS | 60 FPS |
+   | `Medium` | 60 FPS | 60 FPS | 60 FPS |
+   | `High` | 37 FPS | 60 FPS | 60 FPS |
+4. Export results & missing tools:
+   - **Android (`arm64`)**: `godot --headless --export-debug "Android" build/racelore-debug.apk` exited `1` because Godot `4.7.2.stable` export templates are not installed and `java_sdk_path` is unset in Editor Settings:
+     - Missing: `/home/mizan/.local/share/godot/export_templates/4.7.2.stable/android_debug.apk` and `android_release.apk`
+     - Missing Editor Setting: `export/android/java_sdk_path` (Android SDK at `/home/mizan/Android/Sdk` and debug keystore are already configured; OpenJDK is installed at `/usr/lib/jvm/java-25-openjdk-amd64`).
+   - **Windows (`x86_64`)**: `godot --headless --export-debug "Windows Desktop" build/racelore.exe` exited `1` because `/home/mizan/.local/share/godot/export_templates/4.7.2.stable/windows_debug_x86_64.exe` and `windows_release_x86_64.exe` are missing.
+   - **How to enable exports**: In Godot Editor, open **Editor -> Manage Export Templates -> Download and Install** for `4.7.2.stable` (extracting into `~/.local/share/godot/export_templates/4.7.2.stable/`), and in **Editor -> Editor Settings -> Export -> Android**, set **Java SDK Path** to `/usr/lib/jvm/java-25-openjdk-amd64` (note: Android Gradle/apksigner compatibility may prefer JDK 17/21 if JDK 25 hits Gradle issues).
+5. Terrain3D & Effekseer Android assessment:
+   - **Terrain3D**: `addons/terrain_3d/terrain.gdextension` ships `libterrain.android.{debug,release}.{arm32,arm64}.so`. However, its shaders (`lightweight.gdshader` / `minimum.gdshader`) default to `MAX_REGIONS 1024` (recommended `64-256` on mobile) and rely on `highp sampler2DArray` clipmaps that have known float-precision issues on some Android Vulkan drivers. **Proposed fallback**: since Meadow Loop's terrain is static at runtime, bake the `Terrain3D` heightmap and vertex/albedo colors into chunked `MeshInstance3D` meshes using the project's toon shader so the track looks identical without depending on `Terrain3D` on Android.
+   - **Effekseer**: `addons/effekseer/effekseer.gdextension` ships `libeffekseer.{arm32,arm64,x86_32,x86_64}.so`. All 7 active `.efkefc` effects (`Light.efkefc`, `ToonHit.efkefc`, `ToonWater.efkefc`, `ef_holy01.efkefc`, `ef_parts_hit01.efkefc`, `ef_parts_hit02.efkefc`, `ef_fire01.efkefc`) run under the desktop Mobile renderer; `ef_barrior01.efkefc` remains excluded (`isFrontFace` unsupported in Godot 4.7). Real Android GPU behavior could not be verified without export templates and a physical Android device.
+6. Test results (`godot --headless --path . --script res://tests/run_tests.gd`):
+   - `SUMMARY: 616 tests run, 0 failures` (exited `0`).
+7. Screenshots captured:
+   - `screenshots/preset_low.png`, `screenshots/preset_medium.png`, `screenshots/preset_high.png`, `screenshots/preset_ultra.png`, `screenshots/track_mobile_renderer.png`.
+8. Known problems:
+   - On desktop Mobile renderer startup, Godot logs one `Index p_mipmap = 1 is out of bounds (named_texture.format.mipmaps = 1)` error at `render_scene_buffers_rd.cpp:441` during initial frame/environment setup; visuals render cleanly.
+   - `High` preset drops to `37 FPS` at the start line on Intel UHD (`TGL GT2`) with 2x MSAA and 2048px soft shadows, while `Low` and `Medium` hold `60 FPS`.
+   - Android APK and Windows EXE builds and on-device Android verification (including touch/safe-area testing, Terrain3D, and Effekseer on mobile GPUs) could not be completed because `4.7.2.stable` export templates are not installed.
