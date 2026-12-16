@@ -1,0 +1,73 @@
+class_name UiTheme
+extends RefCounted
+
+
+static func make_panel_style(bg: Color = Color(0.08, 0.12, 0.20, 0.90), border: Color = Color(0.38, 0.72, 0.98, 0.85)) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(16)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	return sb
+
+
+static func style_button(btn: Button, accent: Color = Color(0.20, 0.56, 0.92), min_size: Vector2 = Vector2(220.0, 56.0), font_sz: int = 22) -> void:
+	btn.custom_minimum_size = min_size
+	btn.add_theme_font_size_override("font_size", font_sz)
+	btn.focus_mode = Control.FOCUS_ALL
+
+	var norm := StyleBoxFlat.new()
+	norm.bg_color = Color(accent.r * 0.55, accent.g * 0.55, accent.b * 0.55, 0.92)
+	norm.border_color = accent
+	norm.set_border_width_all(2)
+	norm.set_corner_radius_all(12)
+
+	var hov := norm.duplicate() as StyleBoxFlat
+	hov.bg_color = Color(accent.r * 0.80, accent.g * 0.80, accent.b * 0.80, 0.96)
+
+	var foc := hov.duplicate() as StyleBoxFlat
+	foc.border_color = Color(1.0, 0.88, 0.22, 1.0)
+	foc.set_border_width_all(4)
+
+	var prs := norm.duplicate() as StyleBoxFlat
+	prs.bg_color = Color(accent.r * 0.95, accent.g * 0.95, accent.b * 0.95, 1.0)
+
+	btn.add_theme_stylebox_override("normal", norm)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.add_theme_stylebox_override("focus", foc)
+	btn.add_theme_stylebox_override("pressed", prs)
+
+
+static func make_label(text_str: String, font_sz: int = 22, col: Color = Color.WHITE) -> Label:
+	var lbl := Label.new()
+	lbl.text = text_str
+	lbl.add_theme_font_size_override("font_size", font_sz)
+	lbl.add_theme_color_override("font_color", col)
+	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	lbl.add_theme_constant_override("outline_size", 3)
+	return lbl
+
+
+static func apply_safe_margins(margin_box: MarginContainer, base_pad: int = 24) -> void:
+	if margin_box == null or margin_box.get_viewport() == null:
+		return
+	var m := Vector4.ZERO
+	if DisplayServer.get_name() != "headless":
+		var win_size: Vector2i = DisplayServer.window_get_size()
+		var safe_rect: Rect2i = RaceHud.debug_safe_area_override if RaceHud.debug_safe_area_override.size.x > 0 else DisplayServer.get_display_safe_area()
+		var vp_size: Vector2 = margin_box.get_viewport().get_visible_rect().size
+		if win_size.x > 0 and win_size.y > 0 and safe_rect.size.x > 0 and safe_rect.size.y > 0:
+			var sx: float = vp_size.x / float(win_size.x)
+			var sy: float = vp_size.y / float(win_size.y)
+			m.x = maxf(0.0, float(safe_rect.position.x) * sx)
+			m.y = maxf(0.0, float(safe_rect.position.y) * sy)
+			m.z = maxf(0.0, float(win_size.x - (safe_rect.position.x + safe_rect.size.x)) * sx)
+			m.w = maxf(0.0, float(win_size.y - (safe_rect.position.y + safe_rect.size.y)) * sy)
+	margin_box.add_theme_constant_override("margin_left", base_pad + int(round(m.x)))
+	margin_box.add_theme_constant_override("margin_top", base_pad + int(round(m.y)))
+	margin_box.add_theme_constant_override("margin_right", base_pad + int(round(m.z)))
+	margin_box.add_theme_constant_override("margin_bottom", base_pad + int(round(m.w)))
