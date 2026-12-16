@@ -142,3 +142,18 @@
 5. Tests & Screenshots:
    - `godot --headless --path . --script res://tests/run_tests.gd`: **`SUMMARY: 617 tests run, 0 failures`** (exited `0`).
    - Updated screenshots: `screenshots/track_start.png`, `screenshots/track_overview.png`, `screenshots/track_river.png`, `screenshots/preset_low.png`, `screenshots/preset_high.png`.
+
+# Phase 7 Review 3 Update
+
+1. Effects Rework (`387a44c`, `75ad6ff`, and final `car.gd` / `fx_sheets_runner.gd` polish):
+   - **Boost**: Replaced long persistent cyan lines with short (`MAX_TRAIL_AGE = 0.11 s`, `~3 m` fade), tapering, flickering warm-orange trails in `effects/effect_pool.gd`; upgraded `shaders/boost_flame.gdshader` and `effects/car_fx.gd` with a bright white-hot core (`BoostFlameCore`), orange body (`BoostFlameOuter`), and soft outer edge (`BoostFlameSoftEdge`) with flicker and size pulse, plus an ignition shockwave + sparkle burst on boost start. Hid the legacy `Car._drift_glow_mesh` bumper box.
+   - **Drift Sparks**: Replaced the flat `1.5 x 0.65` `_spark_flash` rectangle with stretched radial streak bursts (`0.14 x 0.56`, `particle_flag_align_y = true`) and hid `Car._drift_glow_mesh` so Level 3 no longer shows a flat pink rectangle at the rear bumper; all 3 levels (blue, orange, purple) emit stretched streaks + level-up burst.
+   - **Zuzu & Rook**: Scaled down Effekseer emitters (`FX_GRAVITY` `0.14`/`0.16`, `FX_SNATCH` `0.12`, `FX_DASH` `0.38`, `FX_BULLDOZE` `0.42`, `FX_GOO_SPLASH` `0.38`, `FX_SPIKE_BURST` `0.32`, `FX_ROCKET_HIT` `0.65`, `FX_TRAP_HIT` `0.45`) so nothing dwarfs the car or fills the camera view. Replaced Rook's flat purple slab with a curved, tapered additive energy ribbon (`sin(t * PI)` width & alpha) plus feather bursts at both target and car.
+   - **Effect Isolation**: Added `EffectPool.clear_all()` (clears trail/skid ribbons, hides shockwaves/afterimages, stops GPU pools & Effekseer emitters) and `CarFx.reset_fx()`; called before every sheet capture in `effects/fx_sheets_runner.gd` alongside `AbilityController.reset_state()`, `ItemController.reset_state()`, and cleanup of `GooPuddle` / `ItemTrap` / `ItemRocket` nodes. Added `EffectPool.clear_all()` assertions in `tests/run_tests.gd`.
+2. River & Terrain (`a5980d1`):
+   - Removed the large white water smears in `shaders/water.gdshader`, replacing them with depth-delta shoreline foam along banks, rocks, and bridge supports, and tuned water to a clean mid-blue with slight green tint (`deep_color = vec4(0.03, 0.40, 0.68, 0.96)`, `shallow_color = vec4(0.08, 0.58, 0.80, 0.94)`).
+   - Added `_chunk_min_river_dist()` in `tracks/meadow_loop/meadow_loop_terrain.gd` so riverbank chunks (`<= 45 m`) bake at `LOD0` (`step=1`) with skirts, removing stair-stepped bank edges.
+3. `--fx-sheets` Proof (`effects/fx_sheets_runner.gd`):
+   - Rebuilt all 13 sheets (`sheet_drift_smoke.png`, `sheet_drift_sparks.png` showing all 3 levels, `sheet_boost.png`, `sheet_nib.png`, `sheet_brom.png`, `sheet_pip.png`, `sheet_zuzu.png`, `sheet_rook.png`, `sheet_tansy.png`, `sheet_rocket.png`, `sheet_trap.png`, `sheet_shield.png`, `sheet_landing.png`) as `3 x 2` grids of `640 x 360` (`1920 x 720`) frames cropped around the effect with HUD and debug overlay hidden, plus `fx_boost_driving.png`, `fx_drift_driving.png`, and `track_river.png`.
+4. Tests:
+   - `godot --headless --path . --script res://tests/run_tests.gd`: **`SUMMARY: 619 tests run, 0 failures`** (exited `0`).
