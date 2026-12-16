@@ -442,10 +442,12 @@ func _init_dust_pool() -> void:
 	mesh.material = mat
 
 	var proc := ParticleProcessMaterial.new()
-	proc.direction = Vector3(0.0, 0.25, 0.0)
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	proc.emission_sphere_radius = 0.85
+	proc.direction = Vector3(0.0, 0.35, 0.0)
 	proc.spread = 88.0
-	proc.initial_velocity_min = 3.5
-	proc.initial_velocity_max = 7.0
+	proc.initial_velocity_min = 6.0
+	proc.initial_velocity_max = 10.5
 	proc.gravity = Vector3(0.0, -3.5, 0.0)
 	proc.turbulence_enabled = true
 	proc.turbulence_noise_strength = 1.4

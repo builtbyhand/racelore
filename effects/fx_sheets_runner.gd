@@ -148,9 +148,9 @@ static func run(track: Node3D, race_manager: RaceManager, cam: ChaseCamera) -> v
 
 	# 13. Landing dust sheet
 	await _clear_all_effects(track, racers)
-	_place_pair(pcar, rival, Vector3(-280.0, 2.9, 85.0), -18.0, Vector3(-280.0, 2.02, 40.0), -20.0)
-	pcar.linear_velocity.y = -8.5
-	_set_cam_behind(cam, pcar, 3.8, 1.4)
+	_place_pair(pcar, rival, Vector3(-280.0, 3.6, 85.0), -18.0, Vector3(-280.0, 2.02, 40.0), -20.0)
+	pcar.linear_velocity.y = -9.5
+	_set_cam_angle(cam, pcar.global_position + Vector3(3.6, 0.4, 3.8), pcar.global_position + Vector3(0.0, -1.2, -1.5))
 	await _capture_sheet(track, pcar, "screenshots/sheets/sheet_landing.png", false, 0.0, 4, 0.72)
 
 	track.get_tree().quit()
