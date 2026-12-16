@@ -23,6 +23,9 @@ var _btn_ability: Button
 var _btn_item: Button
 var _btn_brake: Button
 var _btn_gas: Button
+var _ability_ring: Control
+var _ability_ratio: float = 1.0
+var _last_item_id: String = "__init__"
 
 
 func _ready() -> void:
@@ -77,7 +80,16 @@ func _build_controls() -> void:
 	)
 	_right_area.add_child(_btn_ability)
 
+	_ability_ring = Control.new()
+	_ability_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ability_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ability_ring.draw.connect(_draw_ability_ring)
+	_btn_ability.add_child(_ability_ring)
+
 	_btn_item = _make_action_btn("ITEM", Color(0.95, 0.78, 0.18))
+	_btn_item.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_btn_item.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	_btn_item.expand_icon = true
 	_btn_item.pressed.connect(func() -> void:
 		if target_car != null:
 			var it: ItemController = target_car.get_node_or_null("ItemController") as ItemController
@@ -170,6 +182,43 @@ func apply_layout(margins: Vector4) -> void:
 	_btn_brake.position = Vector2(0.0, base_y + btn_sz + gap)
 	_btn_drift.position = Vector2(btn_sz + gap, base_y + btn_sz + gap)
 	_stick_pad.queue_redraw()
+
+
+func update_ability_item_visuals(ability_name: String, cooldown_rem: float, cooldown_total: float, item_id: String) -> void:
+	if _btn_ability != null:
+		var parts: PackedStringArray = ability_name.split(" ")
+		var short_ab: String = parts[parts.size() - 1].to_upper() if not parts.is_empty() else "ABILITY"
+		if short_ab == "DROP":
+			short_ab = "GOO"
+		_btn_ability.add_theme_font_size_override("font_size", 14)
+		if cooldown_rem <= 0.0:
+			_btn_ability.text = short_ab
+			_ability_ratio = 1.0
+		else:
+			_btn_ability.text = "%s\n%.1fs" % [short_ab, cooldown_rem]
+			_ability_ratio = 1.0 if cooldown_total <= 0.0 else clampf(1.0 - cooldown_rem / cooldown_total, 0.0, 1.0)
+		if _ability_ring != null:
+			_ability_ring.queue_redraw()
+	if _btn_item != null and item_id != _last_item_id:
+		_last_item_id = item_id
+		if item_id.is_empty():
+			_btn_item.icon = null
+			_btn_item.text = "ITEM"
+		else:
+			_btn_item.icon = UiTheme.make_item_icon(item_id)
+			_btn_item.text = ItemOddsTable.get_display_name(item_id).to_upper()
+
+
+func _draw_ability_ring() -> void:
+	if _ability_ring == null:
+		return
+	var sz: Vector2 = _ability_ring.size
+	var c := sz * 0.5
+	var r: float = minf(sz.x, sz.y) * 0.42
+	_ability_ring.draw_arc(c, r, 0.0, TAU, 32, Color(0.08, 0.14, 0.22, 0.55), 5.0)
+	if _ability_ratio > 0.01:
+		var col := Color(0.42, 1.0, 0.65, 0.95) if _ability_ratio >= 0.999 else Color(0.32, 0.85, 1.0, 0.95)
+		_ability_ring.draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * _ability_ratio, 32, col, 5.0)
 
 
 func _process(_delta: float) -> void:

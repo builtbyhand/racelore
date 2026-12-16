@@ -75,11 +75,15 @@ func _run_all() -> void:
 		if hud != null:
 			hud.debug_safe_area_override = rsafe
 			hud.apply_safe_area()
-			hud.set_touch_visible(true)
 			hud.hide_results()
+			hud.set_touch_visible(true)
+			hud.update_ability_and_item("Slipstream Dash", 3.5, 14.0, "rocket")
 		if pause_menu != null:
 			pause_menu.close_pause()
-		await _wait_frames(4)
+		await _wait_frames(3)
+		if hud != null:
+			hud.update_ability_and_item("Slipstream Dash", 3.5, 14.0, "rocket")
+		await _wait_frames(1)
 		_save_shot("screenshots/ui_hud_touch_%s.png" % rname)
 
 		if pause_menu != null:
@@ -92,14 +96,14 @@ func _run_all() -> void:
 		if hud != null:
 			hud.set_touch_visible(false)
 			var sample_standings: Array[Dictionary] = [
-				{"name": "Nib (You)", "vehicle": "Buggy", "finished": true, "finish_time": 192.41},
-				{"name": "Brom", "vehicle": "Loaf", "finished": true, "finish_time": 195.88},
-				{"name": "Zuzu", "vehicle": "Comet", "finished": true, "finish_time": 199.12},
-				{"name": "Tansy", "vehicle": "Teapot", "finished": true, "finish_time": 203.05},
-				{"name": "Rook", "vehicle": "Sardine", "finished": true, "finish_time": 207.60},
-				{"name": "Pip", "vehicle": "Beetle", "finished": false, "finish_time": 0.0},
-				{"name": "Otto", "vehicle": "Buggy", "finished": false, "finish_time": 0.0},
-				{"name": "Kip", "vehicle": "Comet", "finished": false, "finish_time": 0.0},
+				{"name": "Nib (You)", "vehicle": "Buggy / Nib", "finished": true, "finish_time": 192.41},
+				{"name": "Brom", "vehicle": "Loaf / Brom", "finished": true, "finish_time": 195.88},
+				{"name": "Zuzu", "vehicle": "Comet / Zuzu", "finished": true, "finish_time": 199.12},
+				{"name": "Tansy", "vehicle": "Teapot / Tansy", "finished": true, "finish_time": 203.05},
+				{"name": "Rook", "vehicle": "Sardine / Rook", "finished": true, "finish_time": 207.60},
+				{"name": "Pip", "vehicle": "Beetle / Pip", "finished": false, "finish_time": 0.0},
+				{"name": "Otto", "vehicle": "Buggy / Brom", "finished": false, "finish_time": 0.0},
+				{"name": "Kip", "vehicle": "Comet / Pip", "finished": false, "finish_time": 0.0},
 			]
 			hud.show_results(sample_standings)
 		await _wait_frames(4)

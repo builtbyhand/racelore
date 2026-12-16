@@ -24,9 +24,11 @@ var _ability_bar: ProgressBar
 var _item_label: Label
 var _center_label: Label
 var _wrong_way_label: Label
+var _results_backdrop: ColorRect
 var _results_panel: PanelContainer
 var _results_list: Label
 var _restart_btn: Button
+var _touch_mode_saved: bool = false
 var _hit_flash: ColorRect
 var _vignette_rect: ColorRect
 var _vignette_mat: ShaderMaterial
@@ -100,12 +102,16 @@ func _build_ui() -> void:
 	_pause_btn = Button.new()
 	_pause_btn.focus_mode = Control.FOCUS_NONE
 	_pause_btn.text = "|| Pause"
-	_pause_btn.custom_minimum_size = Vector2(110.0, 38.0)
-	_pause_btn.add_theme_font_size_override("font_size", 16)
+	UiTheme.style_button(_pause_btn, Color(0.20, 0.34, 0.56), Vector2(124.0, 44.0), 17)
+	_pause_btn.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_pause_btn.offset_left = -62.0
+	_pause_btn.offset_right = 62.0
+	_pause_btn.offset_top = 14.0
+	_pause_btn.offset_bottom = 58.0
 	_pause_btn.pressed.connect(func() -> void:
 		pause_requested.emit()
 	)
-	tr_box.add_child(_pause_btn)
+	add_child(_pause_btn)
 
 	_quality_btn = Button.new()
 	_quality_btn.focus_mode = Control.FOCUS_NONE
@@ -136,18 +142,25 @@ func _build_ui() -> void:
 	_wrong_way_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_wrong_way_label.offset_left = -200.0
 	_wrong_way_label.offset_right = 200.0
-	_wrong_way_label.offset_top = 80.0
-	_wrong_way_label.offset_bottom = 140.0
+	_wrong_way_label.offset_top = 74.0
+	_wrong_way_label.offset_bottom = 134.0
 	_wrong_way_label.text = "WRONG WAY!"
 	_wrong_way_label.visible = false
 	add_child(_wrong_way_label)
 
+	_results_backdrop = ColorRect.new()
+	_results_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_results_backdrop.color = Color(0.02, 0.04, 0.08, 0.76)
+	_results_backdrop.visible = false
+	add_child(_results_backdrop)
+
 	_results_panel = PanelContainer.new()
 	_results_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_results_panel.offset_left = -260.0
-	_results_panel.offset_right = 260.0
-	_results_panel.offset_top = -200.0
-	_results_panel.offset_bottom = 200.0
+	_results_panel.offset_left = -310.0
+	_results_panel.offset_right = 310.0
+	_results_panel.offset_top = -230.0
+	_results_panel.offset_bottom = 230.0
+	_results_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style(Color(0.06, 0.09, 0.16, 0.97), Color(1.0, 0.85, 0.24, 0.95)))
 	_results_panel.visible = false
 	add_child(_results_panel)
 
@@ -268,7 +281,7 @@ func _make_label(font_size: int, col: Color) -> Label:
 	var lbl := Label.new()
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", col)
-	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.09, 0.96))
 	lbl.add_theme_constant_override("outline_size", 4)
 	return lbl
 
@@ -282,20 +295,25 @@ func update_race_hud(pos: int, total_racers: int, lap: int, total_laps: int, rac
 
 
 func update_ability_and_item(ability_name: String, cooldown_rem: float, cooldown_total: float, item_id: String) -> void:
+	var is_touch: bool = _touch_controls != null and _touch_controls.visible
+	var ab_prefix: String = "" if is_touch else "[Q] "
+	var it_prefix: String = "" if is_touch else "[E] "
 	if _ability_label != null:
 		if cooldown_rem <= 0.0:
-			_ability_label.text = "[Q] %s: READY" % ability_name
+			_ability_label.text = "%s%s: READY" % [ab_prefix, ability_name]
 			_ability_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.65))
 		else:
-			_ability_label.text = "[Q] %s: %.1fs" % [ability_name, cooldown_rem]
+			_ability_label.text = "%s%s: %.1fs" % [ab_prefix, ability_name, cooldown_rem]
 			_ability_label.add_theme_color_override("font_color", Color(0.85, 0.90, 0.96))
 	if _ability_bar != null:
 		var ratio: float = 1.0 if cooldown_total <= 0.0 else clampf(1.0 - cooldown_rem / cooldown_total, 0.0, 1.0)
 		_ability_bar.value = ratio
 	if _item_label != null:
 		var disp: String = ItemOddsTable.get_display_name(item_id)
-		_item_label.text = "[E] Item: %s" % disp
+		_item_label.text = "%sItem: %s" % [it_prefix, disp]
 		_item_label.add_theme_color_override("font_color", ItemOddsTable.get_item_color(item_id))
+	if _touch_controls != null and is_touch:
+		_touch_controls.update_ability_item_visuals(ability_name, cooldown_rem, cooldown_total, item_id)
 
 
 func set_countdown(text: String, show: bool) -> void:
@@ -315,13 +333,42 @@ func show_results(standings: Array[Dictionary]) -> void:
 			time_str,
 		])
 	_results_list.text = "\n".join(lines)
-	if not _results_panel.visible and _restart_btn != null:
-		_restart_btn.grab_focus()
+	if not _results_panel.visible:
+		_touch_mode_saved = _touch_controls != null and _touch_controls.visible
+		if _top_box != null:
+			_top_box.visible = false
+		if _tr_panel != null:
+			_tr_panel.visible = false
+		if _pause_btn != null:
+			_pause_btn.visible = false
+		if _touch_controls != null:
+			_touch_controls.visible = false
+		if _wrong_way_label != null:
+			_wrong_way_label.visible = false
+		if _center_label != null:
+			_center_label.visible = false
+		if _restart_btn != null:
+			_restart_btn.grab_focus()
+	if _results_backdrop != null:
+		_results_backdrop.visible = true
 	_results_panel.visible = true
 
 
 func hide_results() -> void:
+	var was_open: bool = _results_panel.visible
+	if _results_backdrop != null:
+		_results_backdrop.visible = false
 	_results_panel.visible = false
+	if not was_open:
+		return
+	if _top_box != null:
+		_top_box.visible = true
+	if _tr_panel != null:
+		_tr_panel.visible = true
+	if _pause_btn != null:
+		_pause_btn.visible = true
+	if _touch_controls != null:
+		_touch_controls.visible = _touch_mode_saved
 
 
 func _ordinal(n: int) -> String:
@@ -364,7 +411,7 @@ func set_debug_quality_visible(show_btn: bool) -> void:
 		_quality_btn.visible = show_btn
 	if _tr_panel != null:
 		var top_off: float = _tr_panel.offset_top
-		_tr_panel.offset_bottom = top_off + (182.0 if show_btn else 148.0)
+		_tr_panel.offset_bottom = top_off + (142.0 if show_btn else 104.0)
 
 
 func compute_safe_margins(safe_rect: Rect2i, win_size: Vector2i, vp_size: Vector2) -> Vector4:
@@ -392,7 +439,13 @@ func apply_safe_area() -> void:
 	_tr_panel.offset_left = -260.0 - margins.z
 	_tr_panel.offset_right = -20.0 - margins.z
 	_tr_panel.offset_top = 16.0 + margins.y
-	var h: float = 182.0 if (_quality_btn != null and _quality_btn.visible) else 148.0
+	var h: float = 142.0 if (_quality_btn != null and _quality_btn.visible) else 104.0
 	_tr_panel.offset_bottom = _tr_panel.offset_top + h
+	if _pause_btn != null:
+		_pause_btn.offset_top = 14.0 + margins.y
+		_pause_btn.offset_bottom = _pause_btn.offset_top + 44.0
+	if _wrong_way_label != null:
+		_wrong_way_label.offset_top = 74.0 + margins.y
+		_wrong_way_label.offset_bottom = _wrong_way_label.offset_top + 60.0
 	if _touch_controls != null:
 		_touch_controls.apply_layout(margins)

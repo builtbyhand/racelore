@@ -114,7 +114,10 @@ func _redirect_to_track() -> void:
 
 func set_debug_safe_area(rect: Rect2i) -> void:
 	_debug_safe_area_override = rect
+	RaceHud.debug_safe_area_override = rect
 	_apply_safe_margins()
+	if _settings_menu != null and _settings_menu._margin != null:
+		UiTheme.apply_safe_margins(_settings_menu._margin, 24)
 
 
 func _apply_safe_margins() -> void:
@@ -151,17 +154,21 @@ func _load_resources() -> void:
 func _build_ui() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var bg := ColorRect.new()
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.09, 0.22, 0.42, 1.0))
+	grad.set_color(1, Color(0.04, 0.08, 0.16, 1.0))
+	var grad_tex := GradientTexture2D.new()
+	grad_tex.gradient = grad
+	grad_tex.fill_from = Vector2(0.5, 0.0)
+	grad_tex.fill_to = Vector2(0.5, 1.0)
+	grad_tex.width = 64
+	grad_tex.height = 256
+	var bg := TextureRect.new()
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.06, 0.11, 0.19, 1.0)
+	bg.texture = grad_tex
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	add_child(bg)
-
-	var bg_top := ColorRect.new()
-	bg_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	bg_top.offset_bottom = 240.0
-	bg_top.color = Color(0.11, 0.22, 0.36, 0.45)
-	bg_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg_top)
 
 	_safe_margin = MarginContainer.new()
 	_safe_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -191,8 +198,21 @@ func _build_ui() -> void:
 
 
 func _build_title_screen() -> Control:
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var showcase := PreviewStage.new()
+	showcase.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	showcase.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	showcase.modulate = Color(1.0, 1.0, 1.0, 0.48)
+	root.add_child(showcase)
+	if not _car_tunings.is_empty():
+		var c_idx := clampi(_selected_car, 0, _car_tunings.size() - 1)
+		showcase.call_deferred("show_model", _car_tunings[c_idx].model_scene, true)
+
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 18)
@@ -232,11 +252,11 @@ func _build_title_screen() -> Control:
 	quit_btn.pressed.connect(func() -> void: get_tree().quit())
 	vbox.add_child(quit_btn)
 
-	var hint := UiTheme.make_label("D-Pad / Arrows: Navigate   OK / Enter: Select   Back / Esc: Return", 17, Color(0.68, 0.78, 0.90))
+	var hint := UiTheme.make_label("D-Pad / Arrows: Navigate   OK / Enter: Select   Back / Esc: Return", 17, Color(0.76, 0.86, 0.96))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(hint)
 
-	return center
+	return root
 
 
 func _build_driver_screen() -> Control:
@@ -303,6 +323,9 @@ func _build_driver_screen() -> Control:
 		var prof := _driver_profiles[i]
 		var btn := Button.new()
 		btn.text = prof.display_name
+		btn.icon = UiTheme.make_driver_portrait(prof.driver_id)
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.expand_icon = true
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		UiTheme.style_button(btn, Color(0.24, 0.56, 0.90), Vector2(160.0, 64.0), 24)
@@ -414,6 +437,9 @@ func _build_car_screen() -> Control:
 		var tuning := _car_tunings[i]
 		var btn := Button.new()
 		btn.text = tuning.display_name
+		btn.icon = UiTheme.make_car_badge(tuning.car_id)
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.expand_icon = true
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		UiTheme.style_button(btn, Color(0.24, 0.56, 0.90), Vector2(160.0, 64.0), 24)
