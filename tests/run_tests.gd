@@ -781,8 +781,9 @@ func _test_meadow_loop_layout_and_terrain() -> void:
 
 	var length: float = track.get_track_length()
 	_assert_true(length >= 1800.0 and length <= 2600.0, "meadow loop length should be 1800..2600m (got %.1f)" % length)
-	var terrain: Terrain3D = track.get_terrain()
-	_assert_true(terrain != null, "meadow loop Terrain3D missing")
+	var terrain: MeadowLoopTerrain = track.get_terrain()
+	_assert_true(terrain != null and terrain.terrain != null, "meadow loop baked terrain missing")
+	_assert_true(track.get_node_or_null("Terrain3D") == null, "runtime scene must not use Terrain3D node")
 	_assert_true(track.get_checkpoint_count() == 8, "meadow loop should have 8 checkpoints")
 
 	var samples: Array[Transform3D] = track.get_road_samples()
@@ -794,7 +795,7 @@ func _test_meadow_loop_layout_and_terrain() -> void:
 			var p: Vector3 = samples[i].origin
 			if p.x > 250.0 and p.z >= 24.0 and p.z <= 46.0:
 				continue
-			var th: float = terrain.data.get_height(p)
+			var th: float = terrain.get_height(p)
 			if th >= p.y - 0.10:
 				poked_through = true
 				poke_info = "sample %d at %s has terrain %.2f >= road %.2f" % [i, str(p), th, p.y]

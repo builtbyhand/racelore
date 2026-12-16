@@ -65,8 +65,8 @@ func _ready() -> void:
 	_river.build_samples()
 	_terrain_builder.build(self, _road, _river, VILLAGE_SPOTS)
 	_river.build_water_mesh(self)
-	_scenery.build_landmarks_and_boost_pads(self, _terrain_builder.terrain, _outline_material, VILLAGE_SPOTS)
-	_scenery.build_instanced_scenery(self, _road, _river, _terrain_builder.terrain, _outline_material)
+	_scenery.build_landmarks_and_boost_pads(self, _terrain_builder, _outline_material, VILLAGE_SPOTS)
+	_scenery.build_instanced_scenery(self, _road, _river, _terrain_builder, _outline_material)
 	_spawn_item_boxes()
 	_place_car_at_start()
 
@@ -585,8 +585,8 @@ func get_river_samples() -> Array[Vector3]:
 	return _river.river_samples
 
 
-func get_terrain() -> Terrain3D:
-	return _terrain_builder.terrain
+func get_terrain() -> MeadowLoopTerrain:
+	return _terrain_builder
 
 
 func _spawn_item_boxes() -> void:

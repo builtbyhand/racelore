@@ -26,7 +26,7 @@ var windmill_sails: Node3D = null
 var boost_chevrons: Array[Array] = []
 
 
-func build_landmarks_and_boost_pads(parent: Node3D, terrain: Terrain3D, outline_mat: ShaderMaterial, village_spots: Array[Array]) -> void:
+func build_landmarks_and_boost_pads(parent: Node3D, terrain: MeadowLoopTerrain, outline_mat: ShaderMaterial, village_spots: Array[Array]) -> void:
 	var arch: Node3D = ARCH_SCENE.instantiate() as Node3D
 	arch.position = Vector3(-280.0, 2.0, 75.0)
 	ToonShaderHelper.apply_toon_shaders(arch, outline_mat)
@@ -35,14 +35,14 @@ func build_landmarks_and_boost_pads(parent: Node3D, terrain: Terrain3D, outline_
 	for gz: float in [28.0, 118.0]:
 		var stand: Node3D = STAND_SCENE.instantiate() as Node3D
 		var spos := Vector3(-306.0, 0.0, gz)
-		spos.y = terrain.data.get_height(spos)
+		spos.y = terrain.get_height(spos)
 		stand.position = spos
 		stand.rotation.y = deg_to_rad(90.0)
 		ToonShaderHelper.apply_toon_shaders(stand, outline_mat)
 		parent.add_child(stand)
 
 	var wm_pos := Vector3(15.0, 0.0, -395.0)
-	wm_pos.y = terrain.data.get_height(wm_pos) - 0.25
+	wm_pos.y = terrain.get_height(wm_pos) - 0.25
 	var wm: Node3D = WINDMILL_SCENE.instantiate() as Node3D
 	wm.position = wm_pos
 	wm.rotation.y = deg_to_rad(18.0)
@@ -52,7 +52,7 @@ func build_landmarks_and_boost_pads(parent: Node3D, terrain: Terrain3D, outline_
 
 	for vs: Array in village_spots:
 		var cpos: Vector3 = vs[0] as Vector3
-		cpos.y = terrain.data.get_height(cpos)
+		cpos.y = terrain.get_height(cpos)
 		var cottage: Node3D = COTTAGE_SCENE.instantiate() as Node3D
 		cottage.position = cpos
 		cottage.rotation.y = deg_to_rad(vs[1] as float)
@@ -92,7 +92,7 @@ func _spawn_boost_pad(parent: Node3D, pos: Vector3, yaw: float, outline_mat: Sha
 	parent.add_child(pad)
 
 
-func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: MeadowLoopRiver, terrain: Terrain3D, outline_mat: ShaderMaterial) -> void:
+func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: MeadowLoopRiver, terrain: MeadowLoopTerrain, outline_mat: ShaderMaterial) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261215
 
@@ -117,7 +117,7 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 			var cz: float = xf.origin.z + xf.basis.x.z * side * lateral
 			if road.is_near_any_road(cx, cz, 12.2) or river.is_near_water(cx, cz, 8.0):
 				continue
-			var cy: float = terrain.data.get_height(Vector3(cx, 0.0, cz))
+			var cy: float = terrain.get_height(Vector3(cx, 0.0, cz))
 			if cy < 0.2:
 				continue
 			var cluster_type: int = (i / 11 + int(side > 0.0)) % 3
@@ -127,7 +127,7 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 					var tz: float = cz + rng.randf_range(-3.5, 3.5)
 					if road.is_near_any_road(tx, tz, 12.5):
 						continue
-					var ty: float = terrain.data.get_height(Vector3(tx, 0.0, tz))
+					var ty: float = terrain.get_height(Vector3(tx, 0.0, tz))
 					var txf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.9, 1.35)), Vector3(tx, ty - 0.15, tz))
 					if rng.randf() < 0.45:
 						pine_xforms.append(txf)
@@ -139,14 +139,14 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 				for _f: int in 2:
 					var fx: float = cx + rng.randf_range(-2.5, 2.5)
 					var fz: float = cz + rng.randf_range(-2.5, 2.5)
-					var fy: float = terrain.data.get_height(Vector3(fx, 0.0, fz))
+					var fy: float = terrain.get_height(Vector3(fx, 0.0, fz))
 					flower_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(fx, fy - 0.05, fz)))
 			else:
 				rock_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.85, 1.3)), Vector3(cx, cy - 0.15, cz)))
 			for _g: int in 2:
 				var gx: float = cx + rng.randf_range(-3.0, 3.0)
 				var gz: float = cz + rng.randf_range(-3.0, 3.0)
-				var gy: float = terrain.data.get_height(Vector3(gx, 0.0, gz))
+				var gy: float = terrain.get_height(Vector3(gx, 0.0, gz))
 				grass_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)))
 
 	for _i: int in 55:
@@ -159,7 +159,7 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 			var wz: float = cz + rng.randf_range(-16.0, 16.0)
 			if road.is_near_any_road(wx, wz, 17.5) or river.is_near_water(wx, wz, 14.0):
 				continue
-			var wy: float = terrain.data.get_height(Vector3(wx, 0.0, wz))
+			var wy: float = terrain.get_height(Vector3(wx, 0.0, wz))
 			if wy < 0.2:
 				continue
 			var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.9, 1.4)), Vector3(wx, wy - 0.15, wz))
@@ -175,7 +175,7 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 			var rz: float = rp.z + rng.randf_range(-4.0, 4.0)
 			if road.is_near_any_road(rx, rz, 12.0):
 				continue
-			var ry: float = terrain.data.get_height(Vector3(rx, 0.0, rz))
+			var ry: float = terrain.get_height(Vector3(rx, 0.0, rz))
 			if ry < -0.5 or ry > 2.2:
 				continue
 			var rxf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * rng.randf_range(0.9, 1.3)), Vector3(rx, ry - 0.1, rz))
@@ -188,7 +188,7 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 		var rad: float = rng.randf_range(44.0, 52.0)
 		var px: float = MeadowLoopRiver.POND_CENTER.x + cos(ang) * rad
 		var pz: float = MeadowLoopRiver.POND_CENTER.y + sin(ang) * rad
-		var py: float = terrain.data.get_height(Vector3(px, 0.0, pz))
+		var py: float = terrain.get_height(Vector3(px, 0.0, pz))
 		if py >= -0.4 and py <= 2.0:
 			reed_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(px, py - 0.1, pz)))
 
@@ -207,8 +207,8 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 		if xf.origin.y <= 7.5 and not is_bridge:
 			var p0: Vector3 = xf.origin + xf.basis.x * (MeadowLoopRoad.ROAD_HALF_WIDTH + MeadowLoopRoad.CURB_WIDTH + 1.4)
 			var p1: Vector3 = next_xf.origin + next_xf.basis.x * (MeadowLoopRoad.ROAD_HALF_WIDTH + MeadowLoopRoad.CURB_WIDTH + 1.4)
-			p0.y = terrain.data.get_height(p0)
-			p1.y = terrain.data.get_height(p1)
+			p0.y = terrain.get_height(p0)
+			p1.y = terrain.get_height(p1)
 			var f_fwd: Vector3 = (p1 - p0).normalized()
 			var f_right: Vector3 = f_fwd.cross(Vector3.UP).normalized()
 			var f_up: Vector3 = f_right.cross(f_fwd).normalized()
@@ -216,19 +216,19 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 
 		if (i % 24) == 12:
 			var s_pos: Vector3 = xf.origin - xf.basis.x * (MeadowLoopRoad.ROAD_HALF_WIDTH + MeadowLoopRoad.CURB_WIDTH + 1.6)
-			s_pos.y = terrain.data.get_height(s_pos)
+			s_pos.y = terrain.get_height(s_pos)
 			sign_xforms.append(Transform3D(xf.basis, s_pos))
 		if (i % 18) == 6 and xf.origin.y < 14.0:
 			var h_pos: Vector3 = xf.origin - xf.basis.x * (MeadowLoopRoad.ROAD_HALF_WIDTH + MeadowLoopRoad.CURB_WIDTH + 2.2)
-			h_pos.y = terrain.data.get_height(h_pos)
+			h_pos.y = terrain.get_height(h_pos)
 			hay_xforms.append(Transform3D(xf.basis, h_pos))
 		if (i % 21) == 9 and xf.origin.y < 14.0:
 			var t_pos: Vector3 = xf.origin + xf.basis.x * (MeadowLoopRoad.ROAD_HALF_WIDTH + MeadowLoopRoad.CURB_WIDTH + 3.0)
-			t_pos.y = terrain.data.get_height(t_pos)
+			t_pos.y = terrain.get_height(t_pos)
 			tire_xforms.append(Transform3D(Basis.IDENTITY, t_pos))
 		if (i % 30) == 0:
 			var fl_pos: Vector3 = xf.origin - xf.basis.x * (MeadowLoopRoad.ROAD_HALF_WIDTH + MeadowLoopRoad.CURB_WIDTH + 2.8)
-			fl_pos.y = terrain.data.get_height(fl_pos)
+			fl_pos.y = terrain.get_height(fl_pos)
 			flag_xforms.append(Transform3D(xf.basis, fl_pos))
 
 	var cloud_xforms: Array[Transform3D] = []

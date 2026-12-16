@@ -1,40 +1,61 @@
 class_name MeadowLoopTerrain
 extends RefCounted
 
-var terrain: Terrain3D = null
+const BAKED_TERRAIN_PATH: String = "res://tracks/meadow_loop/baked_terrain.scn"
+const TOTAL_SIZE: int = 512
+const SPACING: float = 2.8
+const ORIGIN_XZ: float = -float(TOTAL_SIZE) * 0.5 * SPACING
+const CHUNKS_PER_AXIS: int = 8
+
+var terrain: Node3D = null
+var _heights: PackedFloat32Array = PackedFloat32Array()
 
 
 func build(parent: Node3D, road: MeadowLoopRoad, river: MeadowLoopRiver, village_spots: Array[Array]) -> void:
-	var slope_ta: Terrain3DTextureAsset = _make_terrain_tex("HillMoss", Color(0.82, 0.86, 0.82), Color(0.90, 0.94, 0.90), 0.04)
-	var grass_ta: Terrain3DTextureAsset = _make_terrain_tex("MeadowGrass", Color(0.88, 0.92, 0.88), Color(0.96, 1.00, 0.96), 0.04)
+	if ResourceLoader.exists(BAKED_TERRAIN_PATH):
+		load_baked(parent)
+		return
+	bake_to_scene(road, river, village_spots, BAKED_TERRAIN_PATH)
+	load_baked(parent)
 
-	terrain = Terrain3D.new()
-	terrain.name = "Terrain3D"
-	terrain.free_editor_textures = false
-	terrain.region_size = Terrain3D.SIZE_256
-	terrain.mesh_size = 16
-	terrain.mesh_lods = 5
-	var spacing: float = 2.8
-	terrain.vertex_spacing = spacing
+
+func load_baked(parent: Node3D) -> void:
+	var packed: PackedScene = load(BAKED_TERRAIN_PATH) as PackedScene
+	if packed == null:
+		push_error("MeadowLoopTerrain: missing baked terrain at %s" % BAKED_TERRAIN_PATH)
+		return
+	terrain = packed.instantiate() as Node3D
+	terrain.name = "BakedTerrain"
 	parent.add_child(terrain)
 
-	terrain.material.world_background = Terrain3DMaterial.NONE
-	terrain.material.auto_shader_enabled = true
-	terrain.material.set_shader_param("auto_slope", 2.0)
-	terrain.material.set_shader_param("blend_sharpness", 0.85)
-	terrain.assets.set_texture_asset(0, slope_ta)
-	terrain.assets.set_texture_asset(1, grass_ta)
+	var col_shape: CollisionShape3D = terrain.get_node_or_null("TerrainCollision/CollisionShape3D") as CollisionShape3D
+	if col_shape != null and col_shape.shape is HeightMapShape3D:
+		_heights = (col_shape.shape as HeightMapShape3D).map_data
 
+
+func get_height(pos: Vector3) -> float:
+	if _heights.is_empty():
+		return 0.0
+	var fx: float = clampf((pos.x - ORIGIN_XZ) / SPACING, 0.0, float(TOTAL_SIZE - 1))
+	var fz: float = clampf((pos.z - ORIGIN_XZ) / SPACING, 0.0, float(TOTAL_SIZE - 1))
+	var x0: int = int(floor(fx))
+	var z0: int = int(floor(fz))
+	var x1: int = mini(x0 + 1, TOTAL_SIZE - 1)
+	var z1: int = mini(z0 + 1, TOTAL_SIZE - 1)
+	var tx: float = fx - float(x0)
+	var tz: float = fz - float(z0)
+	var h00: float = _heights[z0 * TOTAL_SIZE + x0]
+	var h10: float = _heights[z0 * TOTAL_SIZE + x1]
+	var h01: float = _heights[z1 * TOTAL_SIZE + x0]
+	var h11: float = _heights[z1 * TOTAL_SIZE + x1]
+	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+
+func generate_maps(road: MeadowLoopRoad, river: MeadowLoopRiver, village_spots: Array[Array]) -> Dictionary:
 	var noise := FastNoiseLite.new()
 	noise.seed = 4242
 	noise.frequency = 0.0045
 	noise.fractal_octaves = 3
-
-	var reg_size: int = 256
-	var total_size: int = 512
-	var origin_xz: float = -float(total_size) * 0.5 * spacing
-	var full_img: Image = Image.create_empty(total_size, total_size, false, Image.FORMAT_RF)
-	var full_col: Image = Image.create_empty(total_size, total_size, false, Image.FORMAT_RGBA8)
 
 	var cell_size: float = 24.0
 	var road_grid: Dictionary = {}
@@ -68,14 +89,20 @@ func build(parent: Node3D, road: MeadowLoopRoad, river: MeadowLoopRiver, village
 			river_grid[key] = []
 		(river_grid[key] as Array).append(i)
 
-	var grass_col := Color(0.32, 0.76, 0.28, 1.0)
-	var sand_col := Color(0.90, 0.78, 0.50, 1.0)
+	var grass_col := Color(0.28, 0.72, 0.25, 1.0)
+	var hill_col := Color(0.24, 0.63, 0.22, 1.0)
+	var sand_col := Color(0.88, 0.76, 0.48, 1.0)
 
-	for pz: int in total_size:
-		var wz: float = origin_xz + float(pz) * spacing
+	var heights := PackedFloat32Array()
+	heights.resize(TOTAL_SIZE * TOTAL_SIZE)
+	var colors := PackedColorArray()
+	colors.resize(TOTAL_SIZE * TOTAL_SIZE)
+
+	for pz: int in TOTAL_SIZE:
+		var wz: float = ORIGIN_XZ + float(pz) * SPACING
 		var cz: int = int(floor(wz / cell_size))
-		for px: int in total_size:
-			var wx: float = origin_xz + float(px) * spacing
+		for px: int in TOTAL_SIZE:
+			var wx: float = ORIGIN_XZ + float(px) * SPACING
 			var cx: int = int(floor(wx / cell_size))
 
 			var n_val: float = (noise.get_noise_2d(wx, wz) * 0.5 + 0.5) * 14.0 + 1.2
@@ -145,42 +172,113 @@ func build(parent: Node3D, road: MeadowLoopRoad, river: MeadowLoopRiver, village
 					var vt: float = clampf((13.0 - vd) / 5.5, 0.0, 1.0)
 					final_h = lerpf(final_h, vp.y, vt * vt * (3.0 - 2.0 * vt))
 
-			# Smooth terrain-following sandy banks along river and pond
 			var sand_t: float = 0.0
 			if (pond_d < 58.0 or river_d < 26.0) and final_h < 2.2:
 				sand_t = clampf((2.2 - final_h) / 1.4, 0.0, 1.0)
-			full_col.set_pixel(px, pz, grass_col.lerp(sand_col, sand_t))
-			full_img.set_pixel(px, pz, Color(final_h, 0.0, 0.0, 1.0))
+			var hill_t: float = clampf((final_h - 8.0) / 22.0, 0.0, 1.0)
+			var base_col: Color = grass_col.lerp(hill_col, hill_t).lerp(sand_col, sand_t)
 
-	for rz: int in 2:
-		for rx: int in 2:
-			var reg_img: Image = Image.create_empty(reg_size, reg_size, false, Image.FORMAT_RF)
-			reg_img.blit_rect(full_img, Rect2i(rx * reg_size, rz * reg_size, reg_size, reg_size), Vector2i.ZERO)
-			var reg_col: Image = Image.create_empty(reg_size, reg_size, false, Image.FORMAT_RGBA8)
-			reg_col.blit_rect(full_col, Rect2i(rx * reg_size, rz * reg_size, reg_size, reg_size), Vector2i.ZERO)
-			var reg_origin := Vector3(origin_xz + float(rx * reg_size) * spacing, 0.0, origin_xz + float(rz * reg_size) * spacing)
-			terrain.data.import_images([reg_img, null, reg_col], reg_origin, 0.0, 1.0)
+			var idx: int = pz * TOTAL_SIZE + px
+			heights[idx] = final_h
+			colors[idx] = base_col
+
+	return {"heights": heights, "colors": colors}
 
 
-func _make_terrain_tex(asset_name: String, col_a: Color, col_b: Color, uv_scale: float) -> Terrain3DTextureAsset:
-	var fnl := FastNoiseLite.new()
-	fnl.frequency = 0.015
-	var img: Image = Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
-	for y: int in 256:
-		for x: int in 256:
-			var t: float = clampf(fnl.get_noise_2d(float(x), float(y)) * 0.5 + 0.5, 0.0, 1.0)
-			var c: Color = col_a.lerp(col_b, t)
-			c.a = t
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	var tex := ImageTexture.create_from_image(img)
-	var nrm_img: Image = Image.create_empty(256, 256, false, Image.FORMAT_RGBA8)
-	nrm_img.fill(Color(0.5, 0.5, 1.0, 0.85))
-	nrm_img.generate_mipmaps()
-	var nrm := ImageTexture.create_from_image(nrm_img)
-	var ta := Terrain3DTextureAsset.new()
-	ta.name = asset_name
-	ta.albedo_texture = tex
-	ta.normal_texture = nrm
-	ta.uv_scale = uv_scale
-	return ta
+func bake_to_scene(road: MeadowLoopRoad, river: MeadowLoopRiver, village_spots: Array[Array], save_path: String = BAKED_TERRAIN_PATH) -> Error:
+	var maps: Dictionary = generate_maps(road, river, village_spots)
+	var heights: PackedFloat32Array = maps["heights"] as PackedFloat32Array
+	var colors: PackedColorArray = maps["colors"] as PackedColorArray
+
+	var root := Node3D.new()
+	root.name = "BakedTerrain"
+
+	var toon_mat: ShaderMaterial = ToonShaderHelper.make_vertex_color_toon_material(null)
+	toon_mat.set_shader_parameter("rim_strength", 0.0)
+	toon_mat.set_shader_parameter("shade_steps", 3)
+
+	var chunk_quads: int = (TOTAL_SIZE - 1) / CHUNKS_PER_AXIS
+	var rem_x: int = (TOTAL_SIZE - 1) % CHUNKS_PER_AXIS
+
+	for cz_i: int in CHUNKS_PER_AXIS:
+		var z_start: int = cz_i * chunk_quads
+		var z_end: int = (TOTAL_SIZE - 1) if cz_i == CHUNKS_PER_AXIS - 1 else (z_start + chunk_quads)
+		for cx_i: int in CHUNKS_PER_AXIS:
+			var x_start: int = cx_i * chunk_quads
+			var x_end: int = (TOTAL_SIZE - 1) if cx_i == CHUNKS_PER_AXIS - 1 else (x_start + chunk_quads) + (0 if rem_x == 0 else 0)
+			var mesh: ArrayMesh = _build_chunk_mesh(heights, colors, x_start, x_end, z_start, z_end, toon_mat)
+			var mi := MeshInstance3D.new()
+			mi.name = "Chunk_%d_%d" % [cx_i, cz_i]
+			mi.mesh = mesh
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			root.add_child(mi)
+			mi.owner = root
+
+	var body := StaticBody3D.new()
+	body.name = "TerrainCollision"
+	root.add_child(body)
+	body.owner = root
+
+	var col_shape := CollisionShape3D.new()
+	col_shape.name = "CollisionShape3D"
+	var hm := HeightMapShape3D.new()
+	hm.map_width = TOTAL_SIZE
+	hm.map_depth = TOTAL_SIZE
+	hm.map_data = heights
+	col_shape.shape = hm
+	col_shape.scale = Vector3(SPACING, 1.0, SPACING)
+	col_shape.position = Vector3(-SPACING * 0.5, 0.0, -SPACING * 0.5)
+	body.add_child(col_shape)
+	col_shape.owner = root
+
+	var packed := PackedScene.new()
+	var pack_err: Error = packed.pack(root)
+	if pack_err != OK:
+		root.free()
+		return pack_err
+	var save_err: Error = ResourceSaver.save(packed, save_path)
+	root.free()
+	return save_err
+
+
+func _build_chunk_mesh(heights: PackedFloat32Array, colors: PackedColorArray, x0: int, x1: int, z0: int, z1: int, mat: Material) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx_verts: int = x1 - x0 + 1
+	var nz_verts: int = z1 - z0 + 1
+
+	for pz: int in range(z0, z1 + 1):
+		var wz: float = ORIGIN_XZ + float(pz) * SPACING
+		var pzu: int = maxi(pz - 1, 0)
+		var pzd: int = mini(pz + 1, TOTAL_SIZE - 1)
+		for px: int in range(x0, x1 + 1):
+			var wx: float = ORIGIN_XZ + float(px) * SPACING
+			var pxl: int = maxi(px - 1, 0)
+			var pxr: int = mini(px + 1, TOTAL_SIZE - 1)
+			var idx: int = pz * TOTAL_SIZE + px
+			var h: float = heights[idx]
+			var h_l: float = heights[pz * TOTAL_SIZE + pxl]
+			var h_r: float = heights[pz * TOTAL_SIZE + pxr]
+			var h_u: float = heights[pzu * TOTAL_SIZE + px]
+			var h_d: float = heights[pzd * TOTAL_SIZE + px]
+			var nrm := Vector3(h_l - h_r, 2.0 * SPACING, h_u - h_d).normalized()
+			st.set_normal(nrm)
+			st.set_color(colors[idx].srgb_to_linear())
+			st.add_vertex(Vector3(wx, h, wz))
+
+	for lz: int in nz_verts - 1:
+		for lx: int in nx_verts - 1:
+			var a: int = lz * nx_verts + lx
+			var b: int = a + 1
+			var c: int = a + nx_verts
+			var d: int = c + 1
+			st.add_index(a)
+			st.add_index(b)
+			st.add_index(c)
+			st.add_index(b)
+			st.add_index(d)
+			st.add_index(c)
+
+	var mesh: ArrayMesh = st.commit()
+	mesh.surface_set_material(0, mat)
+	return mesh
