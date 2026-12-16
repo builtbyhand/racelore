@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform vec4 deep_color : source_color = vec4(0.06, 0.34, 0.72, 0.92);
-uniform vec4 shallow_color : source_color = vec4(0.10, 0.48, 0.84, 0.90);
-uniform vec4 foam_color : source_color = vec4(0.92, 0.98, 1.0, 0.95);
+uniform vec4 deep_color : source_color = vec4(0.02, 0.20, 0.58, 0.97);
+uniform vec4 shallow_color : source_color = vec4(0.06, 0.38, 0.80, 0.95);
+uniform vec4 foam_color : source_color = vec4(0.90, 0.97, 1.0, 0.98);
 uniform float flow_speed = 0.28;
 
 void vertex() {

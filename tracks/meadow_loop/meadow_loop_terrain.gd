@@ -89,9 +89,9 @@ func generate_maps(road: MeadowLoopRoad, river: MeadowLoopRiver, village_spots: 
 			river_grid[key] = []
 		(river_grid[key] as Array).append(i)
 
-	var grass_col := Color(0.28, 0.72, 0.25, 1.0)
-	var hill_col := Color(0.24, 0.63, 0.22, 1.0)
-	var sand_col := Color(0.88, 0.76, 0.48, 1.0)
+	var grass_col := Color(0.46, 0.68, 0.30, 1.0)
+	var hill_col := Color(0.36, 0.56, 0.26, 1.0)
+	var sand_col := Color(0.84, 0.74, 0.50, 1.0)
 
 	var heights := PackedFloat32Array()
 	heights.resize(TOTAL_SIZE * TOTAL_SIZE)
@@ -198,21 +198,46 @@ func bake_to_scene(road: MeadowLoopRoad, river: MeadowLoopRiver, village_spots: 
 	toon_mat.set_shader_parameter("shade_steps", 3)
 
 	var chunk_quads: int = (TOTAL_SIZE - 1) / CHUNKS_PER_AXIS
-	var rem_x: int = (TOTAL_SIZE - 1) % CHUNKS_PER_AXIS
 
 	for cz_i: int in CHUNKS_PER_AXIS:
 		var z_start: int = cz_i * chunk_quads
 		var z_end: int = (TOTAL_SIZE - 1) if cz_i == CHUNKS_PER_AXIS - 1 else (z_start + chunk_quads)
 		for cx_i: int in CHUNKS_PER_AXIS:
 			var x_start: int = cx_i * chunk_quads
-			var x_end: int = (TOTAL_SIZE - 1) if cx_i == CHUNKS_PER_AXIS - 1 else (x_start + chunk_quads) + (0 if rem_x == 0 else 0)
-			var mesh: ArrayMesh = _build_chunk_mesh(heights, colors, x_start, x_end, z_start, z_end, toon_mat)
-			var mi := MeshInstance3D.new()
-			mi.name = "Chunk_%d_%d" % [cx_i, cz_i]
-			mi.mesh = mesh
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			root.add_child(mi)
-			mi.owner = root
+			var x_end: int = (TOTAL_SIZE - 1) if cx_i == CHUNKS_PER_AXIS - 1 else (x_start + chunk_quads)
+			var road_d: float = _chunk_min_road_dist(x_start, x_end, z_start, z_end, road)
+			if road_d <= 45.0:
+				var mi0 := MeshInstance3D.new()
+				mi0.name = "Chunk_%d_%d_LOD0" % [cx_i, cz_i]
+				mi0.mesh = _build_chunk_mesh(heights, colors, x_start, x_end, z_start, z_end, 1, toon_mat)
+				mi0.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi0.visibility_range_begin = 0.0
+				mi0.visibility_range_end = 110.0
+				root.add_child(mi0)
+				mi0.owner = root
+
+				var mi1 := MeshInstance3D.new()
+				mi1.name = "Chunk_%d_%d_LOD1" % [cx_i, cz_i]
+				mi1.mesh = _build_chunk_mesh(heights, colors, x_start, x_end, z_start, z_end, 2, toon_mat)
+				mi1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi1.visibility_range_begin = 110.0
+				mi1.visibility_range_end = 0.0
+				root.add_child(mi1)
+				mi1.owner = root
+			elif road_d <= 135.0:
+				var mi1 := MeshInstance3D.new()
+				mi1.name = "Chunk_%d_%d_LOD1" % [cx_i, cz_i]
+				mi1.mesh = _build_chunk_mesh(heights, colors, x_start, x_end, z_start, z_end, 2, toon_mat)
+				mi1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				root.add_child(mi1)
+				mi1.owner = root
+			else:
+				var mi2 := MeshInstance3D.new()
+				mi2.name = "Chunk_%d_%d_LOD2" % [cx_i, cz_i]
+				mi2.mesh = _build_chunk_mesh(heights, colors, x_start, x_end, z_start, z_end, 4, toon_mat)
+				mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				root.add_child(mi2)
+				mi2.owner = root
 
 	var body := StaticBody3D.new()
 	body.name = "TerrainCollision"
@@ -241,17 +266,55 @@ func bake_to_scene(road: MeadowLoopRoad, river: MeadowLoopRiver, village_spots: 
 	return save_err
 
 
-func _build_chunk_mesh(heights: PackedFloat32Array, colors: PackedColorArray, x0: int, x1: int, z0: int, z1: int, mat: Material) -> ArrayMesh:
+func _chunk_min_road_dist(x0: int, x1: int, z0: int, z1: int, road: MeadowLoopRoad) -> float:
+	var min_x: float = ORIGIN_XZ + float(x0) * SPACING
+	var max_x: float = ORIGIN_XZ + float(x1) * SPACING
+	var min_z: float = ORIGIN_XZ + float(z0) * SPACING
+	var max_z: float = ORIGIN_XZ + float(z1) * SPACING
+	var best_d2: float = 1e12
+	for xf: Transform3D in road.road_samples:
+		var p: Vector3 = xf.origin
+		var cx: float = clampf(p.x, min_x, max_x)
+		var cz: float = clampf(p.z, min_z, max_z)
+		var d2: float = (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz)
+		if d2 < best_d2:
+			best_d2 = d2
+	for xf: Transform3D in road.shortcut_samples:
+		var p: Vector3 = xf.origin
+		var cx: float = clampf(p.x, min_x, max_x)
+		var cz: float = clampf(p.z, min_z, max_z)
+		var d2: float = (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz)
+		if d2 < best_d2:
+			best_d2 = d2
+	return sqrt(best_d2)
+
+
+func _build_chunk_mesh(heights: PackedFloat32Array, colors: PackedColorArray, x0: int, x1: int, z0: int, z1: int, step: int, mat: Material) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nx_verts: int = x1 - x0 + 1
-	var nz_verts: int = z1 - z0 + 1
 
-	for pz: int in range(z0, z1 + 1):
+	var xs: Array[int] = []
+	var px_cur: int = x0
+	while px_cur < x1:
+		xs.append(px_cur)
+		px_cur += step
+	xs.append(x1)
+
+	var zs: Array[int] = []
+	var pz_cur: int = z0
+	while pz_cur < z1:
+		zs.append(pz_cur)
+		pz_cur += step
+	zs.append(z1)
+
+	var nx_verts: int = xs.size()
+	var nz_verts: int = zs.size()
+
+	for pz: int in zs:
 		var wz: float = ORIGIN_XZ + float(pz) * SPACING
 		var pzu: int = maxi(pz - 1, 0)
 		var pzd: int = mini(pz + 1, TOTAL_SIZE - 1)
-		for px: int in range(x0, x1 + 1):
+		for px: int in xs:
 			var wx: float = ORIGIN_XZ + float(px) * SPACING
 			var pxl: int = maxi(px - 1, 0)
 			var pxr: int = mini(px + 1, TOTAL_SIZE - 1)
@@ -278,6 +341,46 @@ func _build_chunk_mesh(heights: PackedFloat32Array, colors: PackedColorArray, x0
 			st.add_index(b)
 			st.add_index(d)
 			st.add_index(c)
+
+	# Add 3m downward skirts along all 4 chunk edges so LOD transitions never show cracks
+	var skirt_drop: float = 3.0
+	var base_v: int = nx_verts * nz_verts
+	var edge_coords: Array[Array] = []
+	for lx: int in nx_verts:
+		edge_coords.append([xs[lx], zs[0]])
+	for lz: int in range(1, nz_verts):
+		edge_coords.append([xs[nx_verts - 1], zs[lz]])
+	for lx: int in range(nx_verts - 2, -1, -1):
+		edge_coords.append([xs[lx], zs[nz_verts - 1]])
+	for lz: int in range(nz_verts - 2, -1, -1):
+		edge_coords.append([xs[0], zs[lz]])
+
+	for e: Array in edge_coords:
+		var epx: int = int(e[0])
+		var epz: int = int(e[1])
+		var eidx: int = epz * TOTAL_SIZE + epx
+		var ewx: float = ORIGIN_XZ + float(epx) * SPACING
+		var ewz: float = ORIGIN_XZ + float(epz) * SPACING
+		var eh: float = heights[eidx]
+		var ecol: Color = colors[eidx].srgb_to_linear()
+		st.set_normal(Vector3.UP)
+		st.set_color(ecol)
+		st.add_vertex(Vector3(ewx, eh, ewz))
+		st.set_normal(Vector3.UP)
+		st.set_color(ecol)
+		st.add_vertex(Vector3(ewx, eh - skirt_drop, ewz))
+
+	for i: int in edge_coords.size() - 1:
+		var t0: int = base_v + i * 2
+		var b0: int = t0 + 1
+		var t1: int = t0 + 2
+		var b1: int = t0 + 3
+		st.add_index(t0)
+		st.add_index(t1)
+		st.add_index(b0)
+		st.add_index(t1)
+		st.add_index(b1)
+		st.add_index(b0)
 
 	var mesh: ArrayMesh = st.commit()
 	mesh.surface_set_material(0, mat)
