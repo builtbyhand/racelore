@@ -17,6 +17,7 @@ static var music_volume: float = 0.60
 static var sfx_volume: float = 0.85
 static var last_driver_index: int = 0
 static var last_car_index: int = 0
+static var last_track_index: int = 0
 
 
 static func ensure_loaded(path: String = SETTINGS_PATH) -> void:
@@ -46,6 +47,7 @@ static func load_from(path: String = SETTINGS_PATH) -> void:
 		sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", 0.85)), 0.0, 1.0)
 		last_driver_index = maxi(0, int(cfg.get_value("profile", "last_driver_index", 0)))
 		last_car_index = maxi(0, int(cfg.get_value("profile", "last_car_index", 0)))
+		last_track_index = maxi(0, int(cfg.get_value("profile", "last_track_index", 0)))
 
 	# CLI --quality= overrides saved preset for profiling/screenshots
 	for arg: String in OS.get_cmdline_user_args():
@@ -69,6 +71,7 @@ static func save_to(path: String = SETTINGS_PATH) -> Error:
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("profile", "last_driver_index", last_driver_index)
 	cfg.set_value("profile", "last_car_index", last_car_index)
+	cfg.set_value("profile", "last_track_index", last_track_index)
 	return cfg.save(path)
 
 

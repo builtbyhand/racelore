@@ -44,6 +44,10 @@ func _run_all() -> void:
 		await _wait_frames(6)
 		_save_shot("screenshots/ui_car_select_%s.png" % rname)
 
+		menu.show_screen_for_capture(MainMenu.Screen.TRACK)
+		await _wait_frames(4)
+		_save_shot("screenshots/ui_track_select_%s.png" % rname)
+
 		menu.show_screen_for_capture(MainMenu.Screen.SETTINGS)
 		await _wait_frames(4)
 		_save_shot("screenshots/ui_settings_%s.png" % rname)

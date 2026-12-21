@@ -37,11 +37,42 @@ const CAR_QUIRKS: Dictionary = {
 	"beetle": ["Spring Hop", "Automatically hops over traps and goo hazards on contact."],
 }
 
+const TRACKS: Array[Dictionary] = [
+	{
+		"id": "meadow",
+		"name": "Meadow Loop",
+		"scene": "res://tracks/meadow_loop/meadow_loop.tscn",
+		"preview": "res://ui/portraits/track_meadow.png",
+		"desc": "Sunlit country circuit with a river jump, dirt shortcut, hairpin and village straight.",
+		"stats": "3 Laps   |   8 Racers   |   Sunny Meadow",
+		"accent": Color(0.24, 0.72, 0.40),
+	},
+	{
+		"id": "frostbite",
+		"name": "Frostbite Pass",
+		"scene": "res://tracks/frostbite_pass/frostbite_pass.tscn",
+		"preview": "res://ui/portraits/track_frostbite.png",
+		"desc": "Snowy mountain pass with slippery ice patches, timber tunnel, frozen lake and ravine jump.",
+		"stats": "3 Laps   |   8 Racers   |   Snow & Ice",
+		"accent": Color(0.24, 0.68, 0.96),
+	},
+	{
+		"id": "ember",
+		"name": "Ember Docks",
+		"scene": "res://tracks/ember_docks/ember_docks.tscn",
+		"preview": "res://ui/portraits/track_ember.png",
+		"desc": "Night industrial dockyard with glowing lava vents, moving cargo crates, neon signs and pier jump.",
+		"stats": "3 Laps   |   8 Racers   |   Night Harbor",
+		"accent": Color(0.96, 0.44, 0.14),
+	},
+]
+
 enum Screen { TITLE, DRIVER, CAR, TRACK, SETTINGS }
 
 var _current_screen: int = Screen.TITLE
 var _selected_driver: int = 0
 var _selected_car: int = 0
+var _selected_track: int = 0
 var _debug_safe_area_override: Rect2i = Rect2i()
 
 var _safe_margin: MarginContainer
@@ -71,6 +102,11 @@ var _car_btns: Array[Button] = []
 var _car_next_btn: Button
 
 var _track_start_btn: Button
+var _track_preview_tex: TextureRect
+var _track_name_lbl: Label
+var _track_desc_lbl: Label
+var _track_stats_lbl: Label
+var _track_btns: Array[Button] = []
 
 var _driver_profiles: Array[DriverProfile] = []
 var _car_tunings: Array[CarTuning] = []
@@ -94,6 +130,7 @@ func _ready() -> void:
 	GameSettings.apply_to_scene(self)
 	_selected_driver = clampi(GameSettings.last_driver_index, 0, DRIVER_PROFILE_PATHS.size() - 1)
 	_selected_car = clampi(GameSettings.last_car_index, 0, CAR_TUNING_PATHS.size() - 1)
+	_selected_track = clampi(GameSettings.last_track_index, 0, TRACKS.size() - 1)
 
 	_load_resources()
 	_build_ui()
@@ -483,48 +520,81 @@ func _build_car_screen() -> Control:
 
 
 func _build_track_screen() -> Control:
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var outer := VBoxContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer.add_theme_constant_override("separation", 16)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(640.0, 400.0)
-	panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
-	center.add_child(panel)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 16)
-	panel.add_child(vbox)
-
-	var header := UiTheme.make_label("SELECT TRACK", 36, Color(1.0, 0.88, 0.26))
+	var header := UiTheme.make_label("SELECT TRACK", 38, Color(1.0, 0.88, 0.26))
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(header)
+	outer.add_child(header)
 
-	var track_card := PanelContainer.new()
-	track_card.add_theme_stylebox_override("panel", UiTheme.make_panel_style(Color(0.12, 0.20, 0.30, 0.95), Color(0.35, 0.86, 0.52, 0.90)))
-	vbox.add_child(track_card)
+	var hbox := HBoxContainer.new()
+	hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hbox.add_theme_constant_override("separation", 20)
+	outer.add_child(hbox)
+
+	var left_panel := PanelContainer.new()
+	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
+	hbox.add_child(left_panel)
 
 	var card_vbox := VBoxContainer.new()
-	card_vbox.add_theme_constant_override("separation", 8)
-	track_card.add_child(card_vbox)
+	card_vbox.add_theme_constant_override("separation", 10)
+	left_panel.add_child(card_vbox)
 
-	var tname := UiTheme.make_label("Meadow Loop", 30, Color.WHITE)
-	card_vbox.add_child(tname)
+	_track_preview_tex = TextureRect.new()
+	_track_preview_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_track_preview_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_track_preview_tex.custom_minimum_size = Vector2(360.0, 220.0)
+	_track_preview_tex.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card_vbox.add_child(_track_preview_tex)
 
-	var tdesc := UiTheme.make_label("Sunlit country circuit with a river jump, dirt shortcut, hairpin and village straight.", 19, Color(0.84, 0.92, 1.0))
-	tdesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	card_vbox.add_child(tdesc)
+	_track_name_lbl = UiTheme.make_label("Meadow Loop", 30, Color.WHITE)
+	card_vbox.add_child(_track_name_lbl)
 
-	var tstats := UiTheme.make_label("3 Laps   |   8 Racers   |   Item Boxes & Abilities On", 18, Color(0.45, 0.92, 0.65))
-	card_vbox.add_child(tstats)
+	_track_desc_lbl = UiTheme.make_label("", 18, Color(0.86, 0.93, 1.0))
+	_track_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card_vbox.add_child(_track_desc_lbl)
+
+	_track_stats_lbl = UiTheme.make_label("", 18, Color(0.45, 0.92, 0.65))
+	card_vbox.add_child(_track_stats_lbl)
+
+	var right_panel := PanelContainer.new()
+	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
+	hbox.add_child(right_panel)
+
+	var right_vbox := VBoxContainer.new()
+	right_vbox.add_theme_constant_override("separation", 14)
+	right_panel.add_child(right_vbox)
+
+	_track_btns.clear()
+	for i: int in TRACKS.size():
+		var td: Dictionary = TRACKS[i]
+		var btn := Button.new()
+		btn.text = str(td["name"])
+		btn.icon = _load_tex_fallback(str(td["preview"]))
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.expand_icon = true
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		UiTheme.style_button(btn, td["accent"] as Color, Vector2(220.0, 86.0), 24)
+		_wire_button_audio(btn)
+		var idx: int = i
+		btn.pressed.connect(func() -> void: _select_track(idx))
+		right_vbox.add_child(btn)
+		_track_btns.append(btn)
 
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 16)
-	vbox.add_child(nav)
+	right_vbox.add_child(nav)
 
 	var back_btn := Button.new()
 	back_btn.text = "BACK"
 	back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiTheme.style_button(back_btn, Color(0.45, 0.48, 0.56), Vector2(180.0, 62.0), 22)
+	UiTheme.style_button(back_btn, Color(0.45, 0.48, 0.56), Vector2(140.0, 62.0), 22)
 	_wire_button_audio(back_btn)
 	back_btn.pressed.connect(func() -> void: _show_screen(Screen.CAR))
 	nav.add_child(back_btn)
@@ -532,12 +602,12 @@ func _build_track_screen() -> Control:
 	_track_start_btn = Button.new()
 	_track_start_btn.text = "START RACE"
 	_track_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiTheme.style_button(_track_start_btn, Color(0.18, 0.72, 0.36), Vector2(240.0, 62.0), 24)
+	UiTheme.style_button(_track_start_btn, Color(0.18, 0.72, 0.36), Vector2(200.0, 62.0), 24)
 	_wire_button_audio(_track_start_btn)
 	_track_start_btn.pressed.connect(_start_race)
 	nav.add_child(_track_start_btn)
 
-	return center
+	return outer
 
 
 func _wire_button_audio(btn: Button) -> void:
@@ -574,6 +644,7 @@ func _show_screen(screen: int) -> void:
 			_select_car(_selected_car)
 			_car_next_btn.call_deferred("grab_focus")
 		Screen.TRACK:
+			_select_track(_selected_track)
 			_track_start_btn.call_deferred("grab_focus")
 
 
@@ -626,11 +697,40 @@ func _select_car(idx: int) -> void:
 		UiTheme.style_button(_car_btns[i], accent, Vector2(160.0, 64.0), 24)
 
 
+func _load_tex_fallback(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		var t := load(path) as Texture2D
+		if t != null:
+			return t
+	var abs_p := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(abs_p):
+		var img := Image.load_from_file(abs_p)
+		if img != null:
+			return ImageTexture.create_from_image(img)
+	return null
+
+
+func _select_track(idx: int) -> void:
+	_selected_track = clampi(idx, 0, TRACKS.size() - 1)
+	GameSettings.last_track_index = _selected_track
+	GameSettings.save_to()
+	var td: Dictionary = TRACKS[_selected_track]
+	_track_name_lbl.text = str(td["name"])
+	_track_desc_lbl.text = str(td["desc"])
+	_track_stats_lbl.text = str(td["stats"])
+	_track_preview_tex.texture = _load_tex_fallback(str(td["preview"]))
+	for i: int in _track_btns.size():
+		var accent: Color = Color(0.95, 0.65, 0.16) if i == _selected_track else (TRACKS[i]["accent"] as Color)
+		UiTheme.style_button(_track_btns[i], accent, Vector2(220.0, 86.0), 24)
+
+
 func _start_race() -> void:
 	GameSettings.last_driver_index = _selected_driver
 	GameSettings.last_car_index = _selected_car
+	GameSettings.last_track_index = _selected_track
 	GameSettings.save_to()
-	get_tree().change_scene_to_file("res://tracks/meadow_loop/meadow_loop.tscn")
+	var scene_path: String = str(TRACKS[_selected_track]["scene"])
+	get_tree().change_scene_to_file(scene_path)
 
 
 func _on_settings_closed() -> void:
