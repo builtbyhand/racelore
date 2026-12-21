@@ -159,11 +159,11 @@ func _build_road_and_shortcut() -> void:
 		if road_is_gap[i]:
 			jump_lip_pos = Vector3(255.0, 5.0, 207.0)
 
-	# Risky mountain shortcut cutting across inside of hairpin (from pts[5..6] to pts[8])
+	# Risky mountain shortcut cutting across inside of hairpin (from pts[5] to pts[8])
 	var sc_curve := Curve3D.new()
-	sc_curve.add_point(Vector3(225.0, 11.4, -140.0))
-	sc_curve.add_point(Vector3(148.0, 9.2, -92.0))
-	sc_curve.add_point(Vector3(110.0, 6.2, 42.0))
+	sc_curve.add_point(Vector3(218.0, 11.8, -172.0))
+	sc_curve.add_point(Vector3(145.0, 9.2, -90.0))
+	sc_curve.add_point(Vector3(112.0, 5.8, 65.0))
 	shortcut_samples = TrackRoadBuilder.sample_curve_transforms(sc_curve, 2.5)
 	if not shortcut_samples.is_empty():
 		shortcut_samples.pop_back()
@@ -176,7 +176,12 @@ func _build_road_and_shortcut() -> void:
 		Color(0.95, 0.97, 1.0),
 		Color(0.55, 0.85, 1.0)
 	)
-	TrackRoadBuilder.add_shortcut_mesh(self, shortcut_samples, Color(0.52, 0.48, 0.42), Color(0.62, 0.58, 0.52), "surface_dirt")
+	TrackRoadBuilder.add_shortcut_mesh(self, shortcut_samples, Color(0.46, 0.50, 0.56), Color(0.62, 0.68, 0.76), "surface_road")
+	if shortcut_samples.size() > 6:
+		var sc_a: int = shortcut_samples.size() / 3
+		var sc_b: int = (shortcut_samples.size() * 2) / 3
+		_boost_strips.append(TrackSceneryUtils.add_boost_pad(self, "ShortcutBoostPadA", shortcut_samples[sc_a], 1.5, 10.0, Color(0.25, 0.90, 1.0), Color(0.85, 0.98, 1.0)))
+		_boost_strips.append(TrackSceneryUtils.add_boost_pad(self, "ShortcutBoostPadB", shortcut_samples[sc_b], 1.5, 10.0, Color(0.25, 0.90, 1.0), Color(0.85, 0.98, 1.0)))
 	TrackSceneryUtils.add_start_arch(self, road_samples[0], Color(0.18, 0.52, 0.88), Color(0.92, 0.96, 1.0))
 
 	# Boost pads (including before the jump!)

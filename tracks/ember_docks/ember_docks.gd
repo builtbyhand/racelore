@@ -175,6 +175,9 @@ func _build_road_and_shortcut() -> void:
 		Color(1.0, 0.56, 0.12)
 	)
 	TrackRoadBuilder.add_shortcut_mesh(self, shortcut_samples, Color(0.36, 0.28, 0.22), Color(0.46, 0.34, 0.24), "surface_dirt")
+	if shortcut_samples.size() > 6:
+		var sc_mid: int = shortcut_samples.size() / 2
+		_boost_strips.append(TrackSceneryUtils.add_boost_pad(self, "ShortcutBoostPad", shortcut_samples[sc_mid], 1.5, 10.0, Color(1.0, 0.48, 0.08), Color(1.0, 0.86, 0.22)))
 	TrackSceneryUtils.add_start_arch(self, road_samples[0], Color(0.96, 0.38, 0.08), Color(0.18, 0.20, 0.26))
 
 	# Boost pads

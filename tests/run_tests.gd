@@ -36,6 +36,11 @@ func _run_all() -> void:
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
 		quit(1 if _failures > 0 else 0)
 		return
+	if only_test == "phase9":
+		await _test_phase9_new_tracks()
+		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
+		quit(1 if _failures > 0 else 0)
+		return
 	if only_test == "ai_race":
 		await _test_phase5_eight_ai_three_lap_race()
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -65,6 +70,7 @@ func _run_all() -> void:
 	await _test_phase6_abilities_quirks_items()
 	await _test_phase7_effects_and_pooling()
 	await _test_phase8_ui_settings_and_audio()
+	await _test_phase9_new_tracks()
 	await _test_phase5_eight_ai_three_lap_race()
 	await _test_five_minute_stability()
 
@@ -1591,3 +1597,268 @@ func _test_phase8_ui_settings_and_audio() -> void:
 	_assert_true(car.global_position.distance_to(expected_safe) < 3.0, "Car stuck airborne should auto-reset to last safe pose")
 	area.queue_free()
 	await _step_frames(2)
+
+
+func _test_phase9_new_tracks() -> void:
+	await _test_single_new_track("res://tracks/frostbite_pass/frostbite_pass.tscn", "Frostbite Pass", true)
+	await _test_single_new_track("res://tracks/ember_docks/ember_docks.tscn", "Ember Docks", false)
+
+
+func _test_single_new_track(scene_path: String, label: String, is_frostbite: bool) -> void:
+	# 1. Full lap (60..90s), checkpoint skip check, jump for all 6 cars, shortcut, and track-specific mechanics
+	var track_scene: PackedScene = load(scene_path) as PackedScene
+	_assert_true(track_scene != null, "%s scene should load" % label)
+	var track: Node3D = track_scene.instantiate() as Node3D
+	track.set_meta("no_race", true)
+	root.add_child(track)
+	await _step_frames(4)
+
+	var car: Car = track.get_node("Car") as Car
+	car.use_player_input = false
+	track.switch_car(0)
+	track.reset_checkpoints()
+	await _step_frames(3)
+
+	var road_samples: Array[Transform3D] = track.get_road_samples()
+	var sc_samples: Array[Transform3D] = track.get_shortcut_samples()
+	var n: int = road_samples.size()
+	_assert_true(n > 100, "%s should have road_samples" % label)
+	_assert_true(sc_samples.size() > 10, "%s should have shortcut_samples" % label)
+
+	# Checkpoint-skip test: drive only through the last checkpoint without earlier ones
+	var rd: TrackRaceData = track.get_race_data()
+	_assert_true(rd != null and rd.checkpoint_positions.size() >= 7, "%s should provide TrackRaceData with >=7 checkpoints" % label)
+	var last_cp_pos: Vector3 = rd.checkpoint_positions[rd.checkpoint_positions.size() - 1]
+	car.global_transform = Transform3D(Basis.IDENTITY, last_cp_pos + Vector3.UP * 0.5)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+	await _step_frames(4)
+	_assert_true(track.get_passed_checkpoint_count() < rd.checkpoint_positions.size(), "%s checkpoint skip must not mark all checkpoints passed" % label)
+
+	# Full lap in Buggy
+	track.reset_checkpoints()
+	var start_xf: Transform3D = road_samples[0]
+	car.global_transform = Transform3D(start_xf.basis, start_xf.origin + Vector3.UP * 0.3)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+	await _step_frames(3)
+
+	var target_idx: int = 4
+	var visited_half: bool = false
+	var completed_lap: bool = false
+	var lap_time: float = 0.0
+	var stuck_frames: int = 0
+	var fail_reason: String = ""
+	for f: int in 6600:
+		var p: Vector3 = car.global_position
+		if p.y < -15.0:
+			fail_reason = "fell off at frame %d" % f
+			break
+		while true:
+			var dist_to_t: float = p.distance_to(road_samples[target_idx].origin)
+			if dist_to_t < 18.0:
+				var prev_idx: int = target_idx
+				target_idx = (target_idx + 1) % n
+				if target_idx > n / 2:
+					visited_half = true
+				if visited_half and prev_idx > n - 10 and target_idx < 10:
+					completed_lap = true
+					break
+			else:
+				break
+		if completed_lap:
+			lap_time = float(f) / 60.0
+			break
+		var aim_idx: int = (target_idx + 8) % n
+		var to_aim: Vector3 = road_samples[aim_idx].origin - p
+		to_aim.y = 0.0
+		var fwd: Vector3 = -car.global_basis.z
+		fwd.y = 0.0
+		var steer: float = 0.0
+		if to_aim.length_squared() > 0.01 and fwd.length_squared() > 0.01:
+			steer = clampf(fwd.normalized().signed_angle_to(to_aim.normalized(), Vector3.UP) * 2.4, -1.0, 1.0)
+		car.set_controls(1.0, 0.0, steer, false)
+		await physics_frame
+		if f > 120 and car.linear_velocity.length() < 1.2:
+			stuck_frames += 1
+			if stuck_frames > 180:
+				fail_reason = "stuck at frame %d pos=%s" % [f, str(p)]
+				break
+		else:
+			stuck_frames = 0
+
+	print("%s FULL LAP: completed=%s time=%.2fs cp=%d/%d" % [label, str(completed_lap), lap_time, track.get_passed_checkpoint_count(), track.checkpoint_positions.size()])
+	_assert_true(fail_reason == "", "%s full lap failed: %s" % [label, fail_reason])
+	_assert_true(completed_lap, "%s buggy did not complete full lap" % label)
+	_assert_true(track.get_passed_checkpoint_count() == track.checkpoint_positions.size(), "%s lap skipped checkpoints" % label)
+	_assert_true(lap_time >= 60.0 and lap_time <= 90.0, "%s buggy lap time (%.2fs) outside 60..90s" % [label, lap_time])
+
+	# 2. Jump test for all 6 cars
+	var gap_start: int = -1
+	var gap_end: int = -1
+	for i: int in n:
+		if track.road_is_gap[i]:
+			if gap_start == -1:
+				gap_start = i
+			gap_end = i
+	_assert_true(gap_start > 20 and gap_end > gap_start, "%s should have a jump gap in road_is_gap" % label)
+	var spawn_idx: int = (gap_start - 18 + n) % n
+	var jump_spawn: Transform3D = road_samples[spawn_idx]
+	var post_land_pos: Vector3 = road_samples[(gap_end + 8) % n].origin
+	var gap_mid_y: float = road_samples[gap_start].origin.y
+	for car_idx: int in 6:
+		track.switch_car(car_idx)
+		await _step_frames(2)
+		car.global_transform = Transform3D(jump_spawn.basis, jump_spawn.origin + Vector3.UP * 0.25)
+		car.linear_velocity = -jump_spawn.basis.z * 24.0
+		car.angular_velocity = Vector3.ZERO
+		car.reset_physics_interpolation()
+		var cleared: bool = false
+		var min_y_gap: float = 999.0
+		var j_idx: int = spawn_idx
+		for _f: int in 240:
+			var p: Vector3 = car.global_position
+			while j_idx != gap_end and p.distance_to(road_samples[j_idx].origin) < 16.0:
+				j_idx = (j_idx + 1) % n
+			var aim_j: Vector3 = road_samples[gap_start].origin if j_idx < gap_start else post_land_pos
+			var to_j: Vector3 = aim_j - p
+			to_j.y = 0.0
+			var fwd_j: Vector3 = -car.global_basis.z
+			fwd_j.y = 0.0
+			var steer_j: float = 0.0
+			if j_idx < gap_start and to_j.length_squared() > 0.01 and fwd_j.length_squared() > 0.01:
+				steer_j = clampf(fwd_j.normalized().signed_angle_to(to_j.normalized(), Vector3.UP) * 2.0, -1.0, 1.0)
+			car.set_controls(1.0, 0.0, steer_j, false)
+			await physics_frame
+			p = car.global_position
+			if p.distance_to(road_samples[gap_start].origin) < 16.0:
+				min_y_gap = minf(min_y_gap, p.y)
+			if p.distance_to(post_land_pos) < 20.0 and p.y >= post_land_pos.y - 2.0:
+				cleared = true
+				break
+		var cname: String = car.tuning.display_name if car.tuning != null else str(car_idx)
+		_assert_true(min_y_gap > gap_mid_y - 3.5, "%s %s dipped too low over jump gap (min_y=%.2f)" % [label, cname, min_y_gap])
+		_assert_true(cleared, "%s %s failed to clear jump gap" % [label, cname])
+
+	# 3. Shortcut test (time savings vs main road)
+	track.switch_car(0)
+	await _step_frames(2)
+	var sc_start: Vector3 = sc_samples[0].origin
+	var sc_end: Vector3 = sc_samples[sc_samples.size() - 1].origin
+	var sc_dir: Vector3 = sc_samples[mini(4, sc_samples.size() - 1)].origin - sc_start
+	sc_dir.y = 0.0
+	var sc_yaw: float = Vector3.FORWARD.signed_angle_to(sc_dir.normalized(), Vector3.UP)
+	car.global_transform = Transform3D(Basis(Vector3.UP, sc_yaw), sc_start + Vector3.UP * 0.25)
+	car.linear_velocity = sc_dir.normalized() * 28.0
+	car.angular_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+	var sc_time: float = 0.0
+	var sc_done: bool = false
+	var sc_i: int = 0
+	for f: int in 900:
+		var p: Vector3 = car.global_position
+		while sc_i < sc_samples.size() - 1 and p.distance_to(sc_samples[sc_i].origin) < 14.0:
+			sc_i += 1
+		var tgt: Vector3 = sc_samples[mini(sc_i + 4, sc_samples.size() - 1)].origin
+		var to_t: Vector3 = tgt - p
+		to_t.y = 0.0
+		var fwd: Vector3 = -car.global_basis.z
+		fwd.y = 0.0
+		var steer: float = clampf(fwd.normalized().signed_angle_to(to_t.normalized(), Vector3.UP) * 2.4, -1.0, 1.0)
+		car.set_controls(1.0, 0.0, steer, false)
+		await physics_frame
+		if car.global_position.distance_to(sc_end) < 14.0:
+			sc_time = float(f) / 60.0
+			sc_done = true
+			break
+	_assert_true(sc_done, "%s did not finish shortcut" % label)
+
+	var m_start_idx: int = rd.shortcut_fork_idx
+	var m_dir: Vector3 = road_samples[(m_start_idx + 4) % n].origin - road_samples[m_start_idx].origin
+	m_dir.y = 0.0
+	var m_yaw: float = Vector3.FORWARD.signed_angle_to(m_dir.normalized(), Vector3.UP)
+	car.global_transform = Transform3D(Basis(Vector3.UP, m_yaw), road_samples[m_start_idx].origin + Vector3.UP * 0.25)
+	car.linear_velocity = m_dir.normalized() * 28.0
+	car.angular_velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
+	var main_time: float = 0.0
+	var main_done: bool = false
+	var m_i: int = m_start_idx
+	for f: int in 1200:
+		var p: Vector3 = car.global_position
+		for off: int in 14:
+			var cand: int = (m_i + off) % n
+			if p.distance_to(road_samples[cand].origin) < 16.0:
+				m_i = cand
+		var tgt: Vector3 = road_samples[(m_i + 10) % n].origin
+		var to_t: Vector3 = tgt - p
+		to_t.y = 0.0
+		var fwd: Vector3 = -car.global_basis.z
+		fwd.y = 0.0
+		var steer: float = clampf(fwd.normalized().signed_angle_to(to_t.normalized(), Vector3.UP) * 2.4, -1.0, 1.0)
+		car.set_controls(1.0, 0.0, steer, false)
+		await physics_frame
+		if car.global_position.distance_to(sc_end) < 14.0 and f > 120:
+			main_time = float(f) / 60.0
+			main_done = true
+			break
+	_assert_true(main_done, "%s did not finish main road segment for shortcut comparison" % label)
+	var saved: float = main_time - sc_time
+	print("%s SHORTCUT: sc=%.2fs main=%.2fs saved=%.2fs" % [label, sc_time, main_time, saved])
+	_assert_true(saved >= 1.5, "%s shortcut should save >=1.5s (saved=%.2fs)" % [label, saved])
+
+	# 4. Track-specific mechanics: Frostbite ice grip vs Ember moving crates
+	if is_frostbite:
+		var ice_idx: int = int(floor(0.32 * float(n))) % n
+		var ice_xf: Transform3D = road_samples[ice_idx]
+		car.global_transform = Transform3D(ice_xf.basis, ice_xf.origin + Vector3.UP * 0.25)
+		car.linear_velocity = -ice_xf.basis.z * 10.0
+		car.reset_physics_interpolation()
+		var saw_ice: bool = false
+		for _f: int in 45:
+			car.set_controls(1.0, 0.0, 0.0, false)
+			await physics_frame
+			if car.is_on_ice():
+				saw_ice = true
+				break
+		_assert_true(saw_ice, "Frostbite Pass ice patch should trigger Car.is_on_ice()")
+	else:
+		var crates: Array = track._moving_crates
+		_assert_true(crates.size() >= 2, "Ember Docks should have moving cargo crates")
+		var c0_pos: Vector3 = (crates[0]["body"] as Node3D).position
+		await _step_frames(30)
+		var c0_pos2: Vector3 = (crates[0]["body"] as Node3D).position
+		_assert_true(c0_pos.distance_to(c0_pos2) > 0.1, "Ember Docks cargo crates should move over time")
+
+	track.queue_free()
+	await _step_frames(3)
+
+	# 5. 8-AI 1-lap race completion test
+	var race_track: Node3D = track_scene.instantiate() as Node3D
+	root.add_child(race_track)
+	await _step_frames(4)
+	var rm: RaceManager = race_track.get_node_or_null("RaceManager") as RaceManager
+	_assert_true(rm != null, "%s should instantiate RaceManager" % label)
+	rm.config = rm.config.duplicate()
+	rm.config.total_laps = 1
+	rm.skip_countdown = true
+	rm.restart_race()
+	var racers: Array[RacerState] = rm.get_racers()
+	racers[0].car.use_player_input = false
+	racers[0].ai.active = true
+	var all_finished: bool = false
+	for f: int in 9000:
+		await physics_frame
+		var done_count: int = 0
+		for r: RacerState in racers:
+			if r.finished:
+				done_count += 1
+		if done_count == racers.size():
+			all_finished = true
+			break
+	print("%s 8-AI 1-LAP: all_finished=%s" % [label, str(all_finished)])
+	_assert_true(all_finished, "%s 8-AI 1-lap race did not finish within 150s" % label)
+	race_track.queue_free()
+	await _step_frames(3)
