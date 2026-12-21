@@ -1565,3 +1565,29 @@ func _test_phase8_ui_settings_and_audio() -> void:
 	_assert_true(menu._track_panel.visible and not menu._car_panel.visible, "MainMenu should show Track Select")
 	menu.queue_free()
 	await _step_frames(2)
+
+	# 6. Landing dust contact position & airborne-stuck auto-reset
+	var area: Node3D = _spawn_area()
+	var car: Car = area.get_node("Car") as Car
+	await _step_frames(15)
+	var safe_pos: Vector3 = car.global_position
+	car.global_position = safe_pos + Vector3(0.0, 3.0, 0.0)
+	car.linear_velocity = Vector3(0.0, -9.0, 0.0)
+	car.reset_physics_interpolation()
+	await _step_frames(35)
+	var pool: EffectPool = EffectPool.get_or_create(car)
+	var dxz: float = Vector2(pool.last_landing_dust_pos.x - safe_pos.x, pool.last_landing_dust_pos.z - safe_pos.z).length()
+	_assert_true(dxz < 0.35 and absf(pool.last_landing_dust_pos.y - safe_pos.y) < 0.45, "Landing dust should spawn at car contact point, got offset %.2f" % dxz)
+
+	# Airborne stuck test: freeze Y velocity high above ground and verify auto-reset within 3s
+	var expected_safe: Vector3 = car._last_safe_transform.origin
+	car._boost_timer = 0.0
+	car._boost_speed_bonus = 0.0
+	car.global_position = expected_safe + Vector3(8.0, 12.0, 0.0)
+	car.gravity_scale = 0.0
+	car.linear_velocity = Vector3.ZERO
+	await _step_frames(165)
+	car.gravity_scale = 1.0
+	_assert_true(car.global_position.distance_to(expected_safe) < 3.0, "Car stuck airborne should auto-reset to last safe pose")
+	area.queue_free()
+	await _step_frames(2)

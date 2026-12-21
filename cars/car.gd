@@ -777,7 +777,6 @@ func _check_reset(delta: float) -> void:
 			_reset_upright_in_place()
 	else:
 		_flip_timer = 0.0
-	_air_stuck_timer = 0.0
 
 	if _grounded_count == 0 and linear_velocity.length() < 2.5:
 		_air_stuck_timer += delta
