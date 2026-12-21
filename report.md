@@ -202,3 +202,61 @@
    - Replaced Nib's `CylinderMesh` cone with a soft radial-falloff additive quad afterimage + speed streaks (no hard polygon edges), widened & feathered `LightTrailRibbonMesh` boost trails with warm orange tint, and boosted `LandingDust` (`28` particles, `1.9` quad, `0.6..1.8x` impact scale) verified in `screenshots/sheets/sheet_nib.png`, `screenshots/sheets/sheet_landing.png`, and `screenshots/fx_boost_driving.png`.
 4. **Tests**:
    - `godot --headless --path . --script res://tests/run_tests.gd`: **`SUMMARY: 693 tests run, 0 failures`** (exited `0`), including peak-clipping and duration checks across all 28 synthesized audio streams.
+
+# Phase 9 Update (Cleanup + Frostbite Pass & Ember Docks)
+
+1. **Cleanup Fixes (Separate Commits)**:
+   - **Real 3D Portraits & Car Badges (`tools/render_portraits.gd`, `ui/portraits/`, `ui/ui_theme.gd`)**: Replaced procedural rabbit-ear portraits and car badges with pre-rendered 3D snapshots of each driver and car model (`ui_driver_select_1080p.png`, `ui_car_select_1080p.png`).
+   - **Boost Vignette & Flame (`shaders/radial_vignette.gdshader`, `effects/car_fx.gd`)**: Fixed the dark navy bottom gradient in `fx_boost_driving.png` so the vignette is subtle and symmetric around all edges, and tuned the boost flame into a layered orange-white cone.
+   - **Floating Orange Car in `sheet_nib` (`effects/fx_sheets_runner.gd`, `cars/car.gd`, `tests/run_tests.gd`)**: Parked and froze unused AI racers (`i >= 2`) during `--fx-sheets` capture, added airborne-stuck auto-reset (`_air_stuck_timer` in `Car`), and added a regression test in `tests/run_tests.gd`.
+   - **Landing Dust Contact Spawn (`effects/car_fx.gd`, `effects/effect_pool.gd`, `tests/run_tests.gd`)**: Spawned `LandingDust` at the car wheel contact position (`last_landing_dust_pos`) with a position assertion test.
+   - **Desktop Pause Button (`race/race_hud.gd`)**: Confirmed `|| Pause` sits at top-center outside the ability panel on both desktop and touch layouts.
+
+2. **Shared Track Architecture (`tracks/shared/`)**:
+   - Extracted reusable modules shared by the new tracks and Meadow Loop item boxes: `track_road_builder.gd` (`TrackRoadBuilder`), `track_terrain_baker.gd` (`TrackTerrainBaker`), `track_scenery_utils.gd` (`TrackSceneryUtils`), and `track_water_builder.gd` (`TrackWaterBuilder`).
+   - Added `SurfaceType.ICE` (`surface_grip_mult = 0.28`, `surface_speed_mult = 1.04`, `is_on_ice()`) in `cars/car.gd` and `ToonShaderHelper.create_toon_material()` in `shaders/toon_shader_helper.gd`.
+
+3. **Two New Tracks (`tracks/frostbite_pass/`, `tracks/ember_docks/`)**:
+   - **Frostbite Pass (`tracks/frostbite_pass/`)**: Snowy mountain pass (`~2050 m`, >8 corners, hairpin, elevation, uphill tunnel with lamps, glossy `surface_ice` patches, falling snow `GPUParticles3D`, frozen lake, mountain lodge, pine/rock LOD MultiMesh chunks, baked chunked LOD terrain `baked_terrain.scn`, narrow mountain shortcut with boost pads, and jump over the frozen ravine). Buggy lap time: `65.18 s` (`8/8` checkpoints), shortcut saves `1.65 s`.
+   - **Ember Docks (`tracks/ember_docks/`)**: Night dockyard (`~2050 m`, >8 corners, hairpin, elevation, moonlight + street lamps + neon signs, glowing orange lava vents with `OmniLight3D`, moving `AnimatableBody3D` cargo crates, shipyard cranes, harbor jump over water, narrow pier-alley shortcut with boost pad, and baked chunked LOD terrain `baked_terrain.scn`). Buggy lap time: `65.45 s` (`8/8` checkpoints), shortcut saves `2.38 s`.
+   - **Track Select & Per-Track Music (`ui/main_menu.gd`, `ui/game_settings.gd`, `audio/audio_manager.gd`)**: Added 3-track select screen (`Meadow Loop`, `Frostbite Pass`, `Ember Docks`) with pre-rendered track preview images (`ui/portraits/track_*.png`), `last_track_index` persistence, and distinct synthesized `frostbite_music` and `ember_music` loops (`AudioManager.start_track_music()`).
+
+4. **Mobile Renderer Budgets (`tools/profile_tracks.gd`, 8 racers on screen, Intel UHD Graphics TGL GT2)**:
+   - **Frostbite Pass**:
+     | Preset | FPS | Draw Calls (Budget) | Triangles (Budget) | Texture Memory |
+     | --- | --- | --- | --- | --- |
+     | `Low` | 319 | 463 (<= 900) | 82,634 (<= 180k) | 75.7 MB |
+     | `Medium` | 259 | 813 (<= 1500) | 154,283 (<= 320k) | 80.1 MB |
+     | `High` | 232 | 818 (<= 2200) | 203,321 (<= 500k) | 98.3 MB |
+     | `Ultra` | 141 | 828 (<= 3200) | 533,967 (<= 800k) | 161.6 MB |
+   - **Ember Docks**:
+     | Preset | FPS | Draw Calls (Budget) | Triangles (Budget) | Texture Memory |
+     | --- | --- | --- | --- | --- |
+     | `Low` | 204 | 440 (<= 900) | 80,006 (<= 180k) | 75.7 MB |
+     | `Medium` | 221 | 793 (<= 1500) | 151,634 (<= 320k) | 80.1 MB |
+     | `High` | 182 | 795 (<= 2200) | 199,350 (<= 500k) | 98.3 MB |
+     | `Ultra` | 111 | 807 (<= 3200) | 531,390 (<= 800k) | 161.6 MB |
+
+5. **Tests (`godot --headless --path . --script res://tests/run_tests.gd`)**:
+   - Added `_test_phase9_new_tracks()` testing both `Frostbite Pass` and `Ember Docks` (full Buggy lap `60..90 s`, checkpoint-skip prevention, all 6 cars clearing the jump gap, shortcut time savings, ice grip on Frostbite Pass, moving cargo crates on Ember Docks, and 8-AI 1-lap race completion).
+   - Full suite output:
+     ```
+     MEADOW LOOP BUGGY LAP TIME: 71.33 s (CP 8/8)
+     MEADOW LOOP SHORTCUT: sc=8.08s main=10.32s saved=2.23s
+     Frostbite Pass FULL LAP: completed=true time=65.18s cp=8/8
+     Frostbite Pass SHORTCUT: sc=7.08s main=8.73s saved=1.65s
+     Frostbite Pass 8-AI 1-LAP: all_finished=true
+     Ember Docks FULL LAP: completed=true time=65.45s cp=8/8
+     Ember Docks SHORTCUT: sc=6.52s main=8.90s saved=2.38s
+     Ember Docks 8-AI 1-LAP: all_finished=true
+     SUMMARY: 756 tests run, 0 failures
+     ```
+     (exited `0`).
+
+6. **Screenshots Captured**:
+   - `screenshots/frostbite_start.png`, `screenshots/frostbite_driving.png`, `screenshots/frostbite_ice.png`, `screenshots/frostbite_tunnel.png`, `screenshots/frostbite_jump.png`, `screenshots/frostbite_overview.png`
+   - `screenshots/ember_start.png`, `screenshots/ember_driving.png`, `screenshots/ember_lava.png`, `screenshots/ember_crates.png`, `screenshots/ember_jump.png`, `screenshots/ember_overview.png`
+   - `screenshots/ui_track_select_1080p.png`, `screenshots/ui_driver_select_1080p.png`, `screenshots/sheets/sheet_nib.png`, `screenshots/sheets/sheet_landing.png`, `screenshots/fx_boost_driving.png`.
+
+7. **Known Gaps Requiring Physical Hardware**:
+   - Real Android GPU performance, touch feel, and Android export APK still require Godot `4.7.2.stable` export templates + physical Android hardware testing.
