@@ -1,0 +1,153 @@
+class_name TrackSceneryUtils
+extends RefCounted
+
+const CHUNK_SIZE: float = 64.0
+
+
+static func add_prop_multimesh_chunked(
+	parent: Node3D,
+	base_name: String,
+	mesh: Mesh,
+	lod_mesh: Mesh,
+	transforms: Array[Transform3D],
+	vis_range: float,
+	shadow_mode: int,
+	lod_dist: float = 76.0
+) -> void:
+	if transforms.is_empty():
+		return
+	var chunks: Dictionary = {}
+	for xf: Transform3D in transforms:
+		var cx: int = int(floor(xf.origin.x / CHUNK_SIZE))
+		var cz: int = int(floor(xf.origin.z / CHUNK_SIZE))
+		var key := Vector2i(cx, cz)
+		if not chunks.has(key):
+			chunks[key] = []
+		(chunks[key] as Array).append(xf)
+
+	for key: Vector2i in chunks:
+		var list: Array = chunks[key] as Array
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i: int in list.size():
+			mm.set_instance_transform(i, list[i] as Transform3D)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "%s_%d_%d" % [base_name, key.x, key.y]
+		mmi.multimesh = mm
+		mmi.cast_shadow = shadow_mode as GeometryInstance3D.ShadowCastingSetting
+		if lod_mesh != null:
+			mmi.visibility_range_begin = 0.0
+			mmi.visibility_range_end = lod_dist
+			mmi.visibility_range_end_margin = 4.0
+			var mm_lod := MultiMesh.new()
+			mm_lod.transform_format = MultiMesh.TRANSFORM_3D
+			mm_lod.mesh = lod_mesh
+			mm_lod.instance_count = list.size()
+			for i: int in list.size():
+				mm_lod.set_instance_transform(i, list[i] as Transform3D)
+			var mmi_lod := MultiMeshInstance3D.new()
+			mmi_lod.name = "%s_LOD_%d_%d" % [base_name, key.x, key.y]
+			mmi_lod.multimesh = mm_lod
+			mmi_lod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi_lod.visibility_range_begin = lod_dist
+			mmi_lod.visibility_range_begin_margin = 4.0
+			mmi_lod.visibility_range_end = vis_range
+			mmi_lod.visibility_range_end_margin = 10.0
+			mmi_lod.add_to_group("vis_range_props")
+			mmi_lod.set_meta("base_vis_range", vis_range)
+			parent.add_child(mmi_lod)
+		else:
+			mmi.visibility_range_end = vis_range
+			mmi.visibility_range_end_margin = 10.0
+			mmi.add_to_group("vis_range_props")
+			mmi.set_meta("base_vis_range", vis_range)
+		parent.add_child(mmi)
+
+
+static func add_box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, col: Color, with_collision: bool = true) -> MeshInstance3D:
+	var bm := BoxMesh.new()
+	bm.size = size
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = bm
+	mi.position = pos
+	mi.material_override = ToonShaderHelper.create_toon_material(col, 0.0, 0.5)
+	parent.add_child(mi)
+	if with_collision:
+		var body := StaticBody3D.new()
+		body.name = node_name + "Body"
+		body.position = pos
+		var bs := BoxShape3D.new()
+		bs.size = size
+		var cs := CollisionShape3D.new()
+		cs.shape = bs
+		body.add_child(cs)
+		parent.add_child(body)
+	return mi
+
+
+static func add_boost_pad(
+	parent: Node3D,
+	pad_name: String,
+	xf: Transform3D,
+	duration: float = 1.6,
+	bonus: float = 13.0,
+	color_a: Color = Color(0.15, 0.85, 1.0),
+	color_b: Color = Color(1.0, 0.92, 0.25)
+) -> MeshInstance3D:
+	var pad_root := Node3D.new()
+	pad_root.name = pad_name
+	pad_root.transform = xf
+	parent.add_child(pad_root)
+
+	var base := BoxMesh.new()
+	base.size = Vector3(4.8, 0.12, 7.2)
+	var base_mi := MeshInstance3D.new()
+	base_mi.mesh = base
+	base_mi.position = Vector3(0.0, 0.06, 0.0)
+	base_mi.material_override = ToonShaderHelper.create_toon_material(Color(0.14, 0.18, 0.24), 0.0, 0.4)
+	pad_root.add_child(base_mi)
+
+	var arrow_mi := MeshInstance3D.new()
+	arrow_mi.name = "ArrowStrip"
+	var am := BoxMesh.new()
+	am.size = Vector3(3.4, 0.06, 5.4)
+	arrow_mi.mesh = am
+	arrow_mi.position = Vector3(0.0, 0.13, 0.0)
+	var arrow_mat := StandardMaterial3D.new()
+	arrow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	arrow_mat.albedo_color = color_a
+	arrow_mat.emission_enabled = true
+	arrow_mat.emission = color_b
+	arrow_mat.emission_energy_multiplier = 2.0
+	arrow_mi.material_override = arrow_mat
+	pad_root.add_child(arrow_mi)
+
+	var area := Area3D.new()
+	area.name = pad_name + "Trigger"
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(5.0, 2.4, 7.4)
+	var cs := CollisionShape3D.new()
+	cs.shape = bs
+	area.add_child(cs)
+	area.body_entered.connect(func(body: Node3D) -> void:
+		if body is Car:
+			(body as Car).apply_boost(duration, bonus)
+	)
+	pad_root.add_child(area)
+	return arrow_mi
+
+
+static func add_start_arch(parent: Node3D, xf: Transform3D, pillar_col: Color = Color(0.86, 0.18, 0.16), banner_col: Color = Color(0.95, 0.95, 0.95)) -> void:
+	var arch := Node3D.new()
+	arch.name = "StartArch"
+	arch.transform = xf
+	parent.add_child(arch)
+	for sx: float in [-10.5, 10.5]:
+		add_box(arch, "ArchPillar", Vector3(sx, 4.0, 0.0), Vector3(1.1, 8.0, 1.1), pillar_col, true)
+	add_box(arch, "ArchBanner", Vector3(0.0, 7.6, 0.0), Vector3(22.2, 1.6, 1.2), banner_col, false)
+	for bx: int in range(-4, 5):
+		var c: Color = Color(0.10, 0.12, 0.16) if ((bx + 4) % 2 == 0) else pillar_col
+		add_box(arch, "ArchCheck_%d" % bx, Vector3(float(bx) * 2.1, 7.6, 0.62), Vector3(1.8, 1.1, 0.1), c, false)

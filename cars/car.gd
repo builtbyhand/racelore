@@ -5,7 +5,7 @@ signal was_reset
 signal car_contact(other_car: Car)
 signal hit_taken
 
-enum SurfaceType { ROAD, DIRT, GRASS, SAND }
+enum SurfaceType { ROAD, DIRT, GRASS, SAND, ICE }
 
 const OUTLINE_SHADER: Shader = preload("res://shaders/outline.gdshader")
 
@@ -310,7 +310,11 @@ func get_surface_type() -> int:
 
 
 func is_offroad() -> bool:
-	return _surface_type != SurfaceType.ROAD
+	return _surface_type != SurfaceType.ROAD and _surface_type != SurfaceType.ICE
+
+
+func is_on_ice() -> bool:
+	return _surface_type == SurfaceType.ICE
 
 
 func apply_hit_spin(duration: float) -> bool:
@@ -470,6 +474,7 @@ func _update_suspension(delta: float) -> void:
 	var dirt_hits: int = 0
 	var grass_hits: int = 0
 	var sand_hits: int = 0
+	var ice_hits: int = 0
 
 	for i: int in _wheel_rays.size():
 		var ray: RayCast3D = _wheel_rays[i]
@@ -488,6 +493,8 @@ func _update_suspension(delta: float) -> void:
 					grass_hits += 1
 				SurfaceType.DIRT:
 					dirt_hits += 1
+				SurfaceType.ICE:
+					ice_hits += 1
 				_:
 					road_hits += 1
 			var dist: float = ray.global_position.distance_to(hit_point)
@@ -511,7 +518,9 @@ func _update_suspension(delta: float) -> void:
 
 	if _grounded_count > 0:
 		_ground_normal = normal_sum.normalized()
-		if road_hits >= 2:
+		if ice_hits >= 2:
+			_surface_type = SurfaceType.ICE
+		elif road_hits >= 2:
 			_surface_type = SurfaceType.ROAD
 		elif sand_hits > 0:
 			_surface_type = SurfaceType.SAND
@@ -685,6 +694,10 @@ func _apply_drive_and_grip(delta: float) -> void:
 				surface_speed_mult = tuning.sand_speed_multiplier
 				surface_accel_mult = tuning.offroad_accel_multiplier
 				surface_grip_mult = tuning.offroad_grip_multiplier
+	if _surface_type == SurfaceType.ICE:
+		surface_speed_mult = 1.04
+		surface_accel_mult = 0.85
+		surface_grip_mult = 0.28
 
 	var current_max_speed: float = tuning.max_speed * surface_speed_mult + _boost_speed_bonus
 	var accel_mult: float = (tuning.boost_acceleration_multiplier if is_boosting() else 1.0) * surface_accel_mult
@@ -873,6 +886,8 @@ func _classify_surface(collider: Object, hit_point: Vector3) -> SurfaceType:
 		return SurfaceType.ROAD
 	if collider is Node:
 		var n: Node = collider as Node
+		if n.is_in_group("surface_ice"):
+			return SurfaceType.ICE
 		if n.is_in_group("surface_sand"):
 			return SurfaceType.SAND
 		if n.is_in_group("surface_grass"):
