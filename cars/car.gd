@@ -58,6 +58,7 @@ var _drift_level: int = 0
 var _boost_timer: float = 0.0
 var _boost_speed_bonus: float = 0.0
 var _flip_timer: float = 0.0
+var _air_stuck_timer: float = 0.0
 var _last_safe_transform: Transform3D
 
 var _air_time: float = 0.0
@@ -776,6 +777,14 @@ func _check_reset(delta: float) -> void:
 			_reset_upright_in_place()
 	else:
 		_flip_timer = 0.0
+	_air_stuck_timer = 0.0
+
+	if _grounded_count == 0 and linear_velocity.length() < 2.5:
+		_air_stuck_timer += delta
+		if _air_stuck_timer >= 2.5:
+			_reset_to_safe_transform()
+	else:
+		_air_stuck_timer = 0.0
 
 
 func _reset_to_safe_transform() -> void:
@@ -785,6 +794,7 @@ func _reset_to_safe_transform() -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	_flip_timer = 0.0
+	_air_stuck_timer = 0.0
 	_cancel_drift()
 	reset_physics_interpolation()
 	was_reset.emit()
@@ -804,6 +814,7 @@ func _reset_upright_in_place() -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	_flip_timer = 0.0
+	_air_stuck_timer = 0.0
 	_cancel_drift()
 	reset_physics_interpolation()
 	was_reset.emit()

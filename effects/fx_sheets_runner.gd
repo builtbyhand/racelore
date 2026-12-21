@@ -157,10 +157,22 @@ static func run(track: Node3D, race_manager: RaceManager, cam: ChaseCamera) -> v
 
 
 static func _clear_all_effects(track: Node3D, racers: Array[RacerState]) -> void:
-	for rs: RacerState in racers:
+	for i: int in racers.size():
+		var rs: RacerState = racers[i]
 		var c: Car = rs.car
 		if c == null or not is_instance_valid(c):
 			continue
+		if i >= 2:
+			if rs.ai != null:
+				rs.ai.active = false
+			c.freeze = true
+			c.visible = false
+			c.global_position = Vector3(-280.0, 2.02, 240.0)
+			c.linear_velocity = Vector3.ZERO
+			c.angular_velocity = Vector3.ZERO
+		else:
+			c.freeze = false
+			c.visible = true
 		c.set_controls(0.0, 0.0, 0.0, false)
 		c._boost_timer = 0.0
 		c._boost_speed_bonus = 0.0
