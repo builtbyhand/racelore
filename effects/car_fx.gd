@@ -332,7 +332,7 @@ func _physics_process(delta: float) -> void:
 			var pool: EffectPool = EffectPool.get_or_create(car)
 			if pool != null:
 				var impact: float = clampf(absf(_prev_vy) / 8.0, 0.55, 1.45)
-				pool.play_landing_dust(car.global_position + Vector3.UP * 0.15, impact)
+				pool.play_landing_dust(car.global_position + Vector3.UP * 0.08, impact)
 		if car.use_player_input:
 			_add_cam_trauma(0.32)
 			var am: AudioManager = AudioManager.get_or_create(car)

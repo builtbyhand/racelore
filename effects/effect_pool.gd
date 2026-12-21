@@ -76,6 +76,7 @@ var _trail_dirty: bool = false
 
 var pool_reuses: int = 0
 var pool_allocations: int = 0
+var last_landing_dust_pos: Vector3 = Vector3.ZERO
 
 
 static func get_or_create(anchor: Node) -> EffectPool:
@@ -264,6 +265,7 @@ func play_landing_dust(world_pos: Vector3, impact_scale: float = 1.0) -> void:
 	p.scale = Vector3.ONE * imp
 	p.amount_ratio = clampf(QualityManager.get_particle_scale() * clampf(imp * 0.85, 0.4, 1.0), 0.35, 1.0)
 	p.global_position = world_pos
+	last_landing_dust_pos = world_pos
 	p.visible = true
 	p.restart()
 	p.emitting = true
@@ -441,11 +443,11 @@ func _init_dust_pool() -> void:
 
 	var proc := ParticleProcessMaterial.new()
 	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	proc.emission_sphere_radius = 0.95
-	proc.direction = Vector3(0.0, 0.42, 0.0)
+	proc.emission_sphere_radius = 0.55
+	proc.direction = Vector3(0.0, 0.30, 0.0)
 	proc.spread = 88.0
-	proc.initial_velocity_min = 7.5
-	proc.initial_velocity_max = 13.0
+	proc.initial_velocity_min = 4.5
+	proc.initial_velocity_max = 8.5
 	proc.gravity = Vector3(0.0, -3.5, 0.0)
 	proc.turbulence_enabled = true
 	proc.turbulence_noise_strength = 1.4
