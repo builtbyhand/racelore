@@ -440,6 +440,10 @@ func _place_car_at_start() -> void:
 		cam.snap_to_target()
 
 
+func get_race_data() -> TrackRaceData:
+	return get_track_data()
+
+
 func get_track_data() -> TrackRaceData:
 	return TrackRoadBuilder.build_track_race_data(road_samples, shortcut_samples, checkpoint_positions, Vector3(255.0, 5.0, 207.0), 34.0)
 

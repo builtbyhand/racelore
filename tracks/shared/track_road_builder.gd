@@ -216,35 +216,50 @@ static func build_checkpoints(
 		parent.add_child(area)
 
 
+static func _find_closest_sample(road_samples: Array[Transform3D], pos: Vector3) -> int:
+	var best_idx: int = 0
+	var best_d2: float = 1e18
+	for i: int in road_samples.size():
+		var d2: float = road_samples[i].origin.distance_squared_to(pos)
+		if d2 < best_d2:
+			best_d2 = d2
+			best_idx = i
+	return best_idx
+
+
 static func build_track_race_data(
 	road_samples: Array[Transform3D],
 	shortcut_samples: Array[Transform3D],
-	checkpoint_positions: Array[Vector3],
-	jump_zone_center: Vector3,
-	jump_zone_radius: float
+	_checkpoint_positions: Array[Vector3],
+	_jump_zone_center: Vector3,
+	_jump_zone_radius: float
 ) -> TrackRaceData:
 	var data := TrackRaceData.new()
 	data.road_samples = road_samples
 	data.shortcut_samples = shortcut_samples
-	data.checkpoint_positions = checkpoint_positions
-	if not road_samples.is_empty():
-		var start_xf: Transform3D = road_samples[0]
-		data.start_line_pos = start_xf.origin
-		data.start_line_forward = (-start_xf.basis.z).normalized()
-		var n: int = road_samples.size()
+	var n: int = road_samples.size()
+	if n > 0:
+		data.track_length = float(n) * SAMPLE_STEP
+		data.start_line_transform = road_samples[0]
+		data.start_sample_idx = 0
 		for slot: int in 8:
-			var row: int = 7 - slot
-			var back_dist: float = 5.0 + float(row) * 5.2
+			var row: int = slot / 2
+			var col: int = slot % 2
+			var back_dist: float = 8.0 + float(row) * 9.0
 			var sample_steps: int = int(round(back_dist / SAMPLE_STEP))
 			var s_idx: int = (n - (sample_steps % n)) % n
 			var sxf: Transform3D = road_samples[s_idx]
-			var lateral: float = -3.0 if (slot % 2 == 0) else 3.0
+			var lateral: float = -3.8 if (col == 0) else 3.8
 			var g_pos: Vector3 = sxf.origin + sxf.basis.x * lateral + Vector3.UP * 0.45
 			data.grid_transforms.append(Transform3D(sxf.basis, g_pos))
-	data.jump_zone_center = jump_zone_center
-	data.jump_zone_radius = jump_zone_radius
-	if not shortcut_samples.is_empty():
-		data.shortcut_entry_pos = shortcut_samples[0].origin
+		var cp_count: int = 7
+		for k: int in range(1, cp_count + 1):
+			var frac: float = float(k) / float(cp_count + 1)
+			var sample_idx: int = int(floor(frac * float(n))) % n
+			data.checkpoint_positions.append(road_samples[sample_idx].origin)
+	if shortcut_samples.size() > 0 and n > 0:
+		data.shortcut_fork_idx = _find_closest_sample(road_samples, shortcut_samples[0].origin)
+		data.shortcut_merge_idx = _find_closest_sample(road_samples, shortcut_samples[shortcut_samples.size() - 1].origin)
 	return data
 
 
