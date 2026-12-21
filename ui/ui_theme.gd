@@ -52,83 +52,32 @@ static func make_label(text_str: String, font_sz: int = 22, col: Color = Color.W
 	return lbl
 
 
-static func make_driver_portrait(driver_id: String) -> ImageTexture:
-	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var bg := Color(0.92, 0.44, 0.14)
-	var accent := Color(0.22, 0.66, 0.95)
-	var ear := Color(0.95, 0.92, 0.85)
-	match driver_id:
-		"brom":
-			bg = Color(0.42, 0.28, 0.18)
-			accent = Color(0.90, 0.86, 0.72)
-			ear = Color(0.85, 0.78, 0.62)
-		"pip":
-			bg = Color(0.22, 0.74, 0.30)
-			accent = Color(0.85, 0.96, 0.55)
-			ear = Color(0.28, 0.82, 0.36)
-		"zuzu":
-			bg = Color(0.46, 0.32, 0.78)
-			accent = Color(0.96, 0.82, 0.30)
-			ear = Color(0.80, 0.70, 0.98)
-		"rook":
-			bg = Color(0.20, 0.24, 0.36)
-			accent = Color(0.94, 0.78, 0.28)
-			ear = Color(0.32, 0.38, 0.54)
-		"tansy":
-			bg = Color(0.68, 0.42, 0.26)
-			accent = Color(0.95, 0.95, 0.95)
-			ear = Color(0.88, 0.24, 0.24)
-	for y: int in 48:
-		for x: int in 48:
-			var dx: float = (float(x) - 23.5) / 18.0
-			var dy: float = (float(y) - 25.5) / 17.0
-			var r: float = sqrt(dx * dx + dy * dy)
-			if r <= 1.0:
-				var col := bg if r < 0.86 else Color(0.08, 0.10, 0.14)
-				img.set_pixel(x, y, col)
-			if y < 18 and ((x > 10 and x < 18) or (x > 30 and x < 38)):
-				if absf(float(x) - 14.0) + float(y) * 0.4 < 9.0 or absf(float(x) - 34.0) + float(y) * 0.4 < 9.0:
-					img.set_pixel(x, y, ear)
-			if y >= 18 and y <= 24 and ((x >= 15 and x <= 19) or (x >= 29 and x <= 33)):
-				img.set_pixel(x, y, Color.WHITE if (x + y) % 2 == 0 or y != 21 else Color.BLACK)
-			if y >= 28 and y <= 35 and x >= 17 and x <= 31:
-				img.set_pixel(x, y, accent)
-	return ImageTexture.create_from_image(img)
+static func make_driver_portrait(driver_id: String) -> Texture2D:
+	var path := "res://ui/portraits/driver_%s.png" % driver_id
+	if ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex != null:
+			return tex
+	var abs_path := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.load_from_file(abs_path)
+		if img != null:
+			return ImageTexture.create_from_image(img)
+	return null
 
 
-static func make_car_badge(car_id: String) -> ImageTexture:
-	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var body := Color(0.96, 0.36, 0.12)
-	var trim := Color(0.98, 0.90, 0.35)
-	match car_id:
-		"teapot":
-			body = Color(0.95, 0.96, 0.98)
-			trim = Color(0.24, 0.56, 0.92)
-		"sardine":
-			body = Color(0.32, 0.72, 0.92)
-			trim = Color(0.95, 0.98, 1.0)
-		"loaf":
-			body = Color(0.84, 0.58, 0.28)
-			trim = Color(0.45, 0.24, 0.10)
-		"comet":
-			body = Color(0.18, 0.26, 0.76)
-			trim = Color(0.98, 0.84, 0.16)
-		"beetle":
-			body = Color(0.16, 0.64, 0.32)
-			trim = Color(0.95, 0.78, 0.18)
-	for y: int in range(16, 34):
-		for x: int in range(6, 42):
-			var edge: bool = (y == 16 or y == 33 or x == 6 or x == 41)
-			var col: Color = Color(0.08, 0.10, 0.14) if edge else (trim if y < 22 else body)
-			img.set_pixel(x, y, col)
-	for wy: int in range(30, 40):
-		for wx: int in [13, 34]:
-			for ox: int in range(-4, 5):
-				if ox * ox + (wy - 35) * (wy - 35) <= 20:
-					img.set_pixel(wx + ox, wy, Color(0.12, 0.14, 0.18))
-	return ImageTexture.create_from_image(img)
+static func make_car_badge(car_id: String) -> Texture2D:
+	var path := "res://ui/portraits/car_%s.png" % car_id
+	if ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex != null:
+			return tex
+	var abs_path := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.load_from_file(abs_path)
+		if img != null:
+			return ImageTexture.create_from_image(img)
+	return null
 
 
 static func make_item_icon(item_id: String) -> ImageTexture:
