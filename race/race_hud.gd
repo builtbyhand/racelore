@@ -212,7 +212,7 @@ func _build_ui() -> void:
 	move_child(_touch_controls, 0)
 
 	_vignette_rect = ColorRect.new()
-	_vignette_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_vignette_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vignette_mat = ShaderMaterial.new()
 	_vignette_mat.shader = RADIAL_VIGNETTE_SHADER

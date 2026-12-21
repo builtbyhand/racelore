@@ -197,15 +197,14 @@ func _build_particles() -> void:
 	_flame_cone.visible = false
 	add_child(_flame_cone)
 
-	var soft_mat := StandardMaterial3D.new()
-	soft_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	soft_mat.albedo_color = Color(1.0, 0.36, 0.06, 0.34)
-	soft_mat.emission_enabled = true
-	soft_mat.emission = Color(1.0, 0.42, 0.08)
-	soft_mat.emission_energy_multiplier = 2.0
-	soft_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	soft_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	soft_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var soft_mat := ShaderMaterial.new()
+	soft_mat.shader = BOOST_FLAME_SHADER
+	soft_mat.set_shader_parameter("noise_tex", FIRE_NOISE_TEX)
+	soft_mat.set_shader_parameter("core_color", Color(1.0, 0.94, 0.65, 1.0))
+	soft_mat.set_shader_parameter("mid_color", Color(1.0, 0.60, 0.10, 1.0))
+	soft_mat.set_shader_parameter("outer_color", Color(1.0, 0.28, 0.02, 1.0))
+	soft_mat.set_shader_parameter("scroll_speed", 5.8)
+	soft_mat.set_shader_parameter("hdr_energy", 2.4)
 	var soft_mesh := CylinderMesh.new()
 	soft_mesh.top_radius = 0.04
 	soft_mesh.bottom_radius = 0.48
@@ -245,7 +244,7 @@ func _build_particles() -> void:
 	_flame_core.visible = false
 	add_child(_flame_core)
 
-	var fp_mat := _make_hdr_spark_mat(SPARK_TEX, Color(0.32, 0.88, 1.0), 2.8)
+	var fp_mat := _make_hdr_spark_mat(SPARK_TEX, Color(1.0, 0.72, 0.18), 2.8)
 	fp_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	var fp_mesh := QuadMesh.new()
 	fp_mesh.size = Vector2(0.55, 0.55)
