@@ -25,6 +25,14 @@ static func make_vertex_color_toon_material(outline_material: ShaderMaterial = n
 	return toon
 
 
+static func create_toon_material(col: Color, _spec: float = 0.0, _rim: float = 0.5) -> ShaderMaterial:
+	var toon: ShaderMaterial = ShaderMaterial.new()
+	toon.shader = TOON_SHADER
+	toon.set_shader_parameter("albedo_color", col)
+	toon.set_shader_parameter("specular_strength", _spec)
+	return toon
+
+
 static func apply_toon_shaders(root_node: Node, outline_material: ShaderMaterial) -> void:
 	if DisplayServer.get_name() == "headless":
 		return

@@ -159,8 +159,9 @@ func _build_chunk_mesh(x0: int, z0: int, x1: int, z1: int, step: int, heights: P
 			gx = gx_next
 		gz = gz_next
 	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = mat
+	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi

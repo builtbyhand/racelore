@@ -48,6 +48,8 @@ func _build_all_bank_streams() -> void:
 	_register("gravel_loop", _synth_gravel_loop())
 	_register("menu_music", _synth_menu_music_loop())
 	_register("race_music", _synth_race_music_loop())
+	_register("frostbite_music", _synth_frostbite_music_loop())
+	_register("ember_music", _synth_ember_music_loop())
 
 	_register("boost", _synth_boost_sfx())
 	_register("hit", _synth_hit_sfx())
@@ -144,11 +146,20 @@ func start_menu_music() -> void:
 
 
 func start_race_music() -> void:
+	start_track_music("meadow")
+
+
+func start_track_music(track_id: String) -> void:
 	if _music_player == null:
 		return
-	if _current_music_mode != "race":
-		_current_music_mode = "race"
-		_music_player.stream = _named_streams["race_music"] as AudioStreamWAV
+	var key: String = "race_music"
+	if track_id == "frostbite":
+		key = "frostbite_music"
+	elif track_id == "ember":
+		key = "ember_music"
+	if _current_music_mode != key:
+		_current_music_mode = key
+		_music_player.stream = _named_streams[key] as AudioStreamWAV
 		_music_player.volume_db = -11.5
 		_music_player.play()
 	elif not _music_player.playing:
@@ -659,6 +670,62 @@ func _synth_race_music_loop() -> AudioStreamWAV:
 	bass.append_array(bass_a)
 	bass.append_array(bass_b)
 	return _synth_groove(mel, bass, step_s, true, 0.42, true)
+
+
+func _synth_frostbite_music_loop() -> AudioStreamWAV:
+	# 16-beat two-part crisp winter melody in A minor / C major
+	var step_s: float = 0.21
+	var part_a: Array[float] = [
+		440.00, 523.25, 659.25, 523.25, 493.88, 587.33, 659.25, 493.88,
+		440.00, 523.25, 659.25, 783.99, 659.25, 523.25, 493.88, 0.0,
+	]
+	var part_b: Array[float] = [
+		659.25, 783.99, 880.00, 783.99, 659.25, 587.33, 523.25, 587.33,
+		659.25, 587.33, 523.25, 493.88, 440.00, 392.00, 440.00, 0.0,
+	]
+	var bass_a: Array[float] = [
+		110.00, 110.00, 164.81, 110.00, 123.47, 123.47, 164.81, 123.47,
+		130.81, 130.81, 196.00, 130.81, 123.47, 164.81, 110.00, 164.81,
+	]
+	var bass_b: Array[float] = [
+		174.61, 174.61, 220.00, 174.61, 146.83, 146.83, 196.00, 146.83,
+		164.81, 164.81, 196.00, 164.81, 110.00, 110.00, 164.81, 110.00,
+	]
+	var mel: Array[float] = []
+	mel.append_array(part_a)
+	mel.append_array(part_b)
+	var bass: Array[float] = []
+	bass.append_array(bass_a)
+	bass.append_array(bass_b)
+	return _synth_groove(mel, bass, step_s, true, 0.40, true)
+
+
+func _synth_ember_music_loop() -> AudioStreamWAV:
+	# 16-beat two-part driving industrial night groove in E minor
+	var step_s: float = 0.18
+	var part_a: Array[float] = [
+		329.63, 0.0, 392.00, 329.63, 440.00, 0.0, 493.88, 392.00,
+		329.63, 293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 0.0,
+	]
+	var part_b: Array[float] = [
+		493.88, 0.0, 587.33, 493.88, 659.25, 0.0, 587.33, 493.88,
+		440.00, 493.88, 523.25, 493.88, 392.00, 329.63, 293.66, 0.0,
+	]
+	var bass_a: Array[float] = [
+		82.41, 82.41, 123.47, 82.41, 98.00, 98.00, 146.83, 98.00,
+		110.00, 110.00, 146.83, 110.00, 98.00, 123.47, 82.41, 123.47,
+	]
+	var bass_b: Array[float] = [
+		123.47, 123.47, 164.81, 123.47, 110.00, 110.00, 146.83, 110.00,
+		98.00, 98.00, 123.47, 98.00, 82.41, 82.41, 123.47, 82.41,
+	]
+	var mel: Array[float] = []
+	mel.append_array(part_a)
+	mel.append_array(part_b)
+	var bass: Array[float] = []
+	bass.append_array(bass_a)
+	bass.append_array(bass_b)
+	return _synth_groove(mel, bass, step_s, true, 0.44, true)
 
 
 func _synth_groove(mel: Array[float], bass: Array[float], step_s: float, loop: bool, amp: float, energetic_drums: bool) -> AudioStreamWAV:
