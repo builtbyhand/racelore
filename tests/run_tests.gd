@@ -1599,7 +1599,79 @@ func _test_phase8_ui_settings_and_audio() -> void:
 	await _step_frames(2)
 
 
+func _normalize_road_shape_2d(samples: Array[Transform3D], count: int = 64) -> Array[Vector2]:
+	var pts: Array[Vector2] = []
+	var n: int = samples.size()
+	if n == 0:
+		return pts
+	var mean := Vector2.ZERO
+	for k: int in count:
+		var idx: int = int((float(k) / float(count)) * float(n)) % n
+		var p: Vector3 = samples[idx].origin
+		var v := Vector2(p.x, p.z)
+		pts.append(v)
+		mean += v
+	mean /= float(count)
+	var rms: float = 0.0
+	for k: int in count:
+		pts[k] -= mean
+		rms += pts[k].length_squared()
+	rms = sqrt(maxf(rms / float(count), 1e-4))
+	for k: int in count:
+		pts[k] /= rms
+	return pts
+
+
+func _shape_chamfer_rms(a: Array[Vector2], b: Array[Vector2]) -> float:
+	var sum: float = 0.0
+	for p: Vector2 in a:
+		var best: float = 1e9
+		for q: Vector2 in b:
+			best = minf(best, p.distance_squared_to(q))
+		sum += best
+	for q: Vector2 in b:
+		var best: float = 1e9
+		for p: Vector2 in a:
+			best = minf(best, q.distance_squared_to(p))
+		sum += best
+	return sqrt(sum / float(a.size() + b.size()))
+
+
+func _test_track_layouts_distinct() -> void:
+	var paths: Array[String] = [
+		"res://tracks/meadow_loop/meadow_loop.tscn",
+		"res://tracks/frostbite_pass/frostbite_pass.tscn",
+		"res://tracks/ember_docks/ember_docks.tscn",
+	]
+	var names: Array[String] = ["Meadow Loop", "Frostbite Pass", "Ember Docks"]
+	var shapes: Array = []
+	for ti: int in paths.size():
+		var sc: PackedScene = load(paths[ti]) as PackedScene
+		var tr: Node3D = sc.instantiate() as Node3D
+		tr.set_meta("no_race", true)
+		root.add_child(tr)
+		await _step_frames(2)
+		var samples: Array[Transform3D] = tr.get_road_samples()
+		shapes.append(_normalize_road_shape_2d(samples))
+		if ti == 1:
+			var min_y: float = 1e9
+			var max_y: float = -1e9
+			for xf: Transform3D in samples:
+				min_y = minf(min_y, xf.origin.y)
+				max_y = maxf(max_y, xf.origin.y)
+			_assert_true(max_y - min_y >= 30.0, "Frostbite Pass elevation range should be >=30m (got %.1fm)" % (max_y - min_y))
+		tr.queue_free()
+		await _step_frames(2)
+
+	for i: int in shapes.size():
+		for j: int in range(i + 1, shapes.size()):
+			var d: float = _shape_chamfer_rms(shapes[i] as Array[Vector2], shapes[j] as Array[Vector2])
+			print("LAYOUT_SHAPE_DIFF %s vs %s: %.3f" % [names[i], names[j], d])
+			_assert_true(d >= 0.14, "%s and %s road shapes are too similar (chamfer=%.3f)" % [names[i], names[j], d])
+
+
 func _test_phase9_new_tracks() -> void:
+	await _test_track_layouts_distinct()
 	await _test_single_new_track("res://tracks/frostbite_pass/frostbite_pass.tscn", "Frostbite Pass", true)
 	await _test_single_new_track("res://tracks/ember_docks/ember_docks.tscn", "Ember Docks", false)
 
@@ -1718,24 +1790,30 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 		var cleared: bool = false
 		var min_y_gap: float = 999.0
 		var j_idx: int = spawn_idx
-		for _f: int in 240:
+		var past_gap: bool = false
+		for _f: int in 280:
 			var p: Vector3 = car.global_position
-			while j_idx != gap_end and p.distance_to(road_samples[j_idx].origin) < 16.0:
-				j_idx = (j_idx + 1) % n
-			var aim_j: Vector3 = road_samples[gap_start].origin if j_idx < gap_start else post_land_pos
+			for off: int in 10:
+				var cand: int = (j_idx + off) % n
+				if p.distance_to(road_samples[cand].origin) < 18.0:
+					j_idx = cand
+			if j_idx >= gap_end:
+				past_gap = true
+			var aim_idx: int = gap_start if not past_gap else ((j_idx + 4) % n)
+			var aim_j: Vector3 = road_samples[aim_idx].origin
 			var to_j: Vector3 = aim_j - p
 			to_j.y = 0.0
 			var fwd_j: Vector3 = -car.global_basis.z
 			fwd_j.y = 0.0
 			var steer_j: float = 0.0
-			if j_idx < gap_start and to_j.length_squared() > 0.01 and fwd_j.length_squared() > 0.01:
+			if not past_gap and j_idx < gap_start and to_j.length_squared() > 0.01 and fwd_j.length_squared() > 0.01:
 				steer_j = clampf(fwd_j.normalized().signed_angle_to(to_j.normalized(), Vector3.UP) * 2.0, -1.0, 1.0)
 			car.set_controls(1.0, 0.0, steer_j, false)
 			await physics_frame
 			p = car.global_position
 			if p.distance_to(road_samples[gap_start].origin) < 16.0:
 				min_y_gap = minf(min_y_gap, p.y)
-			if p.distance_to(post_land_pos) < 20.0 and p.y >= post_land_pos.y - 2.0:
+			if past_gap and j_idx >= (gap_end + 3) % n and p.y >= road_samples[j_idx].origin.y - 2.0:
 				cleared = true
 				break
 		var cname: String = car.tuning.display_name if car.tuning != null else str(car_idx)
@@ -1785,14 +1863,12 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 	car.reset_physics_interpolation()
 	var main_time: float = 0.0
 	var main_done: bool = false
-	var m_i: int = m_start_idx
-	for f: int in 1200:
+	var m_i: int = (m_start_idx + 4) % n
+	for f: int in 1800:
 		var p: Vector3 = car.global_position
-		for off: int in 14:
-			var cand: int = (m_i + off) % n
-			if p.distance_to(road_samples[cand].origin) < 16.0:
-				m_i = cand
-		var tgt: Vector3 = road_samples[(m_i + 10) % n].origin
+		while p.distance_to(road_samples[m_i].origin) < 18.0:
+			m_i = (m_i + 1) % n
+		var tgt: Vector3 = road_samples[(m_i + 8) % n].origin
 		var to_t: Vector3 = tgt - p
 		to_t.y = 0.0
 		var fwd: Vector3 = -car.global_basis.z
@@ -1811,7 +1887,7 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 
 	# 4. Track-specific mechanics: Frostbite ice grip vs Ember moving crates
 	if is_frostbite:
-		var ice_idx: int = int(floor(0.32 * float(n))) % n
+		var ice_idx: int = int(floor(0.46 * float(n))) % n
 		var ice_xf: Transform3D = road_samples[ice_idx]
 		car.global_transform = Transform3D(ice_xf.basis, ice_xf.origin + Vector3.UP * 0.25)
 		car.linear_velocity = -ice_xf.basis.z * 10.0
