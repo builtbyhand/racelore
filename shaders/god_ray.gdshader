@@ -14,11 +14,13 @@ void vertex() {
 
 void fragment() {
 	float n = texture(ray_tex, UV).r;
+	float edge_u = smoothstep(0.0, 0.30, UV.x) * smoothstep(1.0, 0.70, UV.x);
+	float edge_v = smoothstep(0.0, 0.22, UV.y) * smoothstep(1.0, 0.72, UV.y);
 	float pulse = 0.85 + 0.15 * sin(TIME * 1.4 + UV.x * 6.0);
 	float ndotv = abs(dot(NORMAL, VIEW));
 	float angle_fade = smoothstep(0.08, 0.55, ndotv);
 	float dist_fade = smoothstep(4.0, 18.0, v_cam_dist) * (1.0 - smoothstep(110.0, 180.0, v_cam_dist));
-	float a = n * intensity * pulse * angle_fade * dist_fade;
+	float a = n * edge_u * edge_v * intensity * pulse * angle_fade * dist_fade;
 	ALBEDO = ray_color.rgb * a;
 	ALPHA = clamp(a, 0.0, 1.0);
 }
