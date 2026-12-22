@@ -260,3 +260,40 @@
 
 7. **Known Gaps Requiring Physical Hardware**:
    - Real Android GPU performance, touch feel, and Android export APK still require Godot `4.7.2.stable` export templates + physical Android hardware testing.
+
+# Phase 9 Review Fixes
+
+1. **Shared Track Architecture (`tracks/shared/base_track.gd`, `tracks/shared/track_layout_data.gd`)**:
+   - Extracted `BaseTrack` (`tracks/shared/base_track.gd`) handling car/driver loading, `RaceManager` & `PauseMenu` wiring, per-track `AudioManager` music, input, `switch_car`/`switch_driver`, checkpoint/sample getters, preview camera/shot runner, and `--profile-mobile`.
+   - Ported `MeadowLoop`, `FrostbitePass`, and `EmberDocks` to extend `BaseTrack`, and moved Frostbite Pass and Ember Docks road/shortcut/checkpoint/boost/item-box definitions into `TrackLayoutData` resources (`tracks/frostbite_pass/frostbite_pass_layout.tres`, `tracks/ember_docks/ember_docks_layout.tres`).
+2. **Distinct Redesigned Layouts & Dissimilarity Test**:
+   - **Frostbite Pass**: Mountain switchback climb (`2 m` -> `33 m`, `>= 30 m` real elevation), rounded rock-mountain tunnel, icy alpine plateau, and ravine jump (`65.93 s` Buggy lap, `8/8` checkpoints, `18.97 s` shortcut savings).
+   - **Ember Docks**: Harbor waterfront straight, pier jump over water, container yard hairpin, and warehouse zigzag (`63.80 s` Buggy lap, `8/8` checkpoints, `4.47 s` shortcut savings).
+   - Normalized 2D road-shape Chamfer RMS test (`_test_track_layouts_distinct()`):
+     - `Meadow Loop vs Frostbite Pass: 0.184`
+     - `Meadow Loop vs Ember Docks: 0.192`
+     - `Frostbite Pass vs Ember Docks: 0.196`
+3. **Frostbite Pass & Ember Docks Visual Upgrades**:
+   - **Frostbite Pass**: Glossy blue-white `surface_ice` patches with frost borders + warning signs 25 m ahead, semicircular rock-mountain tunnel with interior lamps & exit light, smooth snow-hill terrain (`-0.48 m` road clearance), 950-tree pine forest chunks with LODs, frozen lake with ice cracks, cozy lodge, and aligned stone/timber jump piers with side railings.
+   - **Ember Docks**: Readable volcanic rock/gravel/concrete apron terrain with localized lit volcanic cracks near lava pools, glowing molten lava pools with rising ember particles and orange road light spill, lit-window warehouses, stacked colored shipping containers, moored cargo barge, cranes with working lights and swinging loads, flickering dock lamps, neon signs, bollards/pipes, and aligned concrete/steel pier jump with railings.
+4. **Mobile Renderer Budgets (`tools/profile_tracks.gd`, 8 racers on Intel UHD Graphics TGL GT2)**:
+   - **Frostbite Pass**:
+     | Preset | FPS | Draws (Budget) | Triangles (Budget) | Texture Mem |
+     | --- | --- | --- | --- | --- |
+     | `Low` | 254 | 408 (<= 900) | 77,590 (<= 180k) | 75.7 MB |
+     | `Medium` | 189 | 889 (<= 1500) | 172,576 (<= 320k) | 92.4 MB |
+     | `High` | 175 | 764 (<= 2200) | 218,430 (<= 500k) | 101.9 MB |
+     | `Ultra` | 91 | 469 (<= 3200) | 483,698 (<= 800k) | 165.2 MB |
+   - **Ember Docks**:
+     | Preset | FPS | Draws (Budget) | Triangles (Budget) | Texture Mem |
+     | --- | --- | --- | --- | --- |
+     | `Low` | 221 | 341 (<= 900) | 63,666 (<= 180k) | 75.7 MB |
+     | `Medium` | 242 | 316 (<= 1500) | 84,734 (<= 320k) | 92.4 MB |
+     | `High` | 231 | 145 (<= 2200) | 50,838 (<= 500k) | 101.9 MB |
+     | `Ultra` | 106 | 95 (<= 3200) | 74,842 (<= 800k) | 165.2 MB |
+5. **Full Test Suite (`godot --headless --path . --script res://tests/run_tests.gd`)**:
+   - **`SUMMARY: 760 tests run, 0 failures`** (exited `0`).
+6. **Screenshots Captured**:
+   - `screenshots/frostbite_start.png`, `screenshots/frostbite_driving.png`, `screenshots/frostbite_ice.png`, `screenshots/frostbite_tunnel.png`, `screenshots/frostbite_jump.png`, `screenshots/frostbite_overview.png`
+   - `screenshots/ember_start.png`, `screenshots/ember_driving.png`, `screenshots/ember_lava.png`, `screenshots/ember_docks.png`, `screenshots/ember_jump.png`, `screenshots/ember_overview.png`
+   - `screenshots/meadow_overview.png`, `screenshots/ui_track_select_1080p.png`.
