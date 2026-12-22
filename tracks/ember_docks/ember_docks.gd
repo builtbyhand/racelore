@@ -68,17 +68,21 @@ func _configure_night_sky_and_stars() -> void:
 	var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env_node != null and env_node.environment != null:
 		var env := env_node.environment
-		env.ambient_light_color = Color(0.32, 0.26, 0.36)
-		env.ambient_light_energy = 0.72
-		env.fog_enabled = true
-		env.fog_light_color = Color(0.26, 0.14, 0.10)
-		env.fog_density = 0.00095
+		env.ambient_light_color = Color(0.38, 0.36, 0.48)
+		env.ambient_light_energy = 0.78
+		env.fog_enabled = QualityManager.get_effect_detail() >= 1
+		env.set_meta("base_fog_enabled", true)
+		env.fog_light_color = Color(0.24, 0.13, 0.11)
+		env.fog_density = 0.00085
 		if env.sky == null:
 			env.sky = Sky.new()
 		env.sky.sky_material = ToonShaderHelper.create_sky_material(
-			Color(0.03, 0.04, 0.11), Color(0.34, 0.13, 0.07), Color(1.0, 0.48, 0.16),
-			Color(0.06, 0.07, 0.10), Vector3(-0.35, 0.18, -0.85), 0.72, 1.4
+			Color(0.02, 0.04, 0.12), Color(0.14, 0.08, 0.10), Color(1.0, 0.44, 0.14),
+			Color(0.05, 0.06, 0.09), Vector3(-0.35, 0.18, -0.85), 0.36, 1.45
 		)
+	TrackSceneryUtils.add_static_sky_probe(self, Vector3(0.0, 40.0, 0.0), Vector3(1400.0, 300.0, 1400.0), Color(0.28, 0.32, 0.48), 0.55)
+	TrackSceneryUtils.add_god_ray_card(self, "CraneShaftA", Vector3(-160.0, 16.0, 214.0), Vector3(16.0, 20.0, -14.0), Vector2(20.0, 34.0), Color(1.0, 0.62, 0.24), 0.38)
+	TrackSceneryUtils.add_god_ray_card(self, "CraneShaftB", Vector3(20.0, 16.0, 214.0), Vector3(16.0, -20.0, -14.0), Vector2(20.0, 34.0), Color(0.24, 0.88, 0.96), 0.34)
 
 
 func _create_splat_material() -> ShaderMaterial:
@@ -88,14 +92,15 @@ func _create_splat_material() -> ShaderMaterial:
 	mat.set_shader_parameter("tex_1", preload("res://textures/concrete.png"))
 	mat.set_shader_parameter("tex_2", preload("res://textures/dirt.png"))
 	mat.set_shader_parameter("tex_3", preload("res://textures/volcanic.png"))
-	mat.set_shader_parameter("tint_0", Color(0.84, 0.78, 0.90))
-	mat.set_shader_parameter("tint_1", Color(0.98, 1.0, 1.0))
-	mat.set_shader_parameter("tint_2", Color(0.92, 0.80, 0.66))
-	mat.set_shader_parameter("tint_3", Color(1.0, 0.44, 0.10))
-	mat.set_shader_parameter("uv_scale", 0.085)
+	mat.set_shader_parameter("tint_0", Color(0.95, 0.90, 1.0))
+	mat.set_shader_parameter("tint_1", Color(1.0, 1.0, 1.0))
+	mat.set_shader_parameter("tint_2", Color(0.94, 0.84, 0.72))
+	mat.set_shader_parameter("tint_3", Color(1.0, 0.46, 0.12))
+	mat.set_shader_parameter("uv_scale", 0.055)
+	mat.set_shader_parameter("mapping_mode", QualityManager.get_effect_detail())
 	mat.set_shader_parameter("emissive_layer3", 2.0)
 	mat.set_shader_parameter("emissive_color", Color(1.0, 0.38, 0.06))
-	mat.set_shader_parameter("detail_strength", 0.38 if QualityManager.get_effect_detail() >= 2 else 0.0)
+	mat.set_shader_parameter("detail_strength", 0.22 if QualityManager.get_effect_detail() >= 2 else 0.0)
 	return mat
 
 
@@ -196,25 +201,24 @@ func _sample_terrain_splat(wx: float, wz: float, h: float) -> Color:
 	)
 	var crack_w: float = 0.0
 	if near_lava and h > 1.0:
-		var fissure: float = absf(sin(wx * 0.055 + wz * 0.045) + 0.45 * cos(wx * 0.09 - wz * 0.07))
-		if fissure < 0.18:
-			crack_w = 0.85
-	var rock_w: float = maxf(1.0 - conc_w - gravel_w * 0.5 - crack_w, 0.15)
+		var fissure: float = absf(sin(wx * 0.065 + wz * 0.055) + 0.45 * cos(wx * 0.11 - wz * 0.08))
+		crack_w = smoothstep(0.22, 0.04, fissure) * 0.65
+	var rock_w: float = maxf(1.0 - conc_w - gravel_w * 0.5 - crack_w, 0.18)
 	var sum: float = rock_w + conc_w + gravel_w + crack_w
 	return Color(rock_w / sum, conc_w / sum, gravel_w / sum, crack_w / sum)
 
 
 func _build_harbor_water_and_lava() -> void:
-	# Reflective harbor water with caustics, bioluminescent plankton, and High/Ultra planar reflection
+	# Deep teal harbor water with flow map, subtle localized bioluminescence, and High/Ultra planar reflection
 	var harbor_mi := TrackWaterBuilder.build_water_rect(
 		self, "HarborWater", Vector3(0.0, -0.35, 345.0), Vector2(960.0, 260.0),
-		Color(0.08, 0.22, 0.36, 0.94), Color(0.03, 0.09, 0.18, 0.98), Color(0.45, 0.72, 0.92),
-		0.70, 0.95, Color(0.08, 0.94, 0.86)
+		Color(0.05, 0.34, 0.38, 0.95), Color(0.02, 0.15, 0.22, 0.98), Color(0.42, 0.78, 0.82),
+		0.65, 0.48, Color(0.08, 0.94, 0.86), TrackWaterBuilder.FLOW_HARBOR_TEX, 0.38
 	)
 	var jump_mi := TrackWaterBuilder.build_water_rect(
 		self, "PierJumpWater", Vector3(142.0, -0.30, 185.0), Vector2(62.0, 75.0),
-		Color(0.08, 0.22, 0.36, 0.94), Color(0.03, 0.09, 0.18, 0.98), Color(0.45, 0.72, 0.92),
-		0.70, 0.65, Color(0.08, 0.94, 0.86)
+		Color(0.05, 0.34, 0.38, 0.95), Color(0.02, 0.15, 0.22, 0.98), Color(0.42, 0.78, 0.82),
+		0.65, 0.35, Color(0.08, 0.94, 0.86), TrackWaterBuilder.FLOW_HARBOR_TEX, 0.38
 	)
 	PlanarReflectionHelper.attach(
 		self, -0.35, Vector3(-20.0, -0.35, 255.0), Vector2(460.0, 160.0),
@@ -500,6 +504,20 @@ func _build_scenery_chunks() -> void:
 	TrackSceneryUtils.add_prop_multimesh_chunked(self, "BasaltChunk", rock_mesh, null, rock_xfs, 160.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	TrackSceneryUtils.add_prop_multimesh_chunked(self, "PipeChunk", pipe_mesh, null, pipe_xfs, 150.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	TrackSceneryUtils.add_prop_multimesh_chunked(self, "BarrelChunk", barrel_mesh, null, barrel_xfs, 145.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 76.0, barrel_cols)
+	var charred_xfs: Array[Transform3D] = []
+	var charred_cols := PackedColorArray()
+	for ri: int in range(0, rock_xfs.size(), 3):
+		var rx: Transform3D = rock_xfs[ri]
+		if rx.origin.z < 185.0:
+			charred_xfs.append(Transform3D(rx.basis.scaled(Vector3.ONE * 0.95), rx.origin + Vector3(3.5, 0.0, -2.5)))
+			charred_cols.append(Color(0.95, 0.92, 0.90))
+	TrackSceneryUtils.add_tree_multimesh_chunked(
+		self, "CharredTrees",
+		preload("res://models/trees/charred_a_lod0.tres"),
+		preload("res://models/trees/charred_a_lod1.tres"),
+		preload("res://models/trees/charred_a_lod2.tres"),
+		charred_xfs, charred_cols, 185.0, 0.25
+	)
 
 
 func _make_bollard_mesh() -> ArrayMesh:
