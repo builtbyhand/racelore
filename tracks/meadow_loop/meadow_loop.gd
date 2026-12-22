@@ -540,12 +540,41 @@ func _configure_shot_camera(mode: String, cam: Camera3D) -> void:
 func _configure_meadow_sky_and_life() -> void:
 	var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env_node != null and env_node.environment != null:
+		env_node.environment.set_meta("base_fog_enabled", true)
 		if env_node.environment.sky == null:
 			env_node.environment.sky = Sky.new()
 		env_node.environment.sky.sky_material = ToonShaderHelper.create_sky_material(
 			Color(0.18, 0.48, 0.92), Color(0.66, 0.84, 0.98), Color(1.0, 0.90, 0.68),
 			Color(0.26, 0.48, 0.20), Vector3(0.42, 0.62, -0.55), 0.35, 0.0
 		)
+	TrackSceneryUtils.add_static_sky_probe(self, Vector3(0.0, 40.0, 0.0), Vector3(1400.0, 300.0, 1400.0), Color(0.75, 0.88, 1.0), 0.55)
+	TrackSceneryUtils.add_god_ray_card(self, "SunShaftStart", Vector3(-255.0, 26.0, 28.0), Vector3(12.0, 35.0, -22.0), Vector2(34.0, 56.0), Color(1.0, 0.93, 0.72), 0.36)
+	TrackSceneryUtils.add_god_ray_card(self, "SunShaftPond", Vector3(110.0, 24.0, 105.0), Vector3(10.0, -25.0, -18.0), Vector2(38.0, 58.0), Color(1.0, 0.95, 0.76), 0.32)
+	TrackSceneryUtils.add_contact_ao_blob(self, Vector3(-306.0, 0.1, 95.0), Vector3(26.0, 4.0, 46.0), 0.48)
+	var pollen := GPUParticles3D.new()
+	pollen.name = "MeadowPollen"
+	pollen.amount = 90
+	pollen.lifetime = 4.5
+	pollen.visibility_aabb = AABB(Vector3(-180.0, -10.0, -180.0), Vector3(360.0, 50.0, 360.0))
+	var pmat := ParticleProcessMaterial.new()
+	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pmat.emission_box_extents = Vector3(140.0, 12.0, 140.0)
+	pmat.direction = Vector3(1.0, 0.15, 0.4)
+	pmat.initial_velocity_min = 1.5
+	pmat.initial_velocity_max = 4.0
+	pmat.gravity = Vector3(0.0, -0.25, 0.0)
+	pollen.process_material = pmat
+	var pm_quad := QuadMesh.new()
+	pm_quad.size = Vector2(0.28, 0.28)
+	var pm_mat := StandardMaterial3D.new()
+	pm_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	pm_mat.albedo_color = Color(0.98, 0.95, 0.52, 0.75)
+	pm_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm_quad.material = pm_mat
+	pollen.draw_pass_1 = pm_quad
+	pollen.position = Vector3(-120.0, 8.0, 20.0)
+	add_child(pollen)
 	# Waving flags at grandstand & start
 	for fpos: Vector3 in [Vector3(-296.0, 2.0, 62.0), Vector3(-264.0, 2.0, 62.0), Vector3(-308.0, 7.5, 110.0)]:
 		TrackSceneryUtils.add_waving_flag(self, fpos, Color(0.95, 0.28, 0.22))

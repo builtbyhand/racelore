@@ -239,8 +239,28 @@ func build_instanced_scenery(parent: Node3D, road: MeadowLoopRoad, river: Meadow
 		var cs: float = rng.randf_range(2.2, 4.2)
 		cloud_xforms.append(Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * cs), Vector3(cx, cy, cz)))
 
-	_add_prop_multimesh_chunked(parent, "OakTrees", OAK_SCENE, oak_xforms, outline_mat, false, 260.0, false, true, 128.0, 76.0, _make_tree_lod_mesh(Color(0.24, 0.66, 0.24), Color(0.45, 0.28, 0.14), false))
-	_add_prop_multimesh_chunked(parent, "PineTrees", PINE_SCENE, pine_xforms, outline_mat, false, 260.0, false, true, 128.0, 76.0, _make_tree_lod_mesh(Color(0.16, 0.48, 0.22), Color(0.38, 0.24, 0.12), true))
+	var oak_cols := PackedColorArray()
+	oak_cols.resize(oak_xforms.size())
+	for oi: int in oak_xforms.size():
+		oak_cols[oi] = Color(0.95 + rng.randf_range(-0.08, 0.08), 1.0 + rng.randf_range(-0.06, 0.06), 0.90 + rng.randf_range(-0.06, 0.06))
+	var pine_cols := PackedColorArray()
+	pine_cols.resize(pine_xforms.size())
+	for pi_idx: int in pine_xforms.size():
+		pine_cols[pi_idx] = Color(0.82 + rng.randf_range(-0.06, 0.06), 0.96 + rng.randf_range(-0.06, 0.06), 0.84 + rng.randf_range(-0.06, 0.06))
+	TrackSceneryUtils.add_tree_multimesh_chunked(
+		parent, "BroadleafA",
+		preload("res://models/trees/broadleaf_a_lod0.tres"),
+		preload("res://models/trees/broadleaf_a_lod1.tres"),
+		preload("res://models/trees/broadleaf_a_lod2.tres"),
+		oak_xforms, oak_cols, 260.0, 0.82
+	)
+	TrackSceneryUtils.add_tree_multimesh_chunked(
+		parent, "BroadleafB",
+		preload("res://models/trees/broadleaf_b_lod0.tres"),
+		preload("res://models/trees/broadleaf_b_lod1.tres"),
+		preload("res://models/trees/broadleaf_b_lod2.tres"),
+		pine_xforms, pine_cols, 260.0, 0.78
+	)
 	_add_prop_multimesh_chunked(parent, "MeadowBushes", BUSH_SCENE, bush_xforms, outline_mat, false, 115.0, false, true, CHUNK_SIZE, 75.0, _make_blob_lod_mesh(Color(0.24, 0.64, 0.24), Vector3(1.1, 0.85, 1.1), 0.7))
 	_add_prop_multimesh_chunked(parent, "MeadowFlowers", FLOWER_SCENE, flower_xforms, outline_mat, false, 75.0, false)
 	_add_prop_multimesh_chunked(parent, "GrassTufts", GRASS_SCENE, grass_xforms, outline_mat, false, 75.0, false)
