@@ -34,6 +34,7 @@ func _ready() -> void:
 	_river.build_water_mesh(self)
 	_scenery.build_landmarks_and_boost_pads(self, _terrain_builder, _outline_material, VILLAGE_SPOTS)
 	_scenery.build_instanced_scenery(self, _road, _river, _terrain_builder, _outline_material)
+	_configure_meadow_sky_and_life()
 	_spawn_item_boxes()
 	_place_car_at_start()
 	_finalize_track_ready("meadow", Color(0.24, 0.56, 0.94, 1.0))
@@ -524,6 +525,50 @@ func _configure_shot_camera(mode: String, cam: Camera3D) -> void:
 			cam.fov = 55.0
 			cam.global_position = Vector3(115.0, 5.2, 62.0)
 			cam.look_at(Vector3(105.0, 0.0, 115.0), Vector3.UP)
+		"river_caustics":
+			cam.fov = 55.0
+			cam.global_position = Vector3(122.0, 7.2, 74.0)
+			cam.look_at(Vector3(105.0, -0.2, 112.0), Vector3.UP)
+		"driving":
+			cam.fov = 56.0
+			cam.global_position = Vector3(-280.0, 5.2, 112.0)
+			cam.look_at(Vector3(-280.0, 3.0, 42.0), Vector3.UP)
+
+
+func _configure_meadow_sky_and_life() -> void:
+	var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if env_node != null and env_node.environment != null:
+		if env_node.environment.sky == null:
+			env_node.environment.sky = Sky.new()
+		env_node.environment.sky.sky_material = ToonShaderHelper.create_sky_material(
+			Color(0.18, 0.48, 0.92), Color(0.66, 0.84, 0.98), Color(1.0, 0.90, 0.68),
+			Color(0.26, 0.48, 0.20), Vector3(0.42, 0.62, -0.55), 0.35, 0.0
+		)
+	# Waving flags at grandstand & start
+	for fpos: Vector3 in [Vector3(-296.0, 2.0, 62.0), Vector3(-264.0, 2.0, 62.0), Vector3(-308.0, 7.5, 110.0)]:
+		TrackSceneryUtils.add_waving_flag(self, fpos, Color(0.95, 0.28, 0.22))
+	# Grandstand office interior-mapped window
+	TrackSceneryUtils.add_interior_window(self, "GrandstandOfficeWin", Vector3(-304.0, 6.2, 118.0), Vector3(0.3, 2.4, 5.5), 2, 0.0)
+	# Circling birds over the meadow & pond
+	TrackSceneryUtils.add_circling_birds(self, Vector3(60.0, 46.0, 95.0), 10)
+	# Glowing river-bank flora along pond edge
+	var flora_mat := StandardMaterial3D.new()
+	flora_mat.albedo_color = Color(0.36, 0.98, 0.72)
+	flora_mat.emission_enabled = true
+	flora_mat.emission = Color(0.24, 0.95, 0.68)
+	flora_mat.emission_energy_multiplier = 2.2
+	for fi: int in 8:
+		var ang: float = float(fi) * 0.78
+		var fpos := Vector3(105.0 + cos(ang) * 44.0, 0.25, 108.0 + sin(ang) * 44.0)
+		var mush := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.42
+		sm.height = 0.48
+		mush.mesh = sm
+		mush.material_override = flora_mat
+		mush.position = fpos
+		mush.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mush)
 
 
 func get_river_samples() -> Array[Vector3]:
@@ -567,7 +612,7 @@ func _process(delta: float) -> void:
 	if not _ready_for_play:
 		return
 	_lap_time += delta
-	_anim_time += delta
+	_update_shared_animations(delta)
 	if _scenery.windmill_sails != null:
 		_scenery.windmill_sails.rotation.z += delta * 0.85
 

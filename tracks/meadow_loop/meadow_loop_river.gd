@@ -46,7 +46,13 @@ func build_water_mesh(parent: Node3D) -> void:
 	water.position = Vector3(145.0, WATER_LEVEL, 85.0)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/water.gdshader")
+	mat.set_shader_parameter("caustics_tex", preload("res://textures/caustics.png"))
+	mat.set_shader_parameter("caustics_strength", 0.65)
+	mat.set_shader_parameter("biolum_tex", preload("res://textures/biolum.png"))
+	mat.set_shader_parameter("biolum_strength", 0.24)
+	mat.set_shader_parameter("biolum_color", Color(0.32, 0.96, 0.72))
 	water.material_override = mat
+	water.add_to_group("water_surfaces")
 	parent.add_child(water)
 
 
