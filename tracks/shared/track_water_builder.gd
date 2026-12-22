@@ -4,6 +4,9 @@ extends RefCounted
 const WATER_SHADER: Shader = preload("res://shaders/water.gdshader")
 const CAUSTICS_TEX: Texture2D = preload("res://textures/caustics.png")
 const BIOLUM_TEX: Texture2D = preload("res://textures/biolum.png")
+const FLOW_HARBOR_TEX: Texture2D = preload("res://textures/flow_harbor.png")
+const FLOW_LAKE_TEX: Texture2D = preload("res://textures/flow_lake.png")
+const FLOW_RIVER_TEX: Texture2D = preload("res://textures/flow_river.png")
 
 
 static func build_water_rect(
@@ -16,7 +19,9 @@ static func build_water_rect(
 	foam_col: Color,
 	wave_speed: float = 0.65,
 	biolum_strength: float = 0.0,
-	biolum_col: Color = Color(0.10, 0.95, 0.85)
+	biolum_col: Color = Color(0.10, 0.95, 0.85),
+	flow_tex: Texture2D = FLOW_HARBOR_TEX,
+	flow_strength: float = 0.35
 ) -> MeshInstance3D:
 	var pm := PlaneMesh.new()
 	pm.size = size
@@ -29,7 +34,9 @@ static func build_water_rect(
 	mat.set_shader_parameter("foam_color", foam_col)
 	mat.set_shader_parameter("wave_speed", wave_speed)
 	mat.set_shader_parameter("caustics_tex", CAUSTICS_TEX)
-	mat.set_shader_parameter("caustics_strength", 0.45)
+	mat.set_shader_parameter("flow_tex", flow_tex)
+	mat.set_shader_parameter("flow_strength", flow_strength)
+	mat.set_shader_parameter("caustics_strength", 0.32)
 	mat.set_shader_parameter("biolum_tex", BIOLUM_TEX)
 	mat.set_shader_parameter("biolum_strength", biolum_strength)
 	mat.set_shader_parameter("biolum_color", biolum_col)

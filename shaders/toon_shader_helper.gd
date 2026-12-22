@@ -6,10 +6,16 @@ const SPLAT_SHADER: Shader = preload("res://shaders/terrain_splat.gdshader")
 const SKY_SHADER: Shader = preload("res://shaders/sky_scattering.gdshader")
 const INTERIOR_SHADER: Shader = preload("res://shaders/interior_mapping.gdshader")
 const LAVA_SHADER: Shader = preload("res://shaders/lava_flow.gdshader")
+const FOLIAGE_SHADER: Shader = preload("res://shaders/foliage_wind.gdshader")
+const GODRAY_SHADER: Shader = preload("res://shaders/god_ray.gdshader")
 
 const WEAR_TEX: Texture2D = preload("res://textures/wear_mask.png")
 const INTERIOR_TEX: Texture2D = preload("res://textures/interior_atlas.png")
 const VOLCANIC_TEX: Texture2D = preload("res://textures/volcanic.png")
+const BARK_TEX: Texture2D = preload("res://textures/bark.png")
+const LEAF_TEX: Texture2D = preload("res://textures/foliage_leaf.png")
+const GODRAY_TEX: Texture2D = preload("res://textures/godray_card.png")
+const FLOW_LAVA_TEX: Texture2D = preload("res://textures/flow_lava.png")
 
 
 static func make_toon_material(std: StandardMaterial3D, outline_material: ShaderMaterial) -> ShaderMaterial:
@@ -81,6 +87,26 @@ static func create_lava_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = LAVA_SHADER
 	mat.set_shader_parameter("flow_tex", VOLCANIC_TEX)
+	mat.set_shader_parameter("dir_flow_tex", FLOW_LAVA_TEX)
+	return mat
+
+
+static func create_foliage_material(is_leaf: bool = false, wind_strength: float = 0.75) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = FOLIAGE_SHADER
+	mat.set_shader_parameter("leaf_tex", LEAF_TEX)
+	mat.set_shader_parameter("bark_tex", BARK_TEX)
+	mat.set_shader_parameter("is_leaf_surface", 1.0 if is_leaf else 0.0)
+	mat.set_shader_parameter("wind_strength", wind_strength)
+	return mat
+
+
+static func create_god_ray_material(ray_col: Color, intensity: float = 0.42) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = GODRAY_SHADER
+	mat.set_shader_parameter("ray_tex", GODRAY_TEX)
+	mat.set_shader_parameter("ray_color", ray_col)
+	mat.set_shader_parameter("intensity", intensity)
 	return mat
 
 

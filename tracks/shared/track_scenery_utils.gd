@@ -246,3 +246,108 @@ static func add_circling_birds(parent: Node3D, center: Vector3, count: int = 10)
 	mmi.add_to_group("animated_birds")
 	parent.add_child(mmi)
 	return mmi
+
+
+static func add_tree_multimesh_chunked(
+	parent: Node3D,
+	base_name: String,
+	lod0_mesh: Mesh,
+	lod1_mesh: Mesh,
+	lod2_mesh: Mesh,
+	transforms: Array[Transform3D],
+	colors: PackedColorArray,
+	vis_range: float = 210.0,
+	wind_strength: float = 0.75
+) -> void:
+	if transforms.is_empty():
+		return
+	var foliage_mat: ShaderMaterial = ToonShaderHelper.create_foliage_material(false, wind_strength)
+	var imp_mat: ShaderMaterial = ToonShaderHelper.create_foliage_material(true, wind_strength * 0.5)
+	var has_cols: bool = colors.size() == transforms.size()
+	var chunks: Dictionary = {}
+	for i: int in transforms.size():
+		var xf: Transform3D = transforms[i]
+		var key := Vector2i(int(floor(xf.origin.x / CHUNK_SIZE)), int(floor(xf.origin.z / CHUNK_SIZE)))
+		if not chunks.has(key):
+			chunks[key] = []
+		(chunks[key] as Array).append(i)
+
+	for key: Vector2i in chunks:
+		var idxs: Array = chunks[key] as Array
+		var specs: Array = [
+			[base_name, lod0_mesh, foliage_mat, 0.0, 58.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, 1],
+			[base_name + "_LOD1", lod1_mesh, foliage_mat, 58.0, 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 0],
+			[base_name + "_LOD2", lod2_mesh, imp_mat, 120.0, vis_range, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 0],
+		]
+		for s: Array in specs:
+			var mesh_use: Mesh = s[1] as Mesh
+			if mesh_use == null:
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			if has_cols:
+				mm.use_colors = true
+			mm.mesh = mesh_use
+			mm.instance_count = idxs.size()
+			for j: int in idxs.size():
+				var src_i: int = int(idxs[j])
+				mm.set_instance_transform(j, transforms[src_i])
+				if has_cols:
+					mm.set_instance_color(j, colors[src_i])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "%s_%d_%d" % [s[0], key.x, key.y]
+			mmi.multimesh = mm
+			mmi.material_override = s[2] as Material
+			mmi.cast_shadow = s[5] as GeometryInstance3D.ShadowCastingSetting
+			mmi.visibility_range_begin = float(s[3])
+			mmi.visibility_range_begin_margin = 4.0 if float(s[3]) > 0.0 else 0.0
+			mmi.visibility_range_end = float(s[4])
+			mmi.visibility_range_end_margin = 6.0
+			mmi.set_meta("base_vis_begin", float(s[3]))
+			mmi.set_meta("base_vis_range", float(s[4]))
+			if int(s[6]) > 0:
+				mmi.add_to_group("vis_range_props")
+			parent.add_child(mmi)
+
+
+static func add_god_ray_card(parent: Node3D, node_name: String, pos: Vector3, rot_euler: Vector3, size: Vector2, ray_col: Color, intensity: float = 0.42) -> MeshInstance3D:
+	var pm := QuadMesh.new()
+	pm.size = size
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = pm
+	mi.position = pos
+	mi.rotation_degrees = rot_euler
+	mi.material_override = ToonShaderHelper.create_god_ray_material(ray_col, intensity)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("min_detail", 1)
+	parent.add_child(mi)
+	return mi
+
+
+static func add_contact_ao_blob(parent: Node3D, pos: Vector3, size: Vector3, alpha: float = 0.65) -> Decal:
+	var dec := Decal.new()
+	dec.name = "ContactAO"
+	dec.position = pos
+	dec.size = size
+	dec.texture_albedo = preload("res://textures/contact_ao_blob.png")
+	dec.modulate = Color(0.05, 0.06, 0.08, alpha)
+	dec.cull_mask = 1
+	parent.add_child(dec)
+	return dec
+
+
+static func add_static_sky_probe(parent: Node3D, pos: Vector3, size: Vector3, ambient_col: Color, intensity: float = 0.65) -> ReflectionProbe:
+	var probe := ReflectionProbe.new()
+	probe.name = "SkyIBLProbe"
+	probe.position = pos
+	probe.size = size
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	probe.ambient_color = ambient_col
+	probe.ambient_color_energy = intensity
+	probe.intensity = intensity
+	probe.box_projection = false
+	probe.cull_mask = 0
+	parent.add_child(probe)
+	return probe

@@ -173,6 +173,13 @@ func _take_screenshot_and_quit(mode: String, drive_forward: bool) -> void:
 			_car.set_controls(1.0 if drive_forward else 0.0, 0.0, 0.0, false)
 		await get_tree().process_frame
 	if mode.begins_with("closeup_"):
+		if _car != null:
+			_car.set("_boost_timer", 0.0)
+			_car.set("_boost_speed_bonus", 0.0)
+			_car.set_controls(0.0, 0.0, 0.0, false)
+			var fx_node: Node = _car.get_node_or_null("CarFX")
+			if fx_node != null and fx_node.has_method("reset_fx"):
+				fx_node.call("reset_fx")
 		_apply_preview_camera(mode)
 		await get_tree().process_frame
 	var path: String = _get_shot_filename(mode)
