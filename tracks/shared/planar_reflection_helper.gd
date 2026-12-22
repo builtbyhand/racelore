@@ -48,7 +48,7 @@ func _process(_delta: float) -> void:
 		return
 	var detail: int = QualityManager.get_effect_detail()
 	var main_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
-	var active: bool = detail >= 2 and main_cam != null and _is_water_visible(main_cam)
+	var active: bool = detail >= 2 and main_cam != null and absf(main_cam.global_basis.z.y) < 0.92 and _is_water_visible(main_cam)
 	for m: ShaderMaterial in _target_mats:
 		if m != null:
 			m.set_shader_parameter("use_planar_refl", active)

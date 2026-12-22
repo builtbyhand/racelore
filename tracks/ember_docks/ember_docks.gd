@@ -28,6 +28,22 @@ func _ready() -> void:
 	_finalize_track_ready("ember", Color(0.06, 0.06, 0.11, 1.0))
 
 
+var _crate_time: float = 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if not _ready_for_play:
+		return
+	_crate_time += delta
+	for c: Dictionary in _moving_crates:
+		var body: AnimatableBody3D = c["body"] as AnimatableBody3D
+		if body != null:
+			var base_xf: Transform3D = c["base_xf"] as Transform3D
+			var phase: float = float(c["phase"])
+			var amp: float = float(c["amp"])
+			body.position = base_xf.origin + base_xf.basis.x * (sin(_crate_time * 1.45 + phase) * amp)
+
+
 func _process(delta: float) -> void:
 	if not _ready_for_play:
 		return
@@ -37,13 +53,6 @@ func _process(delta: float) -> void:
 		if m != null and m.material_override is StandardMaterial3D:
 			var mat := m.material_override as StandardMaterial3D
 			mat.emission_energy_multiplier = 1.8 + 0.8 * sin(_anim_time * 9.0 + float(i))
-	for c: Dictionary in _moving_crates:
-		var body: AnimatableBody3D = c["body"] as AnimatableBody3D
-		if body != null:
-			var base_xf: Transform3D = c["base_xf"] as Transform3D
-			var phase: float = float(c["phase"])
-			var amp: float = float(c["amp"])
-			body.position = base_xf.origin + base_xf.basis.x * (sin(_anim_time * 1.45 + phase) * amp)
 	for s: Dictionary in _swinging_loads:
 		var pivot: Node3D = s["pivot"] as Node3D
 		if pivot != null:
@@ -79,9 +88,9 @@ func _create_splat_material() -> ShaderMaterial:
 	mat.set_shader_parameter("tex_1", preload("res://textures/concrete.png"))
 	mat.set_shader_parameter("tex_2", preload("res://textures/dirt.png"))
 	mat.set_shader_parameter("tex_3", preload("res://textures/volcanic.png"))
-	mat.set_shader_parameter("tint_0", Color(0.34, 0.30, 0.36))
-	mat.set_shader_parameter("tint_1", Color(0.56, 0.58, 0.64))
-	mat.set_shader_parameter("tint_2", Color(0.48, 0.38, 0.30))
+	mat.set_shader_parameter("tint_0", Color(0.84, 0.78, 0.90))
+	mat.set_shader_parameter("tint_1", Color(0.98, 1.0, 1.0))
+	mat.set_shader_parameter("tint_2", Color(0.92, 0.80, 0.66))
 	mat.set_shader_parameter("tint_3", Color(1.0, 0.44, 0.10))
 	mat.set_shader_parameter("uv_scale", 0.085)
 	mat.set_shader_parameter("emissive_layer3", 2.0)
@@ -142,7 +151,7 @@ func _sample_terrain_height(wx: float, wz: float) -> float:
 	var best_d2: float = 1e9
 	var road_h: float = 3.0
 	var is_gap_near: bool = false
-	for i: int in road_samples.size():
+	for i: int in range(0, road_samples.size(), 4):
 		var o: Vector3 = road_samples[i].origin
 		var dx: float = wx - o.x
 		var dz: float = wz - o.z
@@ -560,7 +569,7 @@ func _configure_shot_camera(mode: String, cam: Camera3D) -> void:
 			cam.look_at(Vector3(-90.0, -0.3, 255.0), Vector3.UP)
 		"buildings_interior":
 			cam.fov = 52.0
-			cam.global_position = Vector3(-22.0, 6.8, -142.0)
+			cam.global_position = Vector3(-25.0, 7.6, -124.0)
 			cam.look_at(Vector3(-25.0, 5.5, -162.0), Vector3.UP)
 		"closeup_peeling_paint":
 			cam.fov = 46.0

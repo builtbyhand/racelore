@@ -27,7 +27,7 @@ func load_baked(parent: Node3D) -> void:
 	terrain = packed.instantiate() as Node3D
 	terrain.name = "BakedTerrain"
 	parent.add_child(terrain)
-	var grass_tex := preload("res://textures/grass.png")
+	var grass_tex := preload("res://textures/snow.png")
 	for child: Node in terrain.get_children():
 		if child is MeshInstance3D:
 			var mi := child as MeshInstance3D

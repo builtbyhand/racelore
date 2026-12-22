@@ -164,13 +164,16 @@ func _handle_extra_cli_args(_user_args: PackedStringArray) -> bool:
 
 
 func _take_screenshot_and_quit(mode: String, drive_forward: bool) -> void:
-	if drive_forward and _car != null:
+	if _car != null:
 		_car.use_player_input = false
-		_car.set_controls(1.0, 0.0, 0.0, false)
+		_car.set_controls(1.0 if drive_forward else 0.0, 0.0, 0.0, false)
 	_apply_preview_camera(mode)
 	for _i: int in 24:
-		if drive_forward and _car != null:
-			_car.set_controls(1.0, 0.0, 0.0, false)
+		if _car != null:
+			_car.set_controls(1.0 if drive_forward else 0.0, 0.0, 0.0, false)
+		await get_tree().process_frame
+	if mode.begins_with("closeup_"):
+		_apply_preview_camera(mode)
 		await get_tree().process_frame
 	var path: String = _get_shot_filename(mode)
 	for arg: String in OS.get_cmdline_user_args():

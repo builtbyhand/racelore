@@ -130,7 +130,7 @@ func _sample_terrain_height(wx: float, wz: float) -> float:
 	var best_d2: float = 1e9
 	var road_h: float = 2.0
 	var is_gap_near: bool = false
-	for i: int in road_samples.size():
+	for i: int in range(0, road_samples.size(), 4):
 		var o: Vector3 = road_samples[i].origin
 		var dx: float = wx - o.x
 		var dz: float = wz - o.z
@@ -163,11 +163,11 @@ func _sample_terrain_height(wx: float, wz: float) -> float:
 	if rim_r > 360.0:
 		hills += clampf((rim_r - 360.0) * 0.24, 0.0, 54.0)
 
-	# Frozen lake basin
+	# Frozen lake basin (depressed below -0.35m water/ice plane)
 	var lake_d: float = Vector2((wx - 25.0) * 0.85, wz - 95.0).length()
-	if lake_d < 92.0:
-		var lt: float = clampf(1.0 - lake_d / 92.0, 0.0, 1.0)
-		hills = lerpf(hills, -1.6, lt * lt)
+	if lake_d < 96.0:
+		var lt: float = clampf(1.0 - lake_d / 96.0, 0.0, 1.0)
+		hills = lerpf(hills, -2.4, smoothstep(0.0, 0.65, lt))
 
 	var h: float = hills
 	if road_d < 15.5:

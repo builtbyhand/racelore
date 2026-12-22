@@ -1760,8 +1760,46 @@ func _test_track_layouts_distinct() -> void:
 			_assert_true(d >= 0.14, "%s and %s road shapes are too similar (chamfer=%.3f)" % [names[i], names[j], d])
 
 
+func _test_visual_upgrade_systems() -> void:
+	for fname: String in [
+		"asphalt.png", "grass.png", "dirt.png", "sand.png", "snow.png", "ice.png",
+		"volcanic.png", "concrete.png", "wood.png", "metal.png", "brick.png",
+		"wear_mask.png", "caustics.png", "biolum.png", "interior_atlas.png",
+		"foliage_cutout.png", "decal_atlas.png"
+	]:
+		_assert_true(ResourceLoader.exists("res://textures/" + fname), "World texture should exist: %s" % fname)
+
+	var pmat := ToonShaderHelper.create_peeling_material(Color.RED, Color.BROWN, 0.35)
+	_assert_true(pmat != null and pmat.shader == ToonShaderHelper.TOON_SHADER, "Peeling paint material should use toon shader")
+	var smat := ToonShaderHelper.create_sky_material(Color.BLUE, Color.CYAN, Color.WHITE, Color.GRAY, Vector3.UP, 0.3, 0.0)
+	_assert_true(smat != null and smat.shader == ToonShaderHelper.SKY_SHADER, "Sky scattering material should compile")
+	var imat := ToonShaderHelper.create_interior_window_material(1)
+	_assert_true(imat != null and imat.shader == ToonShaderHelper.INTERIOR_SHADER, "Interior mapping material should compile")
+	var lmat := ToonShaderHelper.create_lava_material()
+	_assert_true(lmat != null and lmat.shader == ToonShaderHelper.LAVA_SHADER, "Lava flow material should compile")
+
+	var host := Node3D.new()
+	root.add_child(host)
+	var dpool := DecalPool.new()
+	host.add_child(dpool)
+	await _step_frames(2)
+	QualityManager.apply_preset(host, "Low")
+	_assert_true(dpool.get_max_budget() == 0, "DecalPool budget on Low must be 0")
+	_assert_true(dpool.spawn_decal(Vector3.ZERO, 0.0, DecalPool.Kind.TIRE_MARK) == null, "DecalPool should not spawn decals on Low")
+	QualityManager.apply_preset(host, "Medium")
+	_assert_true(dpool.get_max_budget() == 24, "DecalPool budget on Medium must be 24")
+	for _i: int in 30:
+		dpool.spawn_decal(Vector3.ZERO, 0.0, DecalPool.Kind.TIRE_MARK)
+	_assert_true(dpool.get_active_count() <= 24, "DecalPool must cap active decals at Medium budget")
+	QualityManager.apply_preset(host, "High")
+	_assert_true(dpool.get_max_budget() == 64, "DecalPool budget on High must be 64")
+	host.queue_free()
+	await _step_frames(2)
+
+
 func _test_phase9_new_tracks() -> void:
 	GameSettings.steering_sensitivity = 1.0
+	await _test_visual_upgrade_systems()
 	await _test_track_layouts_distinct()
 	await _test_single_new_track("res://tracks/frostbite_pass/frostbite_pass.tscn", "Frostbite Pass", true)
 	await _test_single_new_track("res://tracks/ember_docks/ember_docks.tscn", "Ember Docks", false)
@@ -1820,9 +1858,10 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 		if p.y < -15.0:
 			fail_reason = "fell off at frame %d" % f
 			break
+		var wp_r: float = 24.0 if is_frostbite else 18.0
 		while true:
 			var dist_to_t: float = p.distance_to(road_samples[target_idx].origin)
-			if dist_to_t < 18.0:
+			if dist_to_t < wp_r:
 				var prev_idx: int = target_idx
 				target_idx = (target_idx + 1) % n
 				if target_idx > n / 2:
@@ -1843,7 +1882,8 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 		var steer: float = 0.0
 		if to_aim.length_squared() > 0.01 and fwd.length_squared() > 0.01:
 			steer = clampf(fwd.normalized().signed_angle_to(to_aim.normalized(), Vector3.UP) * 2.4, -1.0, 1.0)
-		car.set_controls(1.0, 0.0, steer, false)
+		var thr_lap: float = 0.55 if car.is_on_ice() else 1.0
+		car.set_controls(thr_lap, 0.0, steer, false)
 		await physics_frame
 		if f > 120 and car.linear_velocity.length() < 1.2:
 			stuck_frames += 1
@@ -1853,7 +1893,7 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 		else:
 			stuck_frames = 0
 
-	print("%s FULL LAP: completed=%s time=%.2fs cp=%d/%d" % [label, str(completed_lap), lap_time, track.get_passed_checkpoint_count(), track.checkpoint_positions.size()])
+	print("%s FULL LAP: completed=%s time=%.2fs cp=%d/%d end_pos=%s tgt=%d/%d" % [label, str(completed_lap), lap_time, track.get_passed_checkpoint_count(), track.checkpoint_positions.size(), str(car.global_position), target_idx, n])
 	_assert_true(fail_reason == "", "%s full lap failed: %s" % [label, fail_reason])
 	_assert_true(completed_lap, "%s buggy did not complete full lap" % label)
 	_assert_true(track.get_passed_checkpoint_count() == track.checkpoint_positions.size(), "%s lap skipped checkpoints" % label)

@@ -50,7 +50,7 @@ void fragment() {
 	vec3 c3 = texture(tex_3, uv * 1.6).rgb * tint_3.rgb;
 
 	vec3 col = c0 * w.r + c1 * w.g + c2 * w.b + c3 * w.a;
-	float macro = sin(v_world_pos.x * 0.035) * cos(v_world_pos.z * 0.035) * 0.07;
+	float macro = sin((v_world_pos.x + v_world_pos.z) * 0.017) * cos((v_world_pos.x - v_world_pos.z) * 0.013) * 0.025;
 	col *= 1.0 + macro;
 
 	if (detail_strength > 0.01) {

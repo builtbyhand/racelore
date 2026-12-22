@@ -62,8 +62,10 @@ func _handle_extra_cli_args(user_args: PackedStringArray) -> bool:
 			_take_race_screenshot_and_quit(arg.trim_prefix("--race-shot="))
 			return true
 		elif arg.begins_with("--shot="):
-			_take_meadow_shot_and_quit(arg.trim_prefix("--shot="), "--drive" in user_args)
-			return true
+			var sp: String = arg.trim_prefix("--shot=")
+			if "/" in sp:
+				_take_meadow_shot_and_quit(sp, "--drive" in user_args)
+				return true
 	return false
 
 
