@@ -19,25 +19,30 @@ float _star_hash(vec3 p) {
 void sky() {
 	vec3 dir = normalize(EYEDIR);
 	float up = clamp(dir.y, 0.0, 1.0);
-	float horiz = pow(1.0 - up, 3.0);
+	// Tight horizon band so dusk/lava glow never floods the zenith
+	float horiz = pow(1.0 - up, 5.5);
 
-	vec3 sky_col = mix(rayleigh_horizon, rayleigh_zenith, pow(up, 0.55));
+	vec3 sky_col = mix(rayleigh_horizon, rayleigh_zenith, pow(up, 0.48));
 	sky_col += mie_color * horiz * horizon_glow;
 
 	vec3 sdir = normalize(sun_dir);
 	float sdot = max(dot(dir, sdir), 0.0);
-	float mie = pow(sdot, 12.0) * mie_strength;
-	float disk = smoothstep(1.0 - sun_size * 0.08, 1.0 - sun_size * 0.015, sdot);
-	sky_col += mie_color * (mie + disk * 1.6);
+	float mie = pow(sdot, 18.0) * mie_strength;
+	float disk = smoothstep(1.0 - sun_size * 0.055, 1.0 - sun_size * 0.015, sdot);
+	sky_col += mie_color * (mie + disk * 1.5);
 
 	if (star_strength > 0.01 && dir.y > 0.06) {
-		float sh = _star_hash(floor(dir * 190.0));
-		float twinkle = step(0.9965, sh) * clamp((dir.y - 0.06) * 3.0, 0.0, 1.0);
-		sky_col += vec3(0.92, 0.95, 1.0) * twinkle * star_strength;
+		vec3 star_grid = dir * 420.0;
+		vec3 cell = floor(star_grid);
+		vec3 f = fract(star_grid) - vec3(0.5);
+		float sh = _star_hash(cell);
+		float rad = smoothstep(0.38, 0.08, length(f));
+		float star = step(0.994, sh) * rad * clamp((dir.y - 0.06) * 3.5, 0.0, 1.0);
+		sky_col += vec3(0.92, 0.96, 1.0) * star * star_strength;
 	}
 
 	if (dir.y < 0.0) {
-		sky_col = mix(rayleigh_horizon + mie_color * horizon_glow, ground_color, clamp(-dir.y * 4.0, 0.0, 1.0));
+		sky_col = mix(rayleigh_horizon + mie_color * horizon_glow * 0.4, ground_color, clamp(-dir.y * 4.0, 0.0, 1.0));
 	}
 	COLOR = sky_col;
 }

@@ -30,7 +30,7 @@ void fragment() {
 	float erode = smoothstep(0.08 + v_life * 0.52, 0.45 + v_life * 0.45, tex.a);
 	float alpha = erode * COLOR.a * tint_color.a;
 
-	// Soft depth fade near ground/geometry (skipped on Low/Medium presets)
+	// Soft depth fade near ground/geometry (High/Ultra); alpha-by-distance fade on Low/Medium
 	float depth_fade = 1.0;
 	if (use_depth_fade) {
 		float depth_raw = texture(depth_tex, SCREEN_UV).x;
@@ -40,6 +40,9 @@ void fragment() {
 		float scene_depth = -view_pos.z;
 		float frag_depth = -VERTEX.z;
 		depth_fade = clamp((scene_depth - frag_depth) / soft_fade_dist, 0.0, 1.0);
+	} else {
+		float frag_depth = -VERTEX.z;
+		depth_fade = clamp((frag_depth - 0.8) / 2.2, 0.0, 1.0) * (1.0 - smoothstep(75.0, 115.0, frag_depth));
 	}
 
 	// Fake directional lighting (top-lit vs underside)
