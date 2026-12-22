@@ -535,6 +535,17 @@ func _configure_shot_camera(mode: String, cam: Camera3D) -> void:
 			cam.fov = 56.0
 			cam.global_position = Vector3(-280.0, 5.2, 112.0)
 			cam.look_at(Vector3(-280.0, 3.0, 42.0), Vector3.UP)
+		"tree_closeup":
+			cam.fov = 50.0
+			var tree_pos := Vector3(-254.0, 3.2, 145.0)
+			for ch: Node in get_children():
+				if ch is MultiMeshInstance3D and ch.name.begins_with("BroadleafA_"):
+					var mm := (ch as MultiMeshInstance3D).multimesh
+					if mm != null and mm.instance_count > 0:
+						tree_pos = mm.get_instance_transform(0).origin
+						break
+			cam.global_position = tree_pos + Vector3(9.0, 5.2, 11.0)
+			cam.look_at(tree_pos + Vector3(0.0, 4.4, 0.0), Vector3.UP)
 
 
 func _configure_meadow_sky_and_life() -> void:
