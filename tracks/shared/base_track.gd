@@ -1,0 +1,357 @@
+class_name BaseTrack
+extends Node3D
+
+const CAR_TUNING_PATHS: Array[String] = [
+	"res://cars/buggy/buggy_tuning.tres",
+	"res://cars/teapot/teapot_tuning.tres",
+	"res://cars/sardine/sardine_tuning.tres",
+	"res://cars/loaf/loaf_tuning.tres",
+	"res://cars/comet/comet_tuning.tres",
+	"res://cars/beetle/beetle_tuning.tres",
+]
+
+const DRIVER_PROFILE_PATHS: Array[String] = [
+	"res://drivers/nib/nib_profile.tres",
+	"res://drivers/brom/brom_profile.tres",
+	"res://drivers/pip/pip_profile.tres",
+	"res://drivers/zuzu/zuzu_profile.tres",
+	"res://drivers/rook/rook_profile.tres",
+	"res://drivers/tansy/tansy_profile.tres",
+]
+
+@export var layout_data: TrackLayoutData = null
+
+@onready var _car: Car = $Car as Car
+@onready var _road_curve_path: Path3D = $RoadPath as Path3D
+
+var _car_tunings: Array[CarTuning] = []
+var _current_car_index: int = 0
+var _driver_profiles: Array[DriverProfile] = []
+var _current_driver_index: int = 0
+
+var road_samples: Array[Transform3D] = []
+var road_is_gap: Array[bool] = []
+var shortcut_samples: Array[Transform3D] = []
+var checkpoint_positions: Array[Vector3] = []
+var checkpoints_passed: Array[bool] = []
+var track_length: float = 0.0
+
+var _race_manager: RaceManager = null
+var _pause_menu: PauseMenu = null
+var _hud_label: Label = null
+var _show_debug_fps: bool = false
+var _ready_for_play: bool = false
+var _anim_time: float = 0.0
+
+
+func _load_cars_and_drivers() -> void:
+	_car_tunings.clear()
+	for path: String in CAR_TUNING_PATHS:
+		var t: CarTuning = load(path) as CarTuning
+		if t != null:
+			_car_tunings.append(t)
+	_driver_profiles.clear()
+	for path: String in DRIVER_PROFILE_PATHS:
+		if ResourceLoader.exists(path):
+			var p: DriverProfile = load(path) as DriverProfile
+			if p != null:
+				_driver_profiles.append(p)
+	_hud_label = get_node_or_null("Hud/StatusLabel") as Label
+
+
+func _finalize_track_ready(track_id: String, warm_color: Color) -> void:
+	GameSettings.ensure_loaded()
+	if not _car_tunings.is_empty():
+		switch_car(clampi(GameSettings.last_car_index, 0, _car_tunings.size() - 1))
+	if not _driver_profiles.is_empty():
+		switch_driver(clampi(GameSettings.last_driver_index, 0, _driver_profiles.size() - 1))
+
+	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	_show_debug_fps = ("--show-fps" in user_args) or ("--debug-hud" in user_args)
+	if _hud_label != null:
+		_hud_label.visible = _show_debug_fps
+		_hud_label.position = Vector2(20.0, 155.0)
+
+	var is_preview_cam: bool = false
+	var is_all_ai: bool = "--all-ai" in user_args
+	var skip_cd: bool = "--skip-countdown" in user_args
+	for arg: String in user_args:
+		if arg.begins_with("--cam=") or arg.begins_with("--shot=") or arg == "--drive":
+			is_preview_cam = true
+
+	if not is_preview_cam and not ("--no-race" in user_args) and not has_meta("no_race"):
+		_race_manager = RaceManager.new()
+		_race_manager.name = "RaceManager"
+		add_child(_race_manager)
+		_race_manager.setup(self, _car, is_all_ai, skip_cd, DisplayServer.get_name() != "headless")
+
+	for arg: String in user_args:
+		if arg.begins_with("--car="):
+			_apply_car_arg(arg.trim_prefix("--car="))
+		elif arg.begins_with("--driver="):
+			_apply_driver_arg(arg.trim_prefix("--driver="))
+		elif arg.begins_with("--cam="):
+			_apply_preview_camera(arg.trim_prefix("--cam="))
+		elif arg == "--drive" and _car != null:
+			_car.use_player_input = false
+			_car.set_controls(1.0, 0.0, 0.0, false)
+
+	GameSettings.apply_to_scene(self)
+	if _race_manager != null:
+		var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
+		var ap := QualityManager.get_active_preset()
+		if hud_node != null:
+			hud_node.set_debug_quality_visible(_show_debug_fps)
+			if ap != null:
+				hud_node.update_quality_label(ap.preset_name)
+			hud_node.pause_requested.connect(_toggle_pause)
+			hud_node.main_menu_requested.connect(_return_to_main_menu)
+		_pause_menu = PauseMenu.new()
+		_pause_menu.resume_requested.connect(func() -> void: _pause_menu.close_pause())
+		_pause_menu.restart_requested.connect(func() -> void:
+			_pause_menu.close_pause()
+			_race_manager.restart_race()
+		)
+		_pause_menu.main_menu_requested.connect(_return_to_main_menu)
+		add_child(_pause_menu)
+		if DisplayServer.get_name() != "headless" and not ("--fx-sheets" in user_args) and not ("--profile-mobile" in user_args):
+			var am := AudioManager.get_or_create(self)
+			if am != null:
+				am.start_track_music(track_id)
+
+	if DisplayServer.get_name() != "headless":
+		_warm_up_shaders_and_start(user_args, warm_color)
+	else:
+		_ready_for_play = true
+
+
+func _warm_up_shaders_and_start(user_args: PackedStringArray, warm_color: Color) -> void:
+	var hud_node: Node = get_node_or_null("Hud")
+	var cover: ColorRect = null
+	if hud_node != null:
+		cover = ColorRect.new()
+		cover.color = warm_color
+		cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hud_node.add_child(cover)
+	if _car != null:
+		_car.freeze = true
+	for _i: int in 10:
+		await get_tree().process_frame
+	if cover != null:
+		cover.queue_free()
+	if _car != null:
+		_car.freeze = false
+	_ready_for_play = true
+
+	if await _handle_extra_cli_args(user_args):
+		return
+	if "--profile-mobile" in user_args:
+		_profile_mobile_fps()
+		return
+	for arg: String in user_args:
+		if arg.begins_with("--shot="):
+			_take_screenshot_and_quit(arg.trim_prefix("--shot="), "--drive" in user_args)
+			return
+
+
+func _handle_extra_cli_args(_user_args: PackedStringArray) -> bool:
+	return false
+
+
+func _take_screenshot_and_quit(mode: String, drive_forward: bool) -> void:
+	if drive_forward and _car != null:
+		_car.use_player_input = false
+		_car.set_controls(1.0, 0.0, 0.0, false)
+	_apply_preview_camera(mode)
+	for _i: int in 18:
+		if drive_forward and _car != null:
+			_car.set_controls(1.0, 0.0, 0.0, false)
+		await get_tree().process_frame
+	var path: String = _get_shot_filename(mode)
+	if not path.is_empty():
+		get_viewport().get_texture().get_image().save_png(path)
+	get_tree().quit()
+
+
+func _get_shot_filename(mode: String) -> String:
+	var tid: String = layout_data.track_id if layout_data != null else "track"
+	return "screenshots/%s_%s.png" % [tid, mode]
+
+
+func _apply_preview_camera(mode: String) -> void:
+	var cam: Camera3D = get_node_or_null("ChaseCamera") as Camera3D
+	if cam == null:
+		return
+	cam.set_process(false)
+	_configure_shot_camera(mode, cam)
+
+
+func _configure_shot_camera(mode: String, cam: Camera3D) -> void:
+	if (mode == "overview" or mode == "top") and cam != null:
+		cam.fov = 58.0
+		cam.global_position = Vector3(0.0, 740.0, 10.0)
+		cam.look_at(Vector3(0.0, 0.0, 10.0), Vector3.FORWARD)
+		var env_node: WorldEnvironment = get_node_or_null("WorldEnvironment") as WorldEnvironment
+		if env_node != null and env_node.environment != null:
+			env_node.environment.fog_enabled = false
+
+
+func _profile_mobile_fps() -> void:
+	for preset_name: String in ["Low", "Medium", "High", "Ultra"]:
+		QualityManager.apply_preset(self, preset_name)
+		for _i: int in 25:
+			await get_tree().process_frame
+		var sum_fps: float = 0.0
+		var samples: int = 30
+		for _i: int in samples:
+			sum_fps += Engine.get_frames_per_second()
+			await get_tree().process_frame
+		var avg_fps: int = int(round(sum_fps / float(samples)))
+		var rid := get_viewport().get_viewport_rid()
+		var draws: int = RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		var tris: int = RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+		var tex_mb: float = float(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)) / (1024.0 * 1024.0)
+		var tname: String = layout_data.display_name if layout_data != null else name
+		print("MOBILE_PROFILE_%s_%s: FPS=%d draws=%d tris=%d tex=%.1fMB" % [tname.to_upper().replace(" ", "_"), preset_name.to_upper(), avg_fps, draws, tris, tex_mb])
+	get_tree().quit()
+
+
+func _place_car_at_start() -> void:
+	if _car == null or road_samples.is_empty():
+		return
+	var xf: Transform3D = road_samples[0]
+	_car.global_transform = Transform3D(xf.basis, xf.origin + xf.basis.z * 6.0 + Vector3.UP * 0.4)
+	_car.linear_velocity = Vector3.ZERO
+	_car.angular_velocity = Vector3.ZERO
+	_car.reset_physics_interpolation()
+	var cam: ChaseCamera = get_node_or_null("ChaseCamera") as ChaseCamera
+	if cam != null:
+		cam.target = _car
+		cam.snap_to_target()
+
+
+func _apply_car_arg(car_name: String) -> void:
+	var target: String = car_name.to_lower()
+	for i: int in _car_tunings.size():
+		if _car_tunings[i].display_name.to_lower() == target:
+			switch_car(i)
+			return
+
+
+func _apply_driver_arg(driver_name: String) -> void:
+	var target: String = driver_name.to_lower()
+	for i: int in _driver_profiles.size():
+		if _driver_profiles[i].display_name.to_lower() == target:
+			switch_driver(i)
+			return
+
+
+func switch_car(index: int) -> void:
+	if index < 0 or index >= _car_tunings.size() or _car == null:
+		return
+	_current_car_index = index
+	_car.set_car_tuning(_car_tunings[index])
+
+
+func switch_driver(index: int) -> void:
+	if index < 0 or index >= _driver_profiles.size() or _car == null:
+		return
+	_current_driver_index = index
+	_car.set_driver_profile(_driver_profiles[index])
+
+
+func _toggle_pause() -> void:
+	if _pause_menu == null:
+		return
+	if get_tree().paused:
+		_pause_menu.close_pause()
+	else:
+		_pause_menu.open_pause()
+
+
+func _return_to_main_menu() -> void:
+	var am := AudioManager.get_or_create(self)
+	if am != null:
+		am.stop_race_loops()
+		am.start_menu_music()
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var pause_hit := event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")
+	if not pause_hit and event is InputEventKey:
+		var ke := event as InputEventKey
+		pause_hit = ke.pressed and not ke.echo and ke.keycode == KEY_BACK
+	if pause_hit and _pause_menu != null:
+		_toggle_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key_event: InputEventKey = event as InputEventKey
+		var idx: int = key_event.keycode - KEY_1
+		if idx >= 0 and idx < _car_tunings.size():
+			switch_car(idx)
+		elif key_event.keycode == KEY_TAB:
+			switch_car((_current_car_index + 1) % _car_tunings.size())
+		elif key_event.keycode == KEY_V and not _driver_profiles.is_empty():
+			switch_driver((_current_driver_index + 1) % _driver_profiles.size())
+		elif key_event.keycode == KEY_C and _car != null:
+			_car.trigger_driver_cheer()
+		elif key_event.keycode == KEY_H and _car != null:
+			_car.trigger_driver_hit()
+		elif key_event.keycode == KEY_F2:
+			var next_q := QualityManager.cycle_preset(self)
+			if next_q != null and _race_manager != null:
+				var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
+				if hud_node != null:
+					hud_node.update_quality_label(next_q.preset_name)
+
+
+func get_track_length() -> float:
+	return track_length
+
+
+func get_road_samples() -> Array[Transform3D]:
+	return road_samples
+
+
+func get_shortcut_samples() -> Array[Transform3D]:
+	return shortcut_samples
+
+
+func get_road_curve() -> Curve3D:
+	return _road_curve_path.curve if _road_curve_path != null else null
+
+
+func get_checkpoint_count() -> int:
+	return checkpoint_positions.size()
+
+
+func get_passed_checkpoint_count() -> int:
+	var count: int = 0
+	for p: bool in checkpoints_passed:
+		if p:
+			count += 1
+	return count
+
+
+func reset_checkpoints() -> void:
+	for i: int in checkpoints_passed.size():
+		checkpoints_passed[i] = false
+
+
+func get_checkpoint_transforms() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var n: int = road_samples.size()
+	var count: int = checkpoint_positions.size()
+	for c_idx: int in count:
+		var s_idx: int = int((float(c_idx) / float(count)) * float(n)) % n
+		out.append(road_samples[s_idx])
+	return out
+
+
+func get_race_data() -> TrackRaceData:
+	var jcenter: Vector3 = layout_data.jump_zone_center if layout_data != null else Vector3.ZERO
+	var jrad: float = layout_data.jump_zone_radius if layout_data != null else 34.0
+	return TrackRoadBuilder.build_track_race_data(road_samples, shortcut_samples, checkpoint_positions, jcenter, jrad)

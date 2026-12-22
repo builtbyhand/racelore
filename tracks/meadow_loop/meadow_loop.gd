@@ -1,22 +1,6 @@
 class_name MeadowLoop
-extends Node3D
+extends BaseTrack
 
-const CAR_TUNING_PATHS: Array[String] = [
-	"res://cars/buggy/buggy_tuning.tres",
-	"res://cars/teapot/teapot_tuning.tres",
-	"res://cars/sardine/sardine_tuning.tres",
-	"res://cars/loaf/loaf_tuning.tres",
-	"res://cars/comet/comet_tuning.tres",
-	"res://cars/beetle/beetle_tuning.tres",
-]
-const DRIVER_PROFILE_PATHS: Array[String] = [
-	"res://drivers/nib/nib_profile.tres",
-	"res://drivers/brom/brom_profile.tres",
-	"res://drivers/pip/pip_profile.tres",
-	"res://drivers/zuzu/zuzu_profile.tres",
-	"res://drivers/rook/rook_profile.tres",
-	"res://drivers/tansy/tansy_profile.tres",
-]
 const VILLAGE_SPOTS: Array[Array] = [
 	[Vector3(14.0, 3.2, 198.0), 15.0],
 	[Vector3(34.0, 3.2, 195.0), -10.0],
@@ -25,15 +9,6 @@ const VILLAGE_SPOTS: Array[Array] = [
 	[Vector3(44.0, 3.2, 180.0), 5.0],
 ]
 
-@onready var _car: Car = $Car as Car
-@onready var _hud_label: Label = $Hud/StatusLabel as Label
-@onready var _road_curve_path: Path3D = $RoadPath as Path3D
-
-var _car_tunings: Array[CarTuning] = []
-var _current_car_index: int = 0
-var _driver_profiles: Array[DriverProfile] = []
-var _current_driver_index: int = 0
-
 var _road: MeadowLoopRoad = MeadowLoopRoad.new()
 var _river: MeadowLoopRiver = MeadowLoopRiver.new()
 var _terrain_builder: MeadowLoopTerrain = MeadowLoopTerrain.new()
@@ -41,28 +16,19 @@ var _scenery: MeadowLoopScenery = MeadowLoopScenery.new()
 
 var _outline_material: ShaderMaterial = null
 var _lap_time: float = 0.0
-var _anim_time: float = 0.0
-var _ready_for_play: bool = false
-var _race_manager: RaceManager = null
-var _pause_menu: PauseMenu = null
-var _show_debug_fps: bool = false
 
 
 func _ready() -> void:
 	_outline_material = ShaderMaterial.new()
 	_outline_material.shader = preload("res://shaders/outline.gdshader")
-
-	for path: String in CAR_TUNING_PATHS:
-		var t: CarTuning = load(path) as CarTuning
-		if t != null:
-			_car_tunings.append(t)
-	for path: String in DRIVER_PROFILE_PATHS:
-		if ResourceLoader.exists(path):
-			var p: DriverProfile = load(path) as DriverProfile
-			if p != null:
-				_driver_profiles.append(p)
+	_load_cars_and_drivers()
 
 	_road.build(self, _road_curve_path)
+	road_samples = _road.road_samples
+	shortcut_samples = _road.shortcut_samples
+	checkpoint_positions = _road.checkpoint_positions
+	track_length = _road.track_length
+
 	_river.build_samples()
 	_terrain_builder.build(self, _road, _river, VILLAGE_SPOTS)
 	_river.build_water_mesh(self)
@@ -70,111 +36,34 @@ func _ready() -> void:
 	_scenery.build_instanced_scenery(self, _road, _river, _terrain_builder, _outline_material)
 	_spawn_item_boxes()
 	_place_car_at_start()
-	GameSettings.ensure_loaded()
-	if not _car_tunings.is_empty():
-		switch_car(clampi(GameSettings.last_car_index, 0, _car_tunings.size() - 1))
-	if not _driver_profiles.is_empty():
-		switch_driver(clampi(GameSettings.last_driver_index, 0, _driver_profiles.size() - 1))
-
-	var user_args: PackedStringArray = OS.get_cmdline_user_args()
-	_show_debug_fps = ("--show-fps" in user_args) or ("--debug-hud" in user_args)
-	if _hud_label != null:
-		_hud_label.visible = _show_debug_fps
-		_hud_label.position = Vector2(20.0, 155.0)
-
-	var is_preview_cam: bool = false
-	var is_all_ai: bool = "--all-ai" in user_args
-	var skip_cd: bool = "--skip-countdown" in user_args
-	for arg: String in user_args:
-		if arg.begins_with("--cam="):
-			is_preview_cam = true
-		elif arg == "--drive":
-			is_preview_cam = true
-
-	if not is_preview_cam and not ("--no-race" in user_args) and not has_meta("no_race"):
-		_race_manager = RaceManager.new()
-		_race_manager.name = "RaceManager"
-		add_child(_race_manager)
-		_race_manager.setup(self, _car, is_all_ai, skip_cd, DisplayServer.get_name() != "headless")
-
-	for arg: String in user_args:
-		if arg.begins_with("--car="):
-			_apply_car_arg(arg.trim_prefix("--car="))
-		elif arg.begins_with("--driver="):
-			_apply_driver_arg(arg.trim_prefix("--driver="))
-		elif arg.begins_with("--cam="):
-			_apply_preview_camera(arg.trim_prefix("--cam="))
-		elif arg == "--drive":
-			_car.use_player_input = false
-			_car.set_controls(1.0, 0.0, 0.0, false)
-
-	GameSettings.apply_to_scene(self)
-	if _race_manager != null:
-		var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
-		var ap := QualityManager.get_active_preset()
-		if hud_node != null:
-			hud_node.set_debug_quality_visible(_show_debug_fps)
-			if ap != null:
-				hud_node.update_quality_label(ap.preset_name)
-			hud_node.pause_requested.connect(_toggle_pause)
-			hud_node.main_menu_requested.connect(_return_to_main_menu)
-		_pause_menu = PauseMenu.new()
-		_pause_menu.resume_requested.connect(func() -> void: _pause_menu.close_pause())
-		_pause_menu.restart_requested.connect(func() -> void:
-			_pause_menu.close_pause()
-			_race_manager.restart_race()
-		)
-		_pause_menu.main_menu_requested.connect(_return_to_main_menu)
-		add_child(_pause_menu)
-		if DisplayServer.get_name() != "headless" and not ("--fx-sheets" in user_args) and not ("--profile-mobile" in user_args):
-			var am := AudioManager.get_or_create(self)
-			if am != null:
-				am.start_race_music()
-
-	if DisplayServer.get_name() != "headless":
-		_warm_up_shaders_and_start(user_args)
-	else:
-		_ready_for_play = true
+	_finalize_track_ready("meadow", Color(0.24, 0.56, 0.94, 1.0))
 
 
-func _warm_up_shaders_and_start(user_args: PackedStringArray) -> void:
-	# Cover viewport briefly during initial shader/pipeline compilation so there is no stall when revealed
-	var cover := ColorRect.new()
-	cover.color = Color(0.24, 0.56, 0.94, 1.0)
-	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
-	$Hud.add_child(cover)
-	if _car != null:
-		_car.freeze = true
-	for _i: int in 12:
-		await get_tree().process_frame
-	cover.queue_free()
-	if _car != null:
-		_car.freeze = false
+func _handle_extra_cli_args(user_args: PackedStringArray) -> bool:
 	_lap_time = 0.0
-	_ready_for_play = true
-
 	if "--profile-fps" in user_args:
 		_profile_fps_around_lap()
-		return
+		return true
 	if "--profile-mobile" in user_args:
 		_profile_mobile_fps()
-		return
+		return true
 	if "--phase6-shots" in user_args:
 		_take_phase6_screenshots_and_quit()
-		return
+		return true
 	if "--phase7-shots" in user_args:
 		_take_phase7_screenshots_and_quit()
-		return
+		return true
 	if "--fx-sheets" in user_args:
 		FxSheetsRunner.run(self, _race_manager, $ChaseCamera as ChaseCamera)
-		return
+		return true
 	for arg: String in user_args:
 		if arg.begins_with("--race-shot="):
 			_take_race_screenshot_and_quit(arg.trim_prefix("--race-shot="))
-			return
+			return true
 		elif arg.begins_with("--shot="):
-			_take_screenshot_and_quit(arg.trim_prefix("--shot="), "--drive" in user_args)
-			return
+			_take_meadow_shot_and_quit(arg.trim_prefix("--shot="), "--drive" in user_args)
+			return true
+	return false
 
 
 func _take_race_screenshot_and_quit(mode: String) -> void:
@@ -591,7 +480,7 @@ func _count_active_particles(node: Node) -> int:
 	return total
 
 
-func _take_screenshot_and_quit(shot_path: String, drive_first: bool = false) -> void:
+func _take_meadow_shot_and_quit(shot_path: String, drive_first: bool = false) -> void:
 	var frames: int = 120 if drive_first else 8
 	for _i: int in frames:
 		if drive_first and _car != null:
@@ -602,13 +491,9 @@ func _take_screenshot_and_quit(shot_path: String, drive_first: bool = false) -> 
 	get_tree().quit()
 
 
-func _apply_preview_camera(mode: String) -> void:
-	var cam: Camera3D = $ChaseCamera as Camera3D
-	if cam == null:
-		return
-	cam.set_process(false)
+func _configure_shot_camera(mode: String, cam: Camera3D) -> void:
 	match mode:
-		"top":
+		"top", "overview":
 			cam.fov = 58.0
 			cam.global_position = Vector3(10.0, 740.0, 5.0)
 			cam.look_at(Vector3(10.0, 0.0, 5.0), Vector3.FORWARD)
@@ -641,18 +526,6 @@ func _apply_preview_camera(mode: String) -> void:
 			cam.look_at(Vector3(105.0, 0.0, 115.0), Vector3.UP)
 
 
-func get_track_length() -> float:
-	return _road.track_length
-
-
-func get_road_samples() -> Array[Transform3D]:
-	return _road.road_samples
-
-
-func get_shortcut_samples() -> Array[Transform3D]:
-	return _road.shortcut_samples
-
-
 func get_river_samples() -> Array[Vector3]:
 	return _river.river_samples
 
@@ -665,16 +538,8 @@ func _spawn_item_boxes() -> void:
 	TrackRoadBuilder.spawn_item_box_rows(self, _road.road_samples)
 
 
-func get_road_curve() -> Curve3D:
-	return _road_curve_path.curve
-
-
 func get_race_data() -> TrackRaceData:
 	return _road.get_track_race_data()
-
-
-func get_checkpoint_count() -> int:
-	return _road.checkpoint_positions.size()
 
 
 func get_passed_checkpoint_count() -> int:
@@ -696,68 +561,6 @@ func _place_car_at_start() -> void:
 	if cam != null:
 		cam.target = _car
 		cam.snap_to_target()
-
-
-func _toggle_pause() -> void:
-	if _pause_menu == null:
-		return
-	if get_tree().paused:
-		_pause_menu.close_pause()
-	else:
-		_pause_menu.open_pause()
-
-
-func _return_to_main_menu() -> void:
-	var am := AudioManager.get_or_create(self)
-	if am != null:
-		am.stop_race_loops()
-		am.start_menu_music()
-	get_tree().paused = false
-	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	var pause_hit := event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")
-	if not pause_hit and event is InputEventKey:
-		var ke := event as InputEventKey
-		pause_hit = ke.pressed and not ke.echo and ke.keycode == KEY_BACK
-	if pause_hit and _pause_menu != null:
-		_toggle_pause()
-		get_viewport().set_input_as_handled()
-		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		var key_event: InputEventKey = event as InputEventKey
-		var idx: int = key_event.keycode - KEY_1
-		if idx >= 0 and idx < _car_tunings.size():
-			switch_car(idx)
-		elif key_event.keycode == KEY_TAB:
-			switch_car((_current_car_index + 1) % _car_tunings.size())
-		elif key_event.keycode == KEY_V and not _driver_profiles.is_empty():
-			switch_driver((_current_driver_index + 1) % _driver_profiles.size())
-		elif key_event.keycode == KEY_C and _car != null:
-			_car.trigger_driver_cheer()
-		elif key_event.keycode == KEY_H and _car != null:
-			_car.trigger_driver_hit()
-		elif key_event.keycode == KEY_F2:
-			var next_q := QualityManager.cycle_preset(self)
-			if next_q != null and _race_manager != null:
-				var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
-				if hud_node != null:
-					hud_node.update_quality_label(next_q.preset_name)
-
-
-func switch_car(index: int) -> void:
-	if index < 0 or index >= _car_tunings.size() or _car == null:
-		return
-	_current_car_index = index
-	_car.set_car_tuning(_car_tunings[index])
-
-
-func switch_driver(index: int) -> void:
-	if index < 0 or index >= _driver_profiles.size() or _car == null:
-		return
-	_current_driver_index = index
-	_car.set_driver_profile(_driver_profiles[index])
 
 
 func _process(delta: float) -> void:
