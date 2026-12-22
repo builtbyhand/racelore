@@ -12,27 +12,35 @@ static func add_prop_multimesh_chunked(
 	transforms: Array[Transform3D],
 	vis_range: float,
 	shadow_mode: int,
-	lod_dist: float = 76.0
+	lod_dist: float = 76.0,
+	colors: PackedColorArray = PackedColorArray()
 ) -> void:
 	if transforms.is_empty():
 		return
+	var has_cols: bool = colors.size() == transforms.size()
 	var chunks: Dictionary = {}
-	for xf: Transform3D in transforms:
+	for i: int in transforms.size():
+		var xf: Transform3D = transforms[i]
 		var cx: int = int(floor(xf.origin.x / CHUNK_SIZE))
 		var cz: int = int(floor(xf.origin.z / CHUNK_SIZE))
 		var key := Vector2i(cx, cz)
 		if not chunks.has(key):
 			chunks[key] = []
-		(chunks[key] as Array).append(xf)
+		(chunks[key] as Array).append(i)
 
 	for key: Vector2i in chunks:
-		var list: Array = chunks[key] as Array
+		var idxs: Array = chunks[key] as Array
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		if has_cols:
+			mm.use_colors = true
 		mm.mesh = mesh
-		mm.instance_count = list.size()
-		for i: int in list.size():
-			mm.set_instance_transform(i, list[i] as Transform3D)
+		mm.instance_count = idxs.size()
+		for i: int in idxs.size():
+			var src_i: int = int(idxs[i])
+			mm.set_instance_transform(i, transforms[src_i])
+			if has_cols:
+				mm.set_instance_color(i, colors[src_i])
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "%s_%d_%d" % [base_name, key.x, key.y]
 		mmi.multimesh = mm
@@ -43,10 +51,15 @@ static func add_prop_multimesh_chunked(
 			mmi.visibility_range_end_margin = 4.0
 			var mm_lod := MultiMesh.new()
 			mm_lod.transform_format = MultiMesh.TRANSFORM_3D
+			if has_cols:
+				mm_lod.use_colors = true
 			mm_lod.mesh = lod_mesh
-			mm_lod.instance_count = list.size()
-			for i: int in list.size():
-				mm_lod.set_instance_transform(i, list[i] as Transform3D)
+			mm_lod.instance_count = idxs.size()
+			for i: int in idxs.size():
+				var src_i: int = int(idxs[i])
+				mm_lod.set_instance_transform(i, transforms[src_i])
+				if has_cols:
+					mm_lod.set_instance_color(i, colors[src_i])
 			var mmi_lod := MultiMeshInstance3D.new()
 			mmi_lod.name = "%s_LOD_%d_%d" % [base_name, key.x, key.y]
 			mmi_lod.multimesh = mm_lod
@@ -181,3 +194,55 @@ static func make_rock_mesh(srgb_col: Color) -> ArrayMesh:
 	append_mesh_with_color(st, sph, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.85, 0.0)), srgb_col)
 	st.generate_normals()
 	return st.commit()
+
+
+static func add_interior_window(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, room_index: int, rot_y: float = 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = pos
+	mi.rotation.y = rot_y
+	mi.material_override = ToonShaderHelper.create_interior_window_material(room_index)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+static func add_waving_flag(parent: Node3D, pos: Vector3, col: Color) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	parent.add_child(root)
+	add_box(root, "Pole", Vector3(0.0, 2.2, 0.0), Vector3(0.18, 4.4, 0.18), Color(0.76, 0.78, 0.82), false)
+	var banner := MeshInstance3D.new()
+	banner.name = "Banner"
+	var pm := BoxMesh.new()
+	pm.size = Vector3(2.2, 1.1, 0.08)
+	pm.subdivide_width = 4
+	banner.mesh = pm
+	banner.position = Vector3(1.15, 3.7, 0.0)
+	var bmat := ToonShaderHelper.create_toon_material(col, 0.0, 0.65)
+	bmat.set_shader_parameter("wind_sway", 0.9)
+	banner.material_override = bmat
+	banner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(banner)
+	return root
+
+
+static func add_circling_birds(parent: Node3D, center: Vector3, count: int = 10) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.6, 0.18, 0.55)
+	mm.mesh = bm
+	mm.instance_count = count
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "CirclingBirds"
+	mmi.multimesh = mm
+	mmi.material_override = ToonShaderHelper.create_toon_material(Color(0.95, 0.96, 0.98), 0.0, 0.6)
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.set_meta("bird_center", center)
+	mmi.add_to_group("animated_birds")
+	parent.add_child(mmi)
+	return mmi

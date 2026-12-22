@@ -115,20 +115,23 @@ static func add_road_meshes(
 			else:
 				_emit_quad(st_curb, c0_a, c0_b, c1_a, c1_b, u0, u1, c_col)
 
-	var mat := ToonShaderHelper.create_toon_material(Color.WHITE, 0.0, 0.5)
-	mat.set_shader_parameter("use_vertex_color", true)
+	var asphalt_tex: Texture2D = load("res://textures/asphalt.png") as Texture2D
+	var road_mat := ToonShaderHelper.create_toon_material(Color.WHITE, 0.0, 0.48, asphalt_tex, true, Vector2(0.8, 0.8))
+	road_mat.set_shader_parameter("use_vertex_color", true)
+	var curb_mat := ToonShaderHelper.create_toon_material(Color.WHITE, 0.0, 0.55)
+	curb_mat.set_shader_parameter("use_vertex_color", true)
 
 	var road_mi := MeshInstance3D.new()
 	road_mi.name = "RoadSurface"
 	road_mi.mesh = st_road.commit()
-	road_mi.material_override = mat
+	road_mi.material_override = road_mat
 	road_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(road_mi)
 
 	var curb_mi := MeshInstance3D.new()
 	curb_mi.name = "RoadCurbs"
 	curb_mi.mesh = st_curb.commit()
-	curb_mi.material_override = mat
+	curb_mi.material_override = curb_mat
 	curb_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(curb_mi)
 

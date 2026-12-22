@@ -10,15 +10,15 @@ var terrain: Node3D = null
 var _heights: PackedFloat32Array = PackedFloat32Array()
 
 
-func build(parent: Node3D, baked_path: String, height_fn: Callable, color_fn: Callable, dist_fn: Callable) -> void:
+func build(parent: Node3D, baked_path: String, height_fn: Callable, color_fn: Callable, dist_fn: Callable, custom_mat: ShaderMaterial = null) -> void:
 	if ResourceLoader.exists(baked_path):
-		load_baked(parent, baked_path)
+		load_baked(parent, baked_path, custom_mat)
 		return
-	bake_to_scene(baked_path, height_fn, color_fn, dist_fn)
-	load_baked(parent, baked_path)
+	bake_to_scene(baked_path, height_fn, color_fn, dist_fn, custom_mat != null)
+	load_baked(parent, baked_path, custom_mat)
 
 
-func load_baked(parent: Node3D, baked_path: String) -> void:
+func load_baked(parent: Node3D, baked_path: String, custom_mat: ShaderMaterial = null) -> void:
 	var packed: PackedScene = load(baked_path) as PackedScene
 	if packed == null:
 		push_error("TrackTerrainBaker: missing baked terrain at %s" % baked_path)
@@ -26,6 +26,10 @@ func load_baked(parent: Node3D, baked_path: String) -> void:
 	terrain = packed.instantiate() as Node3D
 	terrain.name = "BakedTerrain"
 	parent.add_child(terrain)
+	if custom_mat != null:
+		for child: Node in terrain.get_children():
+			if child is MeshInstance3D:
+				(child as MeshInstance3D).material_override = custom_mat
 	var col_shape: CollisionShape3D = terrain.get_node_or_null("TerrainCollision/CollisionShape3D") as CollisionShape3D
 	if col_shape != null and col_shape.shape is HeightMapShape3D:
 		_heights = (col_shape.shape as HeightMapShape3D).map_data
@@ -49,7 +53,7 @@ func get_height(pos: Vector3) -> float:
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
 
 
-func bake_to_scene(baked_path: String, height_fn: Callable, color_fn: Callable, dist_fn: Callable) -> void:
+func bake_to_scene(baked_path: String, height_fn: Callable, color_fn: Callable, dist_fn: Callable, raw_splat_weights: bool = false) -> void:
 	var heights := PackedFloat32Array()
 	heights.resize(TOTAL_SIZE * TOTAL_SIZE)
 	var colors := PackedColorArray()
@@ -63,7 +67,7 @@ func bake_to_scene(baked_path: String, height_fn: Callable, color_fn: Callable, 
 			var h: float = float(height_fn.call(wx, wz))
 			var col: Color = color_fn.call(wx, wz, h) as Color
 			heights[idx] = h
-			colors[idx] = col.srgb_to_linear()
+			colors[idx] = col if raw_splat_weights else col.srgb_to_linear()
 
 	var root := Node3D.new()
 	root.name = "BakedTerrain"

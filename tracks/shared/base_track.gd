@@ -97,6 +97,11 @@ func _finalize_track_ready(track_id: String, warm_color: Color) -> void:
 			_car.set_controls(1.0, 0.0, 0.0, false)
 
 	GameSettings.apply_to_scene(self)
+	if DisplayServer.get_name() != "headless":
+		DecalPool.get_or_create(self)
+	for arg: String in user_args:
+		if arg.begins_with("--preset="):
+			QualityManager.apply_preset(self, arg.trim_prefix("--preset="))
 	if _race_manager != null:
 		var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
 		var ap := QualityManager.get_active_preset()
@@ -163,11 +168,14 @@ func _take_screenshot_and_quit(mode: String, drive_forward: bool) -> void:
 		_car.use_player_input = false
 		_car.set_controls(1.0, 0.0, 0.0, false)
 	_apply_preview_camera(mode)
-	for _i: int in 18:
+	for _i: int in 24:
 		if drive_forward and _car != null:
 			_car.set_controls(1.0, 0.0, 0.0, false)
 		await get_tree().process_frame
 	var path: String = _get_shot_filename(mode)
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot-out="):
+			path = arg.trim_prefix("--shot-out=")
 	if not path.is_empty():
 		get_viewport().get_texture().get_image().save_png(path)
 	get_tree().quit()
@@ -183,7 +191,41 @@ func _apply_preview_camera(mode: String) -> void:
 	if cam == null:
 		return
 	cam.set_process(false)
+	if mode == "overview" or mode == "top":
+		var stars := get_node_or_null("NightStars") as Node3D
+		if stars != null:
+			stars.visible = false
+		var snow := get_node_or_null("FallingSnow") as Node3D
+		if snow != null:
+			snow.visible = false
+		var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
+		if env_node != null and env_node.environment != null:
+			env_node.environment.fog_enabled = false
+			env_node.environment.ambient_light_energy = maxf(env_node.environment.ambient_light_energy, 1.0)
 	_configure_shot_camera(mode, cam)
+
+
+func _update_shared_animations(delta: float) -> void:
+	_anim_time += delta
+	if _car != null:
+		var cpos: Vector3 = _car.global_position
+		for wn: Node in get_tree().get_nodes_in_group("water_surfaces"):
+			if wn is MeshInstance3D:
+				var mat := (wn as MeshInstance3D).material_override as ShaderMaterial
+				if mat != null:
+					mat.set_shader_parameter("car_world_pos", cpos)
+	for bn: Node in get_tree().get_nodes_in_group("animated_birds"):
+		if bn is MultiMeshInstance3D:
+			var mmi := bn as MultiMeshInstance3D
+			var mm := mmi.multimesh
+			var center: Vector3 = mmi.get_meta("bird_center", Vector3.ZERO) as Vector3
+			if mm != null:
+				for bi: int in mm.instance_count:
+					var ang: float = _anim_time * 0.42 + float(bi) * (TAU / float(maxi(mm.instance_count, 1)))
+					var rad: float = 48.0 + float(bi % 3) * 18.0
+					var bpos := center + Vector3(cos(ang) * rad, sin(_anim_time * 1.6 + float(bi)) * 2.5, sin(ang) * rad)
+					var xf := Transform3D(Basis(Vector3.UP, -ang), bpos)
+					mm.set_instance_transform(bi, xf)
 
 
 func _configure_shot_camera(mode: String, cam: Camera3D) -> void:

@@ -121,5 +121,9 @@ func _on_body_entered(body: Node3D) -> void:
 			pool.play_effekseer(EffectPool.FX_ROCKET_HIT, target.global_position + Vector3.UP * 0.7, 0.65)
 			pool.play_sparkle_burst(target.global_position + Vector3.UP * 0.6, Color(1.0, 0.55, 0.12))
 			pool.play_shockwave(target.global_position + Vector3.UP * 0.5, Vector3.FORWARD, Color(1.0, 0.45, 0.15))
+		if DisplayServer.get_name() != "headless":
+			var dpool := DecalPool.get_or_create(target)
+			if dpool != null:
+				dpool.spawn_decal(target.global_position, randf_range(0.0, TAU), DecalPool.Kind.SCORCH_OIL, Vector2(3.6, 3.6), 18.0)
 		AbilitySfx.play_tone(target, "rocket_hit", 220.0, 75.0, 0.30)
 		queue_free()

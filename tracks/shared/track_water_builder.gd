@@ -2,6 +2,8 @@ class_name TrackWaterBuilder
 extends RefCounted
 
 const WATER_SHADER: Shader = preload("res://shaders/water.gdshader")
+const CAUSTICS_TEX: Texture2D = preload("res://textures/caustics.png")
+const BIOLUM_TEX: Texture2D = preload("res://textures/biolum.png")
 
 
 static func build_water_rect(
@@ -12,7 +14,9 @@ static func build_water_rect(
 	shallow_col: Color,
 	deep_col: Color,
 	foam_col: Color,
-	wave_speed: float = 0.65
+	wave_speed: float = 0.65,
+	biolum_strength: float = 0.0,
+	biolum_col: Color = Color(0.10, 0.95, 0.85)
 ) -> MeshInstance3D:
 	var pm := PlaneMesh.new()
 	pm.size = size
@@ -24,11 +28,17 @@ static func build_water_rect(
 	mat.set_shader_parameter("deep_color", deep_col)
 	mat.set_shader_parameter("foam_color", foam_col)
 	mat.set_shader_parameter("wave_speed", wave_speed)
+	mat.set_shader_parameter("caustics_tex", CAUSTICS_TEX)
+	mat.set_shader_parameter("caustics_strength", 0.45)
+	mat.set_shader_parameter("biolum_tex", BIOLUM_TEX)
+	mat.set_shader_parameter("biolum_strength", biolum_strength)
+	mat.set_shader_parameter("biolum_color", biolum_col)
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	mi.mesh = pm
 	mi.position = center
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group("water_surfaces")
 	parent.add_child(mi)
 	return mi

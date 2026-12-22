@@ -49,6 +49,8 @@ var _prev_vy: float = 0.0
 var _was_boosting: bool = false
 var _prev_drift_level: int = 0
 var _skid_timer: float = 0.0
+var _decal_timer: float = 0.0
+var _grime_level: float = 0.0
 var _trail_timer: float = 0.0
 var _flicker_time: float = 0.0
 
@@ -485,12 +487,29 @@ func _physics_process(delta: float) -> void:
 				var alpha: float = 0.56 if surf == Car.SurfaceType.ROAD else 0.28
 				pool.add_skid_ribbon_point(rid_base, left_p, car.global_basis.x, 0.14, alpha)
 				pool.add_skid_ribbon_point(rid_base + 1, right_p, car.global_basis.x, 0.14, alpha)
+		_decal_timer += delta
+		if _decal_timer >= 0.16 and DisplayServer.get_name() != "headless":
+			_decal_timer = 0.0
+			var dpool := DecalPool.get_or_create(car)
+			if dpool != null:
+				var dkind: int = DecalPool.Kind.ICE_SCRATCH if surf == Car.SurfaceType.ICE else DecalPool.Kind.TIRE_MARK
+				dpool.spawn_decal(car.global_position, car.rotation.y, dkind, Vector2(2.0, 2.6), 12.0)
 	else:
 		_skid_timer = 0.0
+		_decal_timer = 0.0
 		var pool: EffectPool = EffectPool.get_or_create(car)
 		if pool != null:
 			pool.break_skid_ribbon(rid_base)
 			pool.break_skid_ribbon(rid_base + 1)
+
+	# Subtle dirt/snow grime accumulation on car body when off-road or on ice
+	if grounded >= 2 and (car.is_offroad() or surf == Car.SurfaceType.ICE):
+		_grime_level = minf(_grime_level + delta * 0.25, 0.45)
+	elif grounded >= 2 and surf == Car.SurfaceType.ROAD:
+		_grime_level = maxf(_grime_level - delta * 0.03, 0.0)
+	if not distant_skip:
+		var gcol := Color(0.88, 0.94, 1.0) if surf == Car.SurfaceType.ICE else Color(0.36, 0.28, 0.18)
+		_apply_car_grime(_grime_level, gcol)
 
 
 func reset_fx() -> void:
@@ -541,6 +560,19 @@ func _add_cam_trauma(amount: float) -> void:
 	var cam: ChaseCamera = car.get_viewport().get_camera_3d() as ChaseCamera
 	if cam != null and cam.has_method("add_trauma"):
 		cam.add_trauma(amount)
+
+
+func _apply_car_grime(amount: float, col: Color) -> void:
+	var vis := car.get_node_or_null("VisualRoot")
+	if vis == null:
+		return
+	for child: Node in vis.get_children():
+		if child is MeshInstance3D:
+			var mi := child as MeshInstance3D
+			var mat := mi.get_active_material(0) as ShaderMaterial
+			if mat != null and mat.shader == ToonShaderHelper.TOON_SHADER:
+				mat.set_shader_parameter("grime_amount", amount)
+				mat.set_shader_parameter("grime_color", col)
 
 
 func _add_cam_fov_kick(amount: float) -> void:
