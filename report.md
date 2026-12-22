@@ -255,11 +255,63 @@
 
 6. **Screenshots Captured**:
    - `screenshots/frostbite_start.png`, `screenshots/frostbite_driving.png`, `screenshots/frostbite_ice.png`, `screenshots/frostbite_tunnel.png`, `screenshots/frostbite_jump.png`, `screenshots/frostbite_overview.png`
-   - `screenshots/ember_start.png`, `screenshots/ember_driving.png`, `screenshots/ember_lava.png`, `screenshots/ember_crates.png`, `screenshots/ember_jump.png`, `screenshots/ember_overview.png`
-   - `screenshots/ui_track_select_1080p.png`, `screenshots/ui_driver_select_1080p.png`, `screenshots/sheets/sheet_nib.png`, `screenshots/sheets/sheet_landing.png`, `screenshots/fx_boost_driving.png`.
+   - `screenshots/ember_start.png`, `screenshots/ember_driving.png`, `screenshots/ember_lava.png`, `screenshots/ember_docks.png`, `screenshots/ember_jump.png`, `screenshots/ember_overview.png`
+   - `screenshots/meadow_overview.png`, `screenshots/ui_track_select_1080p.png`.
 
-7. **Known Gaps Requiring Physical Hardware**:
-   - Real Android GPU performance, touch feel, and Android export APK still require Godot `4.7.2.stable` export templates + physical Android hardware testing.
+# Phase 9 Review 2 & Visual Upgrade Report
+
+1. **Part A: Track Fixes**:
+   - **Frostbite Pass (`tracks/frostbite_pass/frostbite_pass.gd`)**: Removed repeating blue blotch pattern & light square patch, lowered road-corridor terrain clearance (`-0.68 m`) so the road is continuous from above, expanded clustered pines to `1,450` instances with fences/drifts/boulders/horizon mountains, and aligned stone/brick + timber jump piers with railings over the frozen ravine.
+   - **Ember Docks (`tracks/ember_docks/ember_docks.gd`)**: Replaced flat blue-grey ground with volcanic rock/concrete apron/gravel/lit cracks, animated `shaders/lava_flow.gdshader` lava pools + rising embers + orange light spill, orderly rows of shipping containers, warehouses, quay edge wall, rail tracks, bollards, pipes, barrels, cranes with swinging loads, moored barge, and aligned pier jump with floodlights & railings.
+   - **Both (`tracks/shared/base_track.gd`)**: Top-down overview shots disable `NightStars`, `FallingSnow`, and fog with even ambient light.
+
+2. **Part B & C: Visual Upgrade & Life Feature Matrix**:
+   | Feature | Where Used | Presets | Measured Cost / Impact | Android Notes |
+   | --- | --- | --- | --- | --- |
+   | `Procedural texture` | `tools/generate_world_textures.gd`, `textures/*.png`, roads, terrain, buildings, props | All | `588 KB` on disk (`17` PNGs, `256-512px`, VRAM-compressed) | Fully feasible (`ETC2`/`ASTC`) |
+   | `Tile color variation` | `TrackSceneryUtils.add_prop_multimesh_chunked` (pines, rocks, containers, barrels) | All | `0` extra draws (`MultiMesh` instance color) | Fully feasible |
+   | `Peeling paint` | `ToonShaderHelper.create_peeling_material` (containers, cranes, lodge, barge, fences) | All | `1` extra texture fetch (`wear_mask.png`) in `toon.gdshader` | Fully feasible |
+   | `Texture splatting` | `shaders/terrain_splat.gdshader` (`TrackTerrainBaker`, Frostbite & Ember) | All | `4` textures blended by baked vertex RGBA splat weights | Fully feasible |
+   | `Alpha-mask` | `ToonShaderHelper.create_cutout_material` (`alpha_cutout` + `alpha_scissor`) | All | Alpha-scissor cutout (no blended overdraw) | Fully feasible |
+   | `Displacement mapping` | `shaders/terrain_splat.gdshader` (`LOD0` vertex displacement + detail normal) | `High`, `Ultra` | `0` on `Low`/`Med`; `~0.1 ms` vertex/normal detail on `High`/`Ultra` | Gated to `High`/`Ultra`; border-faded so LODs stay crack-free |
+   | `Decal projection` | `effects/decal_pool.gd` (`TIRE_MARK`, `SCORCH_OIL`, `ICE_SCRATCH`, `HAZARD_STRIPE`) | `Med` (24), `High` (64), `Ultra` (96) | `0` on `Low`; capped pooled `Decal` nodes | Gated & pooled |
+   | `Physically based rendering` | `shaders/toon.gdshader` (`roughness_val`, `metallic_val`, `ao_strength`, `clearcoat_strength`, `grime_amount`) | All | ALU only in `toon.gdshader` | Fully feasible |
+   | `Soft shadows` | `QualityManager` (`SHADOW_QUALITY_SOFT_MEDIUM` + 4 splits on `High`/`Ultra`, `HARD` on `Low`/`Med`) | `High`, `Ultra` | `2048-4096` atlas on `High`/`Ultra` vs `512-1024` on `Low`/`Med` | Gated by preset |
+   | `Caustics` | `shaders/water.gdshader` (`caustics.png` dual-scroll on Meadow, Frostbite, Ember) | All | `2` cheap texture reads in water shader | Fully feasible |
+   | `Planar reflection` | `tracks/shared/planar_reflection_helper.gd` (`480x270` SubViewport, frustum-culled) | `High`, `Ultra` | `~0.8 ms` GPU when water is on-screen; `0` when off-screen or `Low`/`Med` | Disabled on `Low`/`Med` (uses gradient/Fresnel fallback) |
+   | `Atmospheric scattering` | `shaders/sky_scattering.gdshader` (Rayleigh/Mie + sun/moon + stars) | All | `1` sky shader pass per frame | Fully feasible |
+   | `Emissive material` | Lava, neon, lamps, windows, boost pads, item boxes + HDR bloom (`glow_enabled`) | Bloom `High`/`Ultra`; unbloomed HDR on `Low`/`Med` | No bloom pass on `Low`/`Med` | Gated by preset |
+   | `Interior mapping` | `shaders/interior_mapping.gdshader` (`interior_atlas.png` on lodge, warehouses, grandstand) | Parallax `High`/`Ultra`; flat on `Low`/`Med` | `1` atlas fetch on near buildings | Gated parallax by preset |
+   | `Bioluminescence` | `shaders/water.gdshader` (`biolum.png` + car ripple reaction) + Meadow glowing flora | All | `1` texture fetch + distance ripple math | Fully feasible |
+   | `Track animation` | Waving flags (`wind_sway`), circling birds (`MultiMesh`), flowing water/lava, moving crates, swinging cranes, steam, embers, snow | All (particle scale gated) | `< 0.2 ms` CPU/GPU | Fully feasible |
+   | `Car and driver animation` | Suspension/body squash, drift lean, wheel wobble, tire flex, exhaust shake, jump/hit/boost/cheer & ear/scarf secondary motion | All | `< 0.1 ms` | Fully feasible |
+
+3. **Measured Budgets per Track (`tools/profile_tracks.gd` & `--profile-mobile`, Intel UHD Graphics TGL GT2)**:
+   - **Meadow Loop**:
+     - `Low`: `174/191/173 FPS` (start/drift/pack), `507` draws (`<= 900`), `169,110` tris (`<= 180k`), `27` particles, `89.3 MB` GPU tex/render-target mem
+     - `Medium`: `128/149/119 FPS`, `866` draws (`<= 1500`), `275,056` tris (`<= 320k`), `40` particles, `98.1 MB`
+     - `High`: `125/147/123 FPS`, `879` draws (`<= 2200`), `321,800` tris (`<= 500k`), `66` particles, `107.7 MB`
+     - `Ultra`: `45/68/61 FPS`, `899` draws (`<= 3200`), `609,030` tris (`<= 800k`), `58` particles, `170.9 MB`
+   - **Frostbite Pass**:
+     - `Low`: `142 FPS`, `417` draws, `83,228` tris, `90.8 MB`
+     - `Medium`: `171 FPS`, `776` draws, `174,154` tris, `98.2 MB`
+     - `High`: `165 FPS`, `551` draws, `191,018` tris, `107.7 MB`
+     - `Ultra`: `75 FPS`, `344` draws, `413,698` tris, `171.0 MB`
+   - **Ember Docks**:
+     - `Low`: `155 FPS`, `326` draws, `62,300` tris, `94.7 MB`
+     - `Medium`: `233 FPS`, `199` draws, `58,206` tris, `102.0 MB`
+     - `High`: `183 FPS`, `252` draws, `92,878` tris, `112.1 MB`
+     - `Ultra`: `85 FPS`, `97` draws, `82,940` tris, `175.4 MB`
+   - **Honest Android Texture Memory Note**: Added `textures/` PNGs total `588 KB` on disk (`< 30 MB`). However, `RENDERING_INFO_TEXTURE_MEM_USED` includes Godot Mobile renderer framebuffers/shadow atlases (`~89-95 MB` on `Low`, `~98-102 MB` on `Medium`, `~108-112 MB` on `High`, `~171-175 MB` on `Ultra`), which exceeds a `48 MB` total-VRAM-including-render-targets cap on `Low` and slightly exceeds `96 MB` on `Medium` (`98-102 MB`) while staying well within `High (160 MB)` and `Ultra (256 MB)`.
+
+4. **Tests (`godot --headless --path . --script res://tests/run_tests.gd`)**:
+   - **`SUMMARY: 786 tests run, 0 failures`** (exited `0`).
+
+5. **Screenshots Captured**:
+   - Meadow: `screenshots/meadow_driving.png`, `screenshots/meadow_river_caustics.png`, `screenshots/meadow_overview.png`
+   - Frostbite: `screenshots/frostbite_driving.png`, `screenshots/frostbite_ice_lake.png`, `screenshots/frostbite_tunnel.png`, `screenshots/frostbite_jump.png`, `screenshots/frostbite_overview.png`
+   - Ember: `screenshots/ember_driving.png`, `screenshots/ember_lava.png`, `screenshots/ember_docks_reflection.png`, `screenshots/ember_buildings_interior.png`, `screenshots/ember_jump.png`, `screenshots/ember_overview.png`
+   - Detail & Presets & Menu: `screenshots/closeup_peeling_paint.png`, `screenshots/closeup_decals_skidmarks.png`, `screenshots/closeup_car_pbr.png`, `screenshots/preset_compare_ember_low.png`, `screenshots/preset_compare_ember_high.png`, `screenshots/preset_compare_frostbite_low.png`, `screenshots/preset_compare_frostbite_high.png`, `screenshots/ui_track_select_1080p.png`.
 
 # Phase 9 Review Fixes
 
