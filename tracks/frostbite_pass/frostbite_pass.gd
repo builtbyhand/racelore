@@ -47,9 +47,10 @@ func _configure_alpine_sky() -> void:
 	var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env_node != null and env_node.environment != null:
 		var env := env_node.environment
-		env.ambient_light_color = Color(0.70, 0.82, 0.96)
-		env.ambient_light_energy = 0.75
-		env.fog_enabled = true
+		env.ambient_light_color = Color(0.72, 0.84, 0.98)
+		env.ambient_light_energy = 0.78
+		env.fog_enabled = QualityManager.get_effect_detail() >= 1
+		env.set_meta("base_fog_enabled", true)
 		env.fog_light_color = Color(0.74, 0.86, 0.98)
 		env.fog_density = 0.00075
 		if env.sky == null:
@@ -58,6 +59,7 @@ func _configure_alpine_sky() -> void:
 			Color(0.22, 0.46, 0.84), Color(0.72, 0.86, 0.98), Color(0.95, 0.98, 1.0),
 			Color(0.56, 0.70, 0.84), Vector3(0.35, 0.58, -0.60), 0.32, 0.0
 		)
+	TrackSceneryUtils.add_static_sky_probe(self, Vector3(0.0, 40.0, 0.0), Vector3(1400.0, 300.0, 1400.0), Color(0.72, 0.85, 0.98), 0.62)
 
 
 func _create_splat_material() -> ShaderMaterial:
@@ -67,12 +69,13 @@ func _create_splat_material() -> ShaderMaterial:
 	mat.set_shader_parameter("tex_1", preload("res://textures/snow.png"))
 	mat.set_shader_parameter("tex_2", preload("res://textures/ice.png"))
 	mat.set_shader_parameter("tex_3", preload("res://textures/volcanic.png"))
-	mat.set_shader_parameter("tint_0", Color(0.95, 0.98, 1.0))
-	mat.set_shader_parameter("tint_1", Color(0.72, 0.82, 0.94))
+	mat.set_shader_parameter("tint_0", Color(0.96, 0.98, 1.0))
+	mat.set_shader_parameter("tint_1", Color(0.76, 0.85, 0.96))
 	mat.set_shader_parameter("tint_2", Color(0.68, 0.88, 1.0))
-	mat.set_shader_parameter("tint_3", Color(0.54, 0.58, 0.66))
-	mat.set_shader_parameter("uv_scale", 0.075)
-	mat.set_shader_parameter("detail_strength", 0.38 if QualityManager.get_effect_detail() >= 2 else 0.0)
+	mat.set_shader_parameter("tint_3", Color(0.66, 0.72, 0.82))
+	mat.set_shader_parameter("uv_scale", 0.055)
+	mat.set_shader_parameter("mapping_mode", QualityManager.get_effect_detail())
+	mat.set_shader_parameter("detail_strength", 0.22 if QualityManager.get_effect_detail() >= 2 else 0.0)
 	return mat
 
 
@@ -183,28 +186,29 @@ func _sample_terrain_height(wx: float, wz: float) -> float:
 
 
 func _sample_terrain_splat(wx: float, wz: float, h: float) -> Color:
-	# R = fresh snow, G = packed cool snow, B = glacial ice, A = granite rock
+	# R = fresh snow, G = packed cool snow, B = glacial ice, A = subtle granite outcrop
 	var lake_d: float = Vector2((wx - 25.0) * 0.85, wz - 95.0).length()
 	var rd: float = _sample_min_dist(wx, wz)
 	var ice_w: float = clampf(1.0 - lake_d / 90.0, 0.0, 1.0) if h < 1.2 else 0.0
-	var rock_w: float = clampf((h - 22.0) / 14.0, 0.0, 1.0)
-	var packed_w: float = clampf(1.0 - (rd - 12.0) / 28.0, 0.0, 1.0) * 0.75 + clampf((3.0 - h) * 0.25, 0.0, 0.45)
-	var fresh_w: float = maxf(1.0 - ice_w - rock_w - packed_w * 0.5, 0.15)
+	var out_noise: float = sin(wx * 0.032) * cos(wz * 0.028)
+	var rock_w: float = clampf((h - 28.0) / 26.0, 0.0, 0.28) * clampf(out_noise + 0.5, 0.0, 1.0)
+	var packed_w: float = clampf(1.0 - (rd - 12.0) / 28.0, 0.0, 1.0) * 0.65 + clampf((3.0 - h) * 0.22, 0.0, 0.35)
+	var fresh_w: float = maxf(1.0 - ice_w - rock_w - packed_w * 0.5, 0.25)
 	var sum: float = fresh_w + packed_w + ice_w + rock_w
 	return Color(fresh_w / sum, packed_w / sum, ice_w / sum, rock_w / sum)
 
 
 func _build_frozen_lake_and_ice_patches() -> void:
-	# Frozen lake with caustics, bioluminescent cyan crystals underneath, and High/Ultra planar reflection
+	# Frozen lake with caustics, flow map, bioluminescent cyan crystals underneath, and High/Ultra planar reflection
 	var lake_mi := TrackWaterBuilder.build_water_rect(
 		self, "FrozenLake", Vector3(25.0, -0.35, 95.0), Vector2(170.0, 170.0),
-		Color(0.56, 0.82, 0.98, 0.94), Color(0.24, 0.54, 0.82, 0.96), Color(0.92, 0.98, 1.0),
-		0.18, 0.85, Color(0.18, 0.94, 1.0)
+		Color(0.58, 0.84, 0.98, 0.94), Color(0.24, 0.54, 0.82, 0.96), Color(0.92, 0.98, 1.0),
+		0.18, 0.55, Color(0.18, 0.94, 1.0), TrackWaterBuilder.FLOW_LAKE_TEX, 0.25
 	)
 	var rav_mi := TrackWaterBuilder.build_water_rect(
 		self, "RavineWater", Vector3(240.0, -0.3, 170.0), Vector2(70.0, 48.0),
 		Color(0.24, 0.56, 0.86, 0.92), Color(0.10, 0.34, 0.62, 0.96), Color(0.76, 0.92, 1.0),
-		0.65, 0.35, Color(0.18, 0.94, 1.0)
+		0.65, 0.24, Color(0.18, 0.94, 1.0), TrackWaterBuilder.FLOW_RIVER_TEX, 0.42
 	)
 	PlanarReflectionHelper.attach(
 		self, -0.35, Vector3(25.0, -0.35, 95.0), Vector2(95.0, 95.0),
@@ -342,6 +346,10 @@ func _build_rock_tunnel_lodge_and_jump() -> void:
 	exit_light.position = exit_xf.origin + Vector3.UP * 5.0
 	add_child(exit_light)
 
+	var xf_exit: Transform3D = road_samples[t_end % n]
+	TrackSceneryUtils.add_god_ray_card(self, "TunnelExitShaft", xf_exit.origin + Vector3(0.0, 5.2, 0.0), Vector3(14.0, 32.0, -18.0), Vector2(22.0, 34.0), Color(0.84, 0.93, 1.0), 0.44)
+	TrackSceneryUtils.add_contact_ao_blob(self, Vector3(-244.0, 0.1, 88.0), Vector3(24.0, 4.0, 22.0), 0.45)
+
 	# Cozy timber Mountain Lodge with peeling wood paint, interior-mapped windows, and waving flags
 	var lodge := Node3D.new()
 	lodge.name = "MountainLodge"
@@ -444,7 +452,13 @@ func _build_scenery_chunks() -> void:
 	drift_mesh.surface_set_material(0, prop_mat)
 	fence_mesh.surface_set_material(0, ToonShaderHelper.create_peeling_material(Color(0.56, 0.36, 0.20), Color(0.32, 0.20, 0.12), 0.32, preload("res://textures/wood.png")))
 
-	TrackSceneryUtils.add_prop_multimesh_chunked(self, "PineChunk", pine_mesh_0, pine_mesh_1, pine_xfs, 195.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 76.0, pine_cols)
+	TrackSceneryUtils.add_tree_multimesh_chunked(
+		self, "FirChunk",
+		preload("res://models/trees/fir_a_lod0.tres"),
+		preload("res://models/trees/fir_a_lod1.tres"),
+		preload("res://models/trees/fir_a_lod2.tres"),
+		pine_xfs, pine_cols, 210.0, 0.72
+	)
 	TrackSceneryUtils.add_prop_multimesh_chunked(self, "RockChunk", rock_mesh, null, rock_xfs, 160.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 76.0, rock_cols)
 	TrackSceneryUtils.add_prop_multimesh_chunked(self, "DriftChunk", drift_mesh, null, drift_xfs, 140.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	TrackSceneryUtils.add_prop_multimesh_chunked(self, "FenceChunk", fence_mesh, null, fence_xfs, 130.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
