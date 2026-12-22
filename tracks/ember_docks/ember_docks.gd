@@ -9,6 +9,7 @@ var _moving_crates: Array[Dictionary] = []
 var _swinging_loads: Array[Dictionary] = []
 var _flicker_lamps: Array[Dictionary] = []
 var _boost_strips: Array[MeshInstance3D] = []
+var _splat_mat: ShaderMaterial = null
 
 
 func _ready() -> void:
@@ -17,7 +18,8 @@ func _ready() -> void:
 	_load_cars_and_drivers()
 	_configure_night_sky_and_stars()
 	_build_road_and_shortcut()
-	_terrain_baker.build(self, BAKED_TERRAIN_PATH, _sample_terrain_height, _sample_terrain_color, _sample_min_dist)
+	_splat_mat = _create_splat_material()
+	_terrain_baker.build(self, BAKED_TERRAIN_PATH, _sample_terrain_height, _sample_terrain_splat, _sample_min_dist, _splat_mat)
 	_build_harbor_water_and_lava()
 	_build_dockyard_structures()
 	_build_scenery_chunks()
@@ -29,7 +31,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _ready_for_play:
 		return
-	_anim_time += delta
+	_update_shared_animations(delta)
 	for i: int in _boost_strips.size():
 		var m: MeshInstance3D = _boost_strips[i]
 		if m != null and m.material_override is StandardMaterial3D:
@@ -57,44 +59,35 @@ func _configure_night_sky_and_stars() -> void:
 	var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env_node != null and env_node.environment != null:
 		var env := env_node.environment
-		env.ambient_light_color = Color(0.28, 0.24, 0.34)
-		env.ambient_light_energy = 0.65
+		env.ambient_light_color = Color(0.32, 0.26, 0.36)
+		env.ambient_light_energy = 0.72
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.24, 0.14, 0.12)
-		env.fog_density = 0.0011
-		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
-			var sm := env.sky.sky_material as ProceduralSkyMaterial
-			sm.sky_top_color = Color(0.03, 0.04, 0.10)
-			sm.sky_horizon_color = Color(0.32, 0.12, 0.06)
-			sm.ground_bottom_color = Color(0.05, 0.06, 0.09)
-			sm.ground_horizon_color = Color(0.26, 0.10, 0.06)
+		env.fog_light_color = Color(0.26, 0.14, 0.10)
+		env.fog_density = 0.00095
+		if env.sky == null:
+			env.sky = Sky.new()
+		env.sky.sky_material = ToonShaderHelper.create_sky_material(
+			Color(0.03, 0.04, 0.11), Color(0.34, 0.13, 0.07), Color(1.0, 0.48, 0.16),
+			Color(0.06, 0.07, 0.10), Vector3(-0.35, 0.18, -0.85), 0.72, 1.4
+		)
 
-	# Star dome dots high overhead
-	var star_mat := StandardMaterial3D.new()
-	star_mat.albedo_color = Color(0.95, 0.96, 1.0)
-	star_mat.emission_enabled = true
-	star_mat.emission = Color(0.88, 0.92, 1.0)
-	star_mat.emission_energy_multiplier = 2.0
-	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4042
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var smesh := BoxMesh.new()
-	smesh.size = Vector3(1.6, 1.6, 1.6)
-	smesh.material = star_mat
-	mm.mesh = smesh
-	mm.instance_count = 110
-	for i: int in 110:
-		var ang: float = rng.randf_range(0.0, TAU)
-		var rad: float = rng.randf_range(120.0, 520.0)
-		var sy: float = rng.randf_range(220.0, 380.0)
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cos(ang) * rad, sy, sin(ang) * rad)))
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "NightStars"
-	mmi.multimesh = mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+
+func _create_splat_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = ToonShaderHelper.SPLAT_SHADER
+	mat.set_shader_parameter("tex_0", preload("res://textures/volcanic.png"))
+	mat.set_shader_parameter("tex_1", preload("res://textures/concrete.png"))
+	mat.set_shader_parameter("tex_2", preload("res://textures/dirt.png"))
+	mat.set_shader_parameter("tex_3", preload("res://textures/volcanic.png"))
+	mat.set_shader_parameter("tint_0", Color(0.34, 0.30, 0.36))
+	mat.set_shader_parameter("tint_1", Color(0.56, 0.58, 0.64))
+	mat.set_shader_parameter("tint_2", Color(0.48, 0.38, 0.30))
+	mat.set_shader_parameter("tint_3", Color(1.0, 0.44, 0.10))
+	mat.set_shader_parameter("uv_scale", 0.085)
+	mat.set_shader_parameter("emissive_layer3", 2.0)
+	mat.set_shader_parameter("emissive_color", Color(1.0, 0.38, 0.06))
+	mat.set_shader_parameter("detail_strength", 0.38 if QualityManager.get_effect_detail() >= 2 else 0.0)
+	return mat
 
 
 func _build_road_and_shortcut() -> void:
@@ -105,7 +98,6 @@ func _build_road_and_shortcut() -> void:
 	road_is_gap.resize(road_samples.size())
 	for i: int in road_samples.size():
 		var p: Vector3 = road_samples[i].origin
-		# Pier jump gap over harbor water near (142, 180)
 		road_is_gap[i] = (p.z > 155.0 and p.z < 205.0 and p.x > 133.0 and p.x < 151.0)
 
 	var sc_curve := Curve3D.new()
@@ -118,12 +110,12 @@ func _build_road_and_shortcut() -> void:
 	TrackRoadBuilder.build_checkpoints(self, road_samples, layout_data.checkpoint_count, checkpoint_positions, checkpoints_passed)
 	TrackRoadBuilder.add_road_meshes(
 		self, road_samples, road_is_gap,
-		Color(0.22, 0.24, 0.29),
+		Color(0.24, 0.26, 0.31),
 		Color(0.98, 0.44, 0.08),
 		Color(0.96, 0.88, 0.22),
 		Color(1.0, 0.58, 0.14)
 	)
-	TrackRoadBuilder.add_shortcut_mesh(self, shortcut_samples, Color(0.38, 0.31, 0.26), Color(0.54, 0.40, 0.28), "surface_dirt")
+	TrackRoadBuilder.add_shortcut_mesh(self, shortcut_samples, Color(0.42, 0.34, 0.28), Color(0.58, 0.44, 0.30), "surface_dirt")
 	if shortcut_samples.size() > 6:
 		var sc_mid: int = shortcut_samples.size() / 2
 		_boost_strips.append(TrackSceneryUtils.add_boost_pad(self, "ShortcutBoostPad", shortcut_samples[sc_mid], 1.5, 10.0, Color(1.0, 0.48, 0.08), Color(1.0, 0.86, 0.22)))
@@ -136,7 +128,7 @@ func _build_road_and_shortcut() -> void:
 
 func _sample_min_dist(wx: float, wz: float) -> float:
 	var min_d2: float = 1e9
-	for i: int in range(0, road_samples.size(), 4):
+	for i: int in range(0, road_samples.size(), 2):
 		var o: Vector3 = road_samples[i].origin
 		var dx: float = wx - o.x
 		var dz: float = wz - o.z
@@ -150,7 +142,7 @@ func _sample_terrain_height(wx: float, wz: float) -> float:
 	var best_d2: float = 1e9
 	var road_h: float = 3.0
 	var is_gap_near: bool = false
-	for i: int in range(0, road_samples.size(), 2):
+	for i: int in road_samples.size():
 		var o: Vector3 = road_samples[i].origin
 		var dx: float = wx - o.x
 		var dz: float = wz - o.z
@@ -168,82 +160,76 @@ func _sample_terrain_height(wx: float, wz: float) -> float:
 			road_h = oxf.origin.y
 			is_gap_near = false
 
-	# Volcanic basalt hills in north/west, flat concrete dockyard apron in center, harbor basin south (z > 225)
-	var base: float = 3.6 + 3.2 * sin(wx * 0.009) * cos(wz * 0.009)
+	var base: float = 3.5 + 3.0 * sin(wx * 0.008 + wz * 0.006) + 1.8 * cos(wx * 0.015 - wz * 0.012)
 	if wz < -230.0:
-		base += clampf((-230.0 - wz) * 0.12, 0.0, 18.0)
-	if wz > 228.0 or (wx > 120.0 and wx < 175.0 and wz > 155.0):
+		base += clampf((-230.0 - wz) * 0.14, 0.0, 22.0)
+	if wz > 226.0 or (wx > 120.0 and wx < 175.0 and wz > 155.0):
 		base = -2.2
 
-	if road_d < 11.5:
-		return road_h - (8.5 if is_gap_near else 0.14)
-	if road_d < 34.0:
-		var blend: float = smoothstep(11.5, 34.0, road_d)
-		return lerpf(road_h - (8.5 if is_gap_near else 0.14), base, blend)
+	if road_d < 15.0:
+		return road_h - (8.8 if is_gap_near else 0.65)
+	if road_d < 36.0:
+		var blend: float = smoothstep(15.0, 36.0, road_d)
+		return lerpf(road_h - (8.8 if is_gap_near else 0.65), base, blend)
 	return base
 
 
-func _sample_terrain_color(wx: float, wz: float, h: float) -> Color:
-	var rock := Color(0.18, 0.17, 0.21)
-	var gravel := Color(0.25, 0.21, 0.19)
-	var concrete := Color(0.28, 0.30, 0.34)
-	var crack_glow := Color(0.95, 0.38, 0.08)
-
-	# Concrete apron near dockyard roads & warehouses
-	if _sample_min_dist(wx, wz) < 28.0 and wz < 226.0:
-		return concrete.lerp(gravel, 0.32 + 0.22 * sin(wx * 0.04))
-	# Localized lit volcanic cracks near lava pools
+func _sample_terrain_splat(wx: float, wz: float, h: float) -> Color:
+	# R = volcanic rock, G = concrete apron, B = gravel, A = glowing volcanic crack
+	var rd: float = _sample_min_dist(wx, wz)
+	var conc_w: float = clampf(1.0 - (rd - 12.0) / 26.0, 0.0, 1.0) if wz < 226.0 else 0.0
+	var gravel_w: float = clampf(0.4 + 0.4 * sin(wx * 0.02 + wz * 0.015), 0.0, 0.8) * (1.0 - conc_w * 0.7)
 	var near_lava: bool = (
-		Vector2(wx + 195.0, wz + 105.0).length() < 55.0
-		or Vector2(wx + 235.0, wz + 10.0).length() < 55.0
-		or Vector2(wx - 80.0, wz + 125.0).length() < 50.0
-		or Vector2(wx - 195.0, wz + 35.0).length() < 50.0
+		Vector2(wx + 195.0, wz + 105.0).length() < 48.0
+		or Vector2(wx + 235.0, wz + 10.0).length() < 48.0
+		or Vector2(wx - 80.0, wz + 125.0).length() < 45.0
+		or Vector2(wx - 195.0, wz + 35.0).length() < 45.0
 	)
+	var crack_w: float = 0.0
 	if near_lava and h > 1.0:
 		var fissure: float = absf(sin(wx * 0.055 + wz * 0.045) + 0.45 * cos(wx * 0.09 - wz * 0.07))
-		if fissure < 0.22:
-			return rock.lerp(crack_glow, 0.85)
-	return rock.lerp(gravel, clampf(0.4 + 0.4 * sin(wx * 0.02) * cos(wz * 0.02), 0.0, 1.0))
+		if fissure < 0.18:
+			crack_w = 0.85
+	var rock_w: float = maxf(1.0 - conc_w - gravel_w * 0.5 - crack_w, 0.15)
+	var sum: float = rock_w + conc_w + gravel_w + crack_w
+	return Color(rock_w / sum, conc_w / sum, gravel_w / sum, crack_w / sum)
 
 
 func _build_harbor_water_and_lava() -> void:
-	# Reflective night harbor water reflecting lights
-	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color(0.06, 0.14, 0.25, 0.92)
-	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wmat.roughness = 0.06
-	wmat.metallic = 0.42
-	wmat.rim_enabled = true
-	wmat.rim = 0.35
-	var harbor := MeshInstance3D.new()
-	harbor.name = "HarborWater"
-	var pmesh := PlaneMesh.new()
-	pmesh.size = Vector2(960.0, 260.0)
-	harbor.mesh = pmesh
-	harbor.material_override = wmat
-	harbor.position = Vector3(0.0, -0.35, 345.0)
-	harbor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(harbor)
-
-	# Channel water under pier jump
-	TrackWaterBuilder.build_water_rect(
+	# Reflective harbor water with caustics, bioluminescent plankton, and High/Ultra planar reflection
+	var harbor_mi := TrackWaterBuilder.build_water_rect(
+		self, "HarborWater", Vector3(0.0, -0.35, 345.0), Vector2(960.0, 260.0),
+		Color(0.08, 0.22, 0.36, 0.94), Color(0.03, 0.09, 0.18, 0.98), Color(0.45, 0.72, 0.92),
+		0.70, 0.95, Color(0.08, 0.94, 0.86)
+	)
+	var jump_mi := TrackWaterBuilder.build_water_rect(
 		self, "PierJumpWater", Vector3(142.0, -0.30, 185.0), Vector2(62.0, 75.0),
-		Color(0.06, 0.15, 0.26, 0.92), Color(0.03, 0.08, 0.16, 0.96), Color(0.45, 0.65, 0.85)
+		Color(0.08, 0.22, 0.36, 0.94), Color(0.03, 0.09, 0.18, 0.98), Color(0.45, 0.72, 0.92),
+		0.70, 0.65, Color(0.08, 0.94, 0.86)
+	)
+	PlanarReflectionHelper.attach(
+		self, -0.35, Vector3(-20.0, -0.35, 255.0), Vector2(460.0, 160.0),
+		[harbor_mi.material_override as ShaderMaterial, jump_mi.material_override as ShaderMaterial]
 	)
 
-	# Glowing molten lava channels & pools with ember particles and orange road light spill
-	var lava_mat := StandardMaterial3D.new()
-	lava_mat.albedo_color = Color(1.0, 0.44, 0.08)
-	lava_mat.emission_enabled = true
-	lava_mat.emission = Color(1.0, 0.36, 0.05)
-	lava_mat.emission_energy_multiplier = 3.2
-	lava_mat.roughness = 0.22
+	# Concrete quay wall where dockyard meets harbor water
+	var quay_mat := ToonShaderHelper.create_toon_material(Color(0.36, 0.38, 0.42), 0.0, 0.75, preload("res://textures/concrete.png"))
+	var quay := TrackSceneryUtils.add_box(self, "QuayEdgeWall", Vector3(-60.0, 0.8, 226.0), Vector3(490.0, 3.6, 4.0), Color(0.36, 0.38, 0.42), false)
+	quay.material_override = quay_mat
 
+	# Rail tracks & painted dock markings along waterfront straight
+	var rail_mat := ToonShaderHelper.create_toon_material(Color(0.55, 0.58, 0.64), 0.6, 0.35, preload("res://textures/metal.png"))
+	for rz: float in [221.2, 222.4]:
+		var rail := TrackSceneryUtils.add_box(self, "QuayRail_%d" % int(rz * 10), Vector3(-110.0, 2.95, rz), Vector3(360.0, 0.14, 0.18), Color(0.55, 0.58, 0.64), false)
+		rail.material_override = rail_mat
+
+	# Animated flowing lava channels & pools with rising embers + orange light spill
+	var lava_mat := ToonShaderHelper.create_lava_material()
 	var lava_spots: Array[Array] = [
-		[Vector3(-195.0, 3.6, -105.0), Vector2(22.0, 56.0), 0.2],
-		[Vector3(-235.0, 3.2, -10.0), Vector2(30.0, 42.0), -0.3],
-		[Vector3(80.0, 4.4, -125.0), Vector2(36.0, 24.0), 0.15],
-		[Vector3(195.0, 4.2, -35.0), Vector2(24.0, 44.0), 0.0],
+		[Vector3(-195.0, 3.6, -105.0), Vector2(24.0, 62.0), 0.2],
+		[Vector3(-235.0, 3.2, -10.0), Vector2(32.0, 46.0), -0.3],
+		[Vector3(80.0, 4.4, -125.0), Vector2(38.0, 26.0), 0.15],
+		[Vector3(195.0, 4.2, -35.0), Vector2(26.0, 48.0), 0.0],
 	]
 	for li: int in lava_spots.size():
 		var info: Array = lava_spots[li]
@@ -252,7 +238,7 @@ func _build_harbor_water_and_lava() -> void:
 		var lava := MeshInstance3D.new()
 		lava.name = "LavaPool_%d" % li
 		var lm := BoxMesh.new()
-		lm.size = Vector3(lsize.x, 0.35, lsize.y)
+		lm.size = Vector3(lsize.x, 0.38, lsize.y)
 		lava.mesh = lm
 		lava.material_override = lava_mat
 		lava.position = lpos
@@ -262,17 +248,17 @@ func _build_harbor_water_and_lava() -> void:
 
 		var glow := OmniLight3D.new()
 		glow.light_color = Color(1.0, 0.45, 0.10)
-		glow.light_energy = 5.5
-		glow.omni_range = 48.0
+		glow.light_energy = 5.8
+		glow.omni_range = 52.0
 		glow.position = lpos + Vector3.UP * 5.0
 		add_child(glow)
 
-		_add_rising_embers(lpos + Vector3.UP * 0.6, lsize * 0.35)
+		_add_rising_particles(lpos + Vector3.UP * 0.6, lsize * 0.35, Color(1.0, 0.56, 0.12), true)
 
 
-func _add_rising_embers(pos: Vector3, extents: Vector2) -> void:
+func _add_rising_particles(pos: Vector3, extents: Vector2, col: Color, is_ember: bool) -> void:
 	var fx := GPUParticles3D.new()
-	fx.amount = 24
+	fx.amount = 24 if is_ember else 16
 	fx.lifetime = 2.0
 	fx.position = pos
 	fx.visibility_aabb = AABB(Vector3(-25, -2, -25), Vector3(50, 22, 50))
@@ -280,18 +266,21 @@ func _add_rising_embers(pos: Vector3, extents: Vector2) -> void:
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pm.emission_box_extents = Vector3(extents.x, 0.4, extents.y)
 	pm.direction = Vector3(0.0, 1.0, 0.0)
-	pm.spread = 22.0
+	pm.spread = 20.0
 	pm.initial_velocity_min = 3.0
 	pm.initial_velocity_max = 6.5
-	pm.gravity = Vector3(0.0, 0.8, 0.0)
+	pm.gravity = Vector3(0.0, 0.8 if is_ember else 0.4, 0.0)
 	fx.process_material = pm
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.32, 0.32)
+	qm.size = Vector2(0.34, 0.34) if is_ember else Vector2(1.1, 1.1)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.62, 0.16)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.48, 0.08)
-	mat.emission_energy_multiplier = 3.0
+	mat.albedo_color = col
+	if is_ember:
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 3.2
+	else:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	qm.material = mat
 	fx.draw_pass_1 = qm
@@ -310,66 +299,79 @@ func _build_dockyard_structures() -> void:
 			gap_end = i
 	var ramp_xf: Transform3D = road_samples[maxi(gap_start - 2, 0)]
 	var land_xf: Transform3D = road_samples[(gap_end + 2) % n]
+	var conc_mat := ToonShaderHelper.create_toon_material(Color(0.42, 0.44, 0.48), 0.0, 0.72, preload("res://textures/concrete.png"))
+	var steel_mat := ToonShaderHelper.create_peeling_material(Color(0.78, 0.38, 0.14), Color(0.32, 0.18, 0.12), 0.34, preload("res://textures/metal.png"), 0.5, 0.45)
 	for s_info: Array in [[ramp_xf, 6.8], [land_xf, 4.2]]:
 		var pxf: Transform3D = s_info[0]
 		var ph: float = float(s_info[1])
 		var pier := Node3D.new()
 		pier.transform = pxf
 		add_child(pier)
-		TrackSceneryUtils.add_box(pier, "ConcretePier", Vector3(0.0, -ph * 0.5 - 0.3, 0.0), Vector3(15.6, ph, 9.0), Color(0.36, 0.38, 0.42), false)
-		TrackSceneryUtils.add_box(pier, "SteelTrim", Vector3(0.0, -0.35, 0.0), Vector3(16.4, 0.5, 9.8), Color(0.75, 0.36, 0.14), false)
+		var cp := TrackSceneryUtils.add_box(pier, "ConcretePier", Vector3(0.0, -ph * 0.5 - 0.3, 0.0), Vector3(15.6, ph, 9.0), Color(0.42, 0.44, 0.48), false)
+		cp.material_override = conc_mat
+		var st := TrackSceneryUtils.add_box(pier, "SteelTrim", Vector3(0.0, -0.35, 0.0), Vector3(16.4, 0.5, 9.8), Color(0.78, 0.38, 0.14), false)
+		st.material_override = steel_mat
 		for side: float in [-7.8, 7.8]:
-			TrackSceneryUtils.add_box(pier, "Rail", Vector3(side, 0.75, 0.0), Vector3(0.35, 1.2, 9.2), Color(0.92, 0.62, 0.14), false)
+			var rl := TrackSceneryUtils.add_box(pier, "Rail", Vector3(side, 0.75, 0.0), Vector3(0.35, 1.2, 9.2), Color(0.92, 0.62, 0.14), false)
+			rl.material_override = steel_mat
 	var land_light := OmniLight3D.new()
 	land_light.light_color = Color(1.0, 0.80, 0.42)
-	land_light.light_energy = 5.0
-	land_light.omni_range = 36.0
+	land_light.light_energy = 5.4
+	land_light.omni_range = 38.0
 	land_light.position = land_xf.origin + Vector3.UP * 6.5
 	add_child(land_light)
 
-	# Warehouses with lit warm windows along the zigzag
-	var win_mat := StandardMaterial3D.new()
-	win_mat.albedo_color = Color(1.0, 0.84, 0.38)
-	win_mat.emission_enabled = true
-	win_mat.emission = Color(1.0, 0.72, 0.24)
-	win_mat.emission_energy_multiplier = 2.4
-	for wspot: Array in [[Vector3(-25.0, 4.5, -162.0), 0.15], [Vector3(58.0, 4.5, -165.0), -0.25], [Vector3(-148.0, 4.5, -145.0), 0.4]]:
+	# Warehouses with brick/metal walls + fake-interior room-mapped windows
+	var wh_wall_mat := ToonShaderHelper.create_toon_material(Color(0.34, 0.36, 0.42), 0.1, 0.72, preload("res://textures/brick.png"))
+	var wh_roof_mat := ToonShaderHelper.create_peeling_material(Color(0.58, 0.28, 0.20), Color(0.28, 0.16, 0.14), 0.35, preload("res://textures/metal.png"), 0.35, 0.52)
+	var wh_spots: Array[Array] = [[Vector3(-25.0, 4.5, -162.0), 0.15, 1], [Vector3(58.0, 4.5, -165.0), -0.25, 3], [Vector3(-148.0, 4.5, -145.0), 0.4, 1]]
+	for wspot: Array in wh_spots:
 		var wh := Node3D.new()
 		wh.position = wspot[0] as Vector3
 		wh.rotation.y = float(wspot[1])
 		add_child(wh)
-		TrackSceneryUtils.add_box(wh, "Hall", Vector3(0.0, 5.5, 0.0), Vector3(26.0, 11.0, 16.0), Color(0.28, 0.30, 0.35), false)
-		TrackSceneryUtils.add_box(wh, "Roof", Vector3(0.0, 11.6, 0.0), Vector3(27.5, 1.4, 17.2), Color(0.55, 0.26, 0.18), false)
+		var hall := TrackSceneryUtils.add_box(wh, "Hall", Vector3(0.0, 5.5, 0.0), Vector3(26.0, 11.0, 16.0), Color(0.34, 0.36, 0.42), false)
+		hall.material_override = wh_wall_mat
+		var roof := TrackSceneryUtils.add_box(wh, "Roof", Vector3(0.0, 11.6, 0.0), Vector3(27.5, 1.4, 17.2), Color(0.58, 0.28, 0.20), false)
+		roof.material_override = wh_roof_mat
+		var r_idx: int = int(wspot[2])
 		for wx: float in [-8.0, 0.0, 8.0]:
-			var w := TrackSceneryUtils.add_box(wh, "LitWin", Vector3(wx, 5.5, 8.1), Vector3(3.6, 2.6, 0.2), Color(1.0, 0.84, 0.38), false)
-			w.material_override = win_mat
+			TrackSceneryUtils.add_interior_window(wh, "IntWin_%d" % int(wx), Vector3(wx, 5.5, 8.1), Vector3(4.0, 3.0, 0.2), r_idx, 0.0)
 
 	# Moored cargo ship / barge beside the south waterfront straight
 	var ship := Node3D.new()
 	ship.name = "CargoBarge"
 	ship.position = Vector3(-110.0, 0.2, 265.0)
 	add_child(ship)
-	TrackSceneryUtils.add_box(ship, "Hull", Vector3(0.0, 2.4, 0.0), Vector3(54.0, 5.0, 16.0), Color(0.26, 0.28, 0.32), false)
+	var hull := TrackSceneryUtils.add_box(ship, "Hull", Vector3(0.0, 2.4, 0.0), Vector3(54.0, 5.0, 16.0), Color(0.26, 0.28, 0.32), false)
+	hull.material_override = ToonShaderHelper.create_peeling_material(Color(0.28, 0.30, 0.35), Color(0.38, 0.20, 0.14), 0.38, preload("res://textures/metal.png"), 0.45, 0.50)
 	TrackSceneryUtils.add_box(ship, "RedStripe", Vector3(0.0, 0.8, 0.0), Vector3(54.4, 1.6, 16.4), Color(0.76, 0.22, 0.16), false)
 	TrackSceneryUtils.add_box(ship, "Bridge", Vector3(-18.0, 8.2, 0.0), Vector3(11.0, 7.0, 12.0), Color(0.86, 0.88, 0.90), false)
-	var ship_win := TrackSceneryUtils.add_box(ship, "BridgeWin", Vector3(-12.4, 9.2, 0.0), Vector3(0.2, 2.0, 9.0), Color(1.0, 0.85, 0.4), false)
-	ship_win.material_override = win_mat
+	TrackSceneryUtils.add_interior_window(ship, "BridgeWin", Vector3(-12.4, 9.2, 0.0), Vector3(0.2, 2.2, 9.0), 3, 0.0)
 
-	# Stacked colored shipping containers around container yard hairpin
+	# Orderly stacked colored shipping containers in rows with peeling paint + color variation
 	var c_cols: Array[Color] = [Color(0.84, 0.24, 0.18), Color(0.16, 0.56, 0.78), Color(0.92, 0.68, 0.14), Color(0.22, 0.64, 0.42)]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7702
-	for ci: int in 14:
-		var cx: float = rng.randf_range(140.0, 215.0)
-		var cz: float = rng.randf_range(-145.0, -75.0)
-		if _sample_min_dist(cx, cz) < 14.0:
-			continue
-		var cy: float = _terrain_baker.get_height(Vector3(cx, 0.0, cz))
-		var stack_h: int = 1 + (ci % 2)
-		for sh: int in stack_h:
-			TrackSceneryUtils.add_box(self, "Container_%d_%d" % [ci, sh], Vector3(cx, cy + 1.6 + float(sh) * 3.2, cz), Vector3(8.5, 3.1, 3.4), c_cols[(ci + sh) % c_cols.size()], false)
+	var cont_xfs: Array[Transform3D] = []
+	var cont_cols: PackedColorArray = PackedColorArray()
+	for row: int in 4:
+		for col_i: int in 4:
+			var cx: float = 148.0 + float(col_i) * 14.0
+			var cz: float = -140.0 + float(row) * 16.0
+			if _sample_min_dist(cx, cz) < 13.5:
+				continue
+			var cy: float = _terrain_baker.get_height(Vector3(cx, 0.0, cz))
+			var stack_h: int = 1 + ((row + col_i) % 2)
+			for sh: int in stack_h:
+				cont_xfs.append(Transform3D(Basis.IDENTITY, Vector3(cx, cy + 1.6 + float(sh) * 3.2, cz)))
+				cont_cols.append(c_cols[(row * 3 + col_i + sh) % c_cols.size()])
+	var cont_mesh := BoxMesh.new()
+	cont_mesh.size = Vector3(9.2, 3.1, 3.6)
+	var cont_mat := ToonShaderHelper.create_peeling_material(Color.WHITE, Color(0.36, 0.18, 0.12), 0.34, preload("res://textures/metal.png"), 0.55, 0.42)
+	cont_mat.set_shader_parameter("use_vertex_color", true)
+	cont_mesh.surface_set_material(0, cont_mat)
+	TrackSceneryUtils.add_prop_multimesh_chunked(self, "ContainerRowChunk", cont_mesh, null, cont_xfs, 190.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 76.0, cont_cols)
 
-	# Moving cargo crates on road fractions 0.58 & 0.64
+	# Moving cargo crates
 	for ci: int in 2:
 		var frac: float = 0.58 if ci == 0 else 0.64
 		var s_idx: int = clampi(int(frac * float(n)), 0, n - 1)
@@ -378,6 +380,7 @@ func _build_dockyard_structures() -> void:
 		body.name = "MovingCrate_%d" % ci
 		body.transform = xf
 		var crate_m := TrackSceneryUtils.add_box(body, "CrateMesh", Vector3(0.0, 1.35, 0.0), Vector3(2.8, 2.7, 2.8), Color(0.86, 0.56, 0.18), false)
+		crate_m.material_override = ToonShaderHelper.create_toon_material(Color(0.86, 0.56, 0.18), 0.0, 0.68, preload("res://textures/wood.png"))
 		crate_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var cs := CollisionShape3D.new()
 		var bshape := BoxShape3D.new()
@@ -388,15 +391,18 @@ func _build_dockyard_structures() -> void:
 		add_child(body)
 		_moving_crates.append({"body": body, "base_xf": xf, "phase": float(ci) * PI, "amp": 4.5})
 
-	# Shipyard cranes with working lights + swinging crane loads
+	# Shipyard cranes with peeling yellow paint, working lights, and swinging loads
+	var crane_mat := ToonShaderHelper.create_peeling_material(Color(0.92, 0.62, 0.12), Color(0.40, 0.22, 0.12), 0.30, preload("res://textures/metal.png"), 0.55, 0.44)
 	for ci: int in 2:
 		var cpos: Vector3 = Vector3(85.0, 2.5, 110.0) if ci == 0 else Vector3(-165.0, 3.0, 130.0)
 		var crane := Node3D.new()
 		crane.name = "ShipCrane_%d" % ci
 		crane.position = cpos
 		add_child(crane)
-		TrackSceneryUtils.add_box(crane, "Tower", Vector3(0.0, 14.0, 0.0), Vector3(3.2, 28.0, 3.2), Color(0.92, 0.62, 0.12), false)
-		TrackSceneryUtils.add_box(crane, "Boom", Vector3(10.0, 27.0, 0.0), Vector3(26.0, 2.4, 2.8), Color(0.92, 0.62, 0.12), false)
+		var tw := TrackSceneryUtils.add_box(crane, "Tower", Vector3(0.0, 14.0, 0.0), Vector3(3.2, 28.0, 3.2), Color(0.92, 0.62, 0.12), false)
+		tw.material_override = crane_mat
+		var bm := TrackSceneryUtils.add_box(crane, "Boom", Vector3(10.0, 27.0, 0.0), Vector3(26.0, 2.4, 2.8), Color(0.92, 0.62, 0.12), false)
+		bm.material_override = crane_mat
 		var pivot := Node3D.new()
 		pivot.position = Vector3(19.0, 26.0, 0.0)
 		crane.add_child(pivot)
@@ -405,12 +411,12 @@ func _build_dockyard_structures() -> void:
 		_swinging_loads.append({"pivot": pivot, "phase": float(ci) * 1.7})
 		var cl := OmniLight3D.new()
 		cl.light_color = Color(1.0, 0.85, 0.45)
-		cl.light_energy = 4.2
-		cl.omni_range = 34.0
+		cl.light_energy = 4.4
+		cl.omni_range = 36.0
 		cl.position = Vector3(19.0, 24.5, 0.0)
 		crane.add_child(cl)
 
-	# Flickering dock lamps + neon signs
+	# Flickering dock lamps + neon signs + steam vents + waving flags + circling gulls
 	var neon_cols: Array[Color] = [Color(1.0, 0.24, 0.55), Color(0.18, 0.92, 1.0), Color(1.0, 0.62, 0.12)]
 	for li: int in 8:
 		var s_idx: int = clampi(int((float(li) / 8.0) * float(n)), 0, n - 1)
@@ -419,8 +425,8 @@ func _build_dockyard_structures() -> void:
 		TrackSceneryUtils.add_box(self, "LampPost_%d" % li, lpos + Vector3.UP * 3.8, Vector3(0.32, 7.6, 0.32), Color(0.24, 0.26, 0.32), false)
 		var bulb := OmniLight3D.new()
 		bulb.light_color = Color(1.0, 0.76, 0.38)
-		bulb.light_energy = 3.6
-		bulb.omni_range = 28.0
+		bulb.light_energy = 3.8
+		bulb.omni_range = 30.0
 		bulb.position = lpos + Vector3.UP * 7.2
 		add_child(bulb)
 		if li % 3 == 0:
@@ -430,47 +436,61 @@ func _build_dockyard_structures() -> void:
 			nmat.albedo_color = neon_cols[(li / 2) % neon_cols.size()]
 			nmat.emission_enabled = true
 			nmat.emission = nmat.albedo_color
-			nmat.emission_energy_multiplier = 3.0
+			nmat.emission_energy_multiplier = 3.2
 			var sign_b := TrackSceneryUtils.add_box(self, "NeonSign_%d" % li, lpos + Vector3.UP * 5.6, Vector3(4.2, 1.6, 0.3), nmat.albedo_color, false)
 			sign_b.material_override = nmat
+		if li % 3 == 1:
+			_add_rising_particles(lpos + Vector3.UP * 0.4, Vector2(0.8, 0.8), Color(0.82, 0.86, 0.92, 0.45), false)
+	for fpos: Vector3 in [Vector3(-280.0, 3.0, 198.0), Vector3(-200.0, 3.0, 224.0)]:
+		TrackSceneryUtils.add_waving_flag(self, fpos, Color(1.0, 0.48, 0.12))
+	TrackSceneryUtils.add_circling_birds(self, Vector3(-80.0, 48.0, 260.0), 8)
 
 
 func _build_scenery_chunks() -> void:
 	var bollard_mesh := _make_bollard_mesh()
-	var rock_mesh := TrackSceneryUtils.make_rock_mesh(Color(0.26, 0.24, 0.28))
+	var rock_mesh := TrackSceneryUtils.make_rock_mesh(Color(0.28, 0.26, 0.30))
 	var pipe_mesh := _make_pipe_mesh()
+	var barrel_mesh := _make_barrel_mesh()
 
 	var bollard_xfs: Array[Transform3D] = []
 	var rock_xfs: Array[Transform3D] = []
 	var pipe_xfs: Array[Transform3D] = []
+	var barrel_xfs: Array[Transform3D] = []
+	var barrel_cols: PackedColorArray = PackedColorArray()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8083
 
-	# Quay bollards along the south waterfront straight
 	for bx: int in range(-280, 90, 24):
 		bollard_xfs.append(Transform3D(Basis.IDENTITY, Vector3(float(bx), 2.9, 224.0)))
 
-	for i: int in 240:
+	var b_palette: Array[Color] = [Color(0.88, 0.24, 0.18), Color(0.20, 0.62, 0.86), Color(0.92, 0.72, 0.16)]
+	for i: int in 320:
 		var px: float = rng.randf_range(-420.0, 400.0)
 		var pz: float = rng.randf_range(-360.0, 220.0)
-		if _sample_min_dist(px, pz) < 16.0:
+		if _sample_min_dist(px, pz) < 15.5:
 			continue
 		var py: float = _terrain_baker.get_height(Vector3(px, 0.0, pz))
 		var sc: float = rng.randf_range(0.85, 1.65)
 		var xf := Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc, sc)), Vector3(px, py - 0.1, pz))
-		if rng.randf() < 0.72:
+		var roll: float = rng.randf()
+		if roll < 0.56:
 			rock_xfs.append(xf)
-		else:
+		elif roll < 0.78:
 			pipe_xfs.append(xf)
+		else:
+			barrel_xfs.append(Transform3D(Basis.IDENTITY, Vector3(px, py, pz)))
+			barrel_cols.append(b_palette[i % b_palette.size()])
 
 	var prop_mat := ToonShaderHelper.create_toon_material(Color.WHITE, 0.0, 0.65)
 	prop_mat.set_shader_parameter("use_vertex_color", true)
 	bollard_mesh.surface_set_material(0, prop_mat)
 	rock_mesh.surface_set_material(0, prop_mat)
 	pipe_mesh.surface_set_material(0, prop_mat)
+	barrel_mesh.surface_set_material(0, prop_mat)
 	TrackSceneryUtils.add_prop_multimesh_chunked(self, "BollardChunk", bollard_mesh, null, bollard_xfs, 150.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	TrackSceneryUtils.add_prop_multimesh_chunked(self, "BasaltChunk", rock_mesh, null, rock_xfs, 160.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	TrackSceneryUtils.add_prop_multimesh_chunked(self, "PipeChunk", pipe_mesh, null, pipe_xfs, 150.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	TrackSceneryUtils.add_prop_multimesh_chunked(self, "BarrelChunk", barrel_mesh, null, barrel_xfs, 145.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 76.0, barrel_cols)
 
 
 func _make_bollard_mesh() -> ArrayMesh:
@@ -499,15 +519,25 @@ func _make_pipe_mesh() -> ArrayMesh:
 	return st.commit()
 
 
+func _make_barrel_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.48
+	cyl.bottom_radius = 0.48
+	cyl.height = 1.35
+	cyl.radial_segments = 7
+	TrackSceneryUtils.append_mesh_with_color(st, cyl, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.68, 0.0)), Color.WHITE)
+	st.generate_normals()
+	return st.commit()
+
+
 func _configure_shot_camera(mode: String, cam: Camera3D) -> void:
 	match mode:
 		"overview", "top":
 			cam.fov = 58.0
 			cam.global_position = Vector3(0.0, 740.0, 20.0)
 			cam.look_at(Vector3(0.0, 0.0, 20.0), Vector3.FORWARD)
-			var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
-			if env_node != null and env_node.environment != null:
-				env_node.environment.fog_enabled = false
 		"start":
 			cam.fov = 55.0
 			cam.global_position = Vector3(-318.0, 7.0, 218.0)
@@ -524,6 +554,18 @@ func _configure_shot_camera(mode: String, cam: Camera3D) -> void:
 			cam.fov = 55.0
 			cam.global_position = Vector3(135.0, 12.5, -155.0)
 			cam.look_at(Vector3(178.0, 5.5, -105.0), Vector3.UP)
+		"docks_reflection":
+			cam.fov = 55.0
+			cam.global_position = Vector3(-205.0, 7.5, 232.0)
+			cam.look_at(Vector3(-90.0, -0.3, 255.0), Vector3.UP)
+		"buildings_interior":
+			cam.fov = 52.0
+			cam.global_position = Vector3(-22.0, 6.8, -142.0)
+			cam.look_at(Vector3(-25.0, 5.5, -162.0), Vector3.UP)
+		"closeup_peeling_paint":
+			cam.fov = 46.0
+			cam.global_position = Vector3(136.0, 5.8, -133.0)
+			cam.look_at(Vector3(148.0, 4.8, -140.0), Vector3.UP)
 		"jump":
 			cam.fov = 55.0
 			cam.global_position = Vector3(138.0, 12.5, 224.0)
