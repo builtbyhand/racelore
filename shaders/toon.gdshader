@@ -3,16 +3,98 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_toon, specular_toon
 
 uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform bool use_vertex_color = false;
+uniform bool use_albedo_tex = false;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec2 uv_scale = vec2(1.0, 1.0);
+uniform bool use_world_uv = false;
+uniform float macro_noise_strength : hint_range(0.0, 0.5) = 0.08;
+
 uniform vec4 emission_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_strength : hint_range(0.0, 8.0) = 0.0;
 uniform float rim_strength : hint_range(0.0, 1.0) = 0.28;
 uniform float rim_power : hint_range(1.0, 8.0) = 3.5;
 uniform int shade_steps : hint_range(2, 5) = 3;
 
+uniform float roughness_val : hint_range(0.05, 1.0) = 0.68;
+uniform float metallic_val : hint_range(0.0, 1.0) = 0.0;
+uniform float ao_strength : hint_range(0.0, 1.0) = 0.25;
+uniform float clearcoat_strength : hint_range(0.0, 1.0) = 0.0;
+
+uniform bool use_peeling_paint = false;
+uniform sampler2D wear_tex : filter_linear_mipmap, repeat_enable;
+uniform float wear_amount : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 undercoat_color : source_color = vec4(0.42, 0.24, 0.14, 1.0);
+
+uniform float grime_amount : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 grime_color : source_color = vec4(0.38, 0.30, 0.20, 1.0);
+
+uniform bool alpha_cutout = false;
+uniform float alpha_scissor : hint_range(0.0, 1.0) = 0.45;
+uniform float wind_sway : hint_range(0.0, 1.0) = 0.0;
+
+varying vec3 v_world_pos;
+varying vec3 v_local_pos;
+varying float v_inst_hash;
+
+float _hash_v(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void vertex() {
+	vec4 wp = MODEL_MATRIX * vec4(VERTEX, 1.0);
+	v_inst_hash = _hash_v(MODEL_MATRIX[3].xz);
+	if (wind_sway > 0.001) {
+		float h_fac = clamp(VERTEX.y * 0.5 + 0.5, 0.0, 1.5);
+		float wave = sin(TIME * 2.8 + wp.x * 0.35 + wp.z * 0.25 + v_inst_hash * 6.28);
+		VERTEX.x += wave * wind_sway * 0.24 * h_fac;
+		VERTEX.z += cos(TIME * 2.2 + wp.z * 0.3) * wind_sway * 0.16 * h_fac;
+		wp = MODEL_MATRIX * vec4(VERTEX, 1.0);
+	}
+	v_world_pos = wp.xyz;
+	v_local_pos = VERTEX;
+}
+
 void fragment() {
-	ALBEDO = use_vertex_color ? COLOR.rgb : albedo_color.rgb;
-	ROUGHNESS = 0.7;
-	METALLIC = 0.0;
+	vec2 tex_uv = use_world_uv ? (v_world_pos.xz * 0.08 * uv_scale) : (UV * uv_scale);
+	vec3 base_col = use_vertex_color ? COLOR.rgb : albedo_color.rgb;
+	float alpha_val = 1.0;
+	if (use_albedo_tex) {
+		vec4 tcol = texture(albedo_tex, tex_uv);
+		base_col *= tcol.rgb;
+		alpha_val = tcol.a;
+	}
+	if (alpha_cutout && alpha_val < alpha_scissor) {
+		discard;
+	}
+
+	// Cheap macro variation noise to break up repetition
+	float macro = sin(v_world_pos.x * 0.09 + v_inst_hash * 6.28) * cos(v_world_pos.z * 0.09 - v_inst_hash * 4.1);
+	base_col *= 1.0 + macro * macro_noise_strength;
+
+	// Peeling paint wear reveal (rust / bare wood / primer)
+	float r_val = roughness_val;
+	float m_val = metallic_val;
+	if (use_peeling_paint && wear_amount > 0.01) {
+		float w_mask = texture(wear_tex, tex_uv * 1.3 + vec2(v_inst_hash, 0.0)).r;
+		float edge = smoothstep(1.0 - wear_amount - 0.12, 1.0 - wear_amount + 0.04, w_mask);
+		base_col = mix(base_col, undercoat_color.rgb, edge);
+		r_val = mix(r_val, 0.88, edge);
+		m_val = mix(m_val, 0.08, edge);
+	}
+
+	// Subtle dirt / snow grime on lower parts
+	if (grime_amount > 0.01) {
+		float low_band = clamp(1.0 - (v_local_pos.y + 0.15) * 1.15, 0.0, 1.0);
+		float g_fac = clamp(low_band * grime_amount, 0.0, 0.85);
+		base_col = mix(base_col, grime_color.rgb, g_fac);
+		r_val = mix(r_val, 0.90, g_fac);
+	}
+
+	float ao_fac = 1.0 - ao_strength * clamp(0.5 - NORMAL.y * 0.5, 0.0, 1.0);
+	ALBEDO = base_col * ao_fac;
+	ROUGHNESS = r_val;
+	METALLIC = m_val;
+	SPECULAR = mix(0.35, 0.85, clearcoat_strength);
 	EMISSION = emission_color.rgb * emission_strength;
 }
 
@@ -23,7 +105,6 @@ void light() {
 	float stepped = floor(half_lambert * steps) / (steps - 1.0);
 	stepped = clamp(stepped, 0.0, 1.0);
 
-	// Keep shadow bands warm and saturated instead of letting cool sky ambient turn orange/yellow muddy.
 	vec3 shadow_color = ALBEDO * vec3(0.62, 0.50, 0.54);
 	vec3 lit_color = ALBEDO * LIGHT_COLOR;
 	vec3 final_diffuse = mix(shadow_color, lit_color, stepped * ATTENUATION);
@@ -31,5 +112,8 @@ void light() {
 
 	float ndotv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float rim = pow(1.0 - ndotv, rim_power) * rim_strength * max(ndotl, 0.0);
-	SPECULAR_LIGHT += LIGHT_COLOR * rim * ATTENUATION;
+	vec3 h_vec = normalize(LIGHT + VIEW);
+	float spec_pow = mix(16.0, 96.0, 1.0 - ROUGHNESS);
+	float spec_val = pow(max(dot(NORMAL, h_vec), 0.0), spec_pow) * (1.0 - ROUGHNESS * 0.75) * (0.25 + METALLIC * 0.65);
+	SPECULAR_LIGHT += LIGHT_COLOR * (rim + spec_val) * ATTENUATION;
 }

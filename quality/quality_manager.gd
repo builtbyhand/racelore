@@ -120,6 +120,9 @@ static func _apply_to_scene(node: Node, preset: QualityPreset) -> void:
 		light.shadow_enabled = preset.shadow_quality > 0
 		light.directional_shadow_max_distance = preset.shadow_distance
 		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if preset.shadow_quality >= 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
+		light.shadow_bias = 0.03
+		light.shadow_normal_bias = 1.2
+		light.directional_shadow_blend_splits = preset.effect_detail >= 2
 	elif node is WorldEnvironment:
 		var we := node as WorldEnvironment
 		if we.environment != null:
@@ -127,6 +130,23 @@ static func _apply_to_scene(node: Node, preset: QualityPreset) -> void:
 			if preset.glow_enabled:
 				we.environment.glow_intensity = 0.62 if preset.shadow_quality >= 3 else 0.44
 				we.environment.glow_bloom = 0.06 if preset.shadow_quality >= 3 else 0.02
+	elif node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.material_override is ShaderMaterial:
+			var sm := mi.material_override as ShaderMaterial
+			if sm.shader == ToonShaderHelper.SPLAT_SHADER:
+				var is_lod0: bool = mi.name.ends_with("_LOD0")
+				sm.set_shader_parameter("displace_amount", 0.24 if (is_lod0 and preset.effect_detail >= 2) else 0.0)
+				sm.set_shader_parameter("detail_strength", 0.38 if preset.effect_detail >= 2 else 0.0)
+			elif sm.shader == ToonShaderHelper.INTERIOR_SHADER:
+				sm.set_shader_parameter("use_parallax", preset.effect_detail >= 2)
+			elif sm.shader == TrackWaterBuilder.WATER_SHADER:
+				var has_refl: bool = sm.get_shader_parameter("planar_refl_tex") != null
+				sm.set_shader_parameter("use_planar_refl", has_refl and preset.effect_detail >= 2)
+	elif node is Decal:
+		var dec := node as Decal
+		if dec.has_meta("min_detail"):
+			dec.visible = preset.effect_detail >= int(dec.get_meta("min_detail"))
 	elif node is MultiMeshInstance3D:
 		var mmi := node as MultiMeshInstance3D
 		if mmi.has_meta("base_vis_range"):
