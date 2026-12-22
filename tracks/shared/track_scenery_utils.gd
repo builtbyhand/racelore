@@ -151,3 +151,33 @@ static func add_start_arch(parent: Node3D, xf: Transform3D, pillar_col: Color = 
 	for bx: int in range(-4, 5):
 		var c: Color = Color(0.10, 0.12, 0.16) if ((bx + 4) % 2 == 0) else pillar_col
 		add_box(arch, "ArchCheck_%d" % bx, Vector3(float(bx) * 2.1, 7.6, 0.62), Vector3(1.8, 1.1, 0.1), c, false)
+
+
+static func append_mesh_with_color(st: SurfaceTool, src_mesh: Mesh, xf: Transform3D, srgb_col: Color) -> void:
+	var lin_col: Color = srgb_col.srgb_to_linear()
+	var mdt := MeshDataTool.new()
+	var arrays: Array = src_mesh.surface_get_arrays(0)
+	var arr_mesh := ArrayMesh.new()
+	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if mdt.create_from_surface(arr_mesh, 0) != OK:
+		return
+	st.set_color(lin_col)
+	for f_idx: int in mdt.get_face_count():
+		for k: int in 3:
+			var v_idx: int = mdt.get_face_vertex(f_idx, k)
+			var nrm: Vector3 = (xf.basis * mdt.get_vertex_normal(v_idx)).normalized()
+			st.set_normal(nrm)
+			st.add_vertex(xf * mdt.get_vertex(v_idx))
+
+
+static func make_rock_mesh(srgb_col: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sph := SphereMesh.new()
+	sph.radius = 1.6
+	sph.height = 2.1
+	sph.radial_segments = 6
+	sph.rings = 3
+	append_mesh_with_color(st, sph, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.85, 0.0)), srgb_col)
+	st.generate_normals()
+	return st.commit()

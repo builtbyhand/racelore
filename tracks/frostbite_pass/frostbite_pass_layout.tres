@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TrackLayoutData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tracks/shared/track_layout_data.gd" id="1_layout"]
+
+[resource]
+script = ExtResource("1_layout")
+track_id = "frostbite"
+display_name = "Frostbite Pass"
+road_points = Array[Vector3]([Vector3(-280, 2, 200), Vector3(-280, 2, 30), Vector3(-210, 7, -90), Vector3(-70, 14, -55), Vector3(-165, 22, -185), Vector3(-30, 32, -255), Vector3(110, 33, -240), Vector3(225, 27, -175), Vector3(255, 19, -35), Vector3(190, 12, 70), Vector3(250, 9.8, 155), Vector3(230, 5, 186), Vector3(110, 3.5, 240), Vector3(-35, 2.5, 225), Vector3(-170, 2, 250)])
+shortcut_points = Array[Vector3]([Vector3(-215, 7.2, -95), Vector3(-235, 16, -175), Vector3(-145, 25.5, -242), Vector3(-45, 31.8, -254)])
+checkpoint_count = 8
+boost_fractions = Array[float]([0.14, 0.44, 0.65, 0.85])
+item_box_fractions = Array[float]([0.12, 0.34, 0.54, 0.74, 0.90])
+jump_zone_center = Vector3(240, 6, 170)
+jump_zone_radius = 34.0

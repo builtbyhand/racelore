@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TrackLayoutData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tracks/shared/track_layout_data.gd" id="1_layout"]
+
+[resource]
+script = ExtResource("1_layout")
+track_id = "ember"
+display_name = "Ember Docks"
+road_points = Array[Vector3]([Vector3(-290, 3, 210), Vector3(-100, 3, 210), Vector3(70, 3, 200), Vector3(125, 6.2, 185), Vector3(168, 3.5, 175), Vector3(245, 3.5, 145), Vector3(250, 4.5, 15), Vector3(220, 5.5, -135), Vector3(115, 6, -175), Vector3(145, 5, -55), Vector3(20, 4.5, -100), Vector3(-85, 5, -210), Vector3(-225, 5.5, -175), Vector3(-190, 4, -45), Vector3(-285, 3.5, 45), Vector3(-295, 3, 145)])
+shortcut_points = Array[Vector3]([Vector3(-95, 4.8, -195), Vector3(-140, 4.5, -125), Vector3(-195, 4.2, -55)])
+checkpoint_count = 8
+boost_fractions = Array[float]([0.15, 0.38, 0.60, 0.84])
+item_box_fractions = Array[float]([0.14, 0.34, 0.54, 0.74, 0.90])
+jump_zone_center = Vector3(142, 3, 180)
+jump_zone_radius = 34.0
