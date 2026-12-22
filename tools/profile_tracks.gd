@@ -1,6 +1,7 @@
 extends SceneTree
 
 const TRACKS: Array[Array] = [
+	["Meadow Loop", "res://tracks/meadow_loop/meadow_loop.tscn"],
 	["Frostbite Pass", "res://tracks/frostbite_pass/frostbite_pass.tscn"],
 	["Ember Docks", "res://tracks/ember_docks/ember_docks.tscn"],
 ]

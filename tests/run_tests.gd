@@ -911,7 +911,12 @@ func _test_meadow_loop_layout_and_terrain() -> void:
 
 	# Verify props are split into ~64m spatial chunks and nothing near the car is culled
 	var car_pos: Vector3 = (track.get_node("Car") as Node3D).global_position
-	for prop_group: String in ["OakTrees", "MeadowBushes", "GrassTufts", "RanchFences"]:
+	var tree_chunks: int = 0
+	for ch: Node in track.get_children():
+		if ch is MultiMeshInstance3D and ch.name.begins_with("BroadleafA_") and not ch.name.begins_with("BroadleafA_LOD"):
+			tree_chunks += 1
+	_assert_true(tree_chunks >= 5, "BroadleafA fractal trees should be split into >=5 spatial chunks")
+	for prop_group: String in ["MeadowBushes", "GrassTufts", "RanchFences"]:
 		var holder: Node3D = track.find_child(prop_group, true, false) as Node3D
 		_assert_true(holder != null and holder.get_child_count() >= 5, "%s should be split into >=5 spatial chunks" % prop_group)
 		if holder != null:
@@ -1849,6 +1854,7 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 
 	var target_idx: int = 4
 	var visited_half: bool = false
+	var wrapped_line: bool = false
 	var completed_lap: bool = false
 	var lap_time: float = 0.0
 	var stuck_frames: int = 0
@@ -1858,7 +1864,8 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 		if p.y < -15.0:
 			fail_reason = "fell off at frame %d" % f
 			break
-		var wp_r: float = 24.0 if is_frostbite else 18.0
+		var in_cp2_turn: bool = is_frostbite and target_idx > 240 and target_idx < 275
+		var wp_r: float = 18.0 if in_cp2_turn else (24.0 if is_frostbite else 18.0)
 		while true:
 			var dist_to_t: float = p.distance_to(road_samples[target_idx].origin)
 			if dist_to_t < wp_r:
@@ -1867,6 +1874,8 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 				if target_idx > n / 2:
 					visited_half = true
 				if visited_half and prev_idx > n - 10 and target_idx < 10:
+					wrapped_line = true
+				if wrapped_line and target_idx >= 3 and target_idx < 20:
 					completed_lap = true
 					break
 			else:
@@ -1874,7 +1883,7 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 		if completed_lap:
 			lap_time = float(f) / 60.0
 			break
-		var aim_idx: int = (target_idx + 8) % n
+		var aim_idx: int = (target_idx + (6 if in_cp2_turn else 8)) % n
 		var to_aim: Vector3 = road_samples[aim_idx].origin - p
 		to_aim.y = 0.0
 		var fwd: Vector3 = -car.global_basis.z
@@ -1882,7 +1891,7 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 		var steer: float = 0.0
 		if to_aim.length_squared() > 0.01 and fwd.length_squared() > 0.01:
 			steer = clampf(fwd.normalized().signed_angle_to(to_aim.normalized(), Vector3.UP) * 2.4, -1.0, 1.0)
-		var thr_lap: float = 0.55 if car.is_on_ice() else 1.0
+		var thr_lap: float = 0.78 if car.is_on_ice() else 1.0
 		car.set_controls(thr_lap, 0.0, steer, false)
 		await physics_frame
 		if f > 120 and car.linear_velocity.length() < 1.2:
@@ -1893,7 +1902,7 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 		else:
 			stuck_frames = 0
 
-	print("%s FULL LAP: completed=%s time=%.2fs cp=%d/%d end_pos=%s tgt=%d/%d" % [label, str(completed_lap), lap_time, track.get_passed_checkpoint_count(), track.checkpoint_positions.size(), str(car.global_position), target_idx, n])
+	print("%s FULL LAP: completed=%s time=%.2fs cp=%d/%d passed=%s end_pos=%s tgt=%d/%d" % [label, str(completed_lap), lap_time, track.get_passed_checkpoint_count(), track.checkpoint_positions.size(), str(track.checkpoints_passed), str(car.global_position), target_idx, n])
 	_assert_true(fail_reason == "", "%s full lap failed: %s" % [label, fail_reason])
 	_assert_true(completed_lap, "%s buggy did not complete full lap" % label)
 	_assert_true(track.get_passed_checkpoint_count() == track.checkpoint_positions.size(), "%s lap skipped checkpoints" % label)

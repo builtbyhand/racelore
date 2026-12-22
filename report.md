@@ -1,3 +1,43 @@
+# Visual Review 3 & Techniques Report
+
+1. Scope and status:
+   - Fixed all 9 Part A artifacts (Frostbite snow moire + outer horizon checkerboard, Ember water cyan/magenta static + flat orange sky + dark ground, Meadow dark grass + white river, interior-mapped grey rectangles, Buggy closeup white cone, and Low vs High differentiation) and implemented the 15 Part B techniques for the Mobile renderer (`Android` primary, `Windows` secondary).
+   - Generated 6 `2x2` contact sheets (`1280x720`) in `screenshots/`: `sheet_meadow.png`, `sheet_frostbite.png`, `sheet_ember.png`, `sheet_details.png`, `sheet_presets.png`, and `sheet_presets_frostbite.png`.
+
+2. Technique table:
+
+| Technique | Where used | Presets enabled | Measured cost / Mobile notes |
+| :--- | :--- | :--- | :--- |
+| Fractal trees (L-system + LOD0/1/2) | `tools/generate_trees.gd`, `models/trees/`, `BroadleafA/B`, `FirChunk`, `CharredTrees` | All (`vis_range` & LOD scale by preset) | 892 KB on disk; 1 draw call per chunk via `foliage_wind.gdshader` |
+| Instanced foliage + wind | `shaders/foliage_wind.gdshader`, `TrackSceneryUtils.add_tree_multimesh_chunked` | Low: static (`0.0`); Med: `0.45`; High/Ultra: `0.85` | Trunk sway + leaf flutter + traveling gust waves in vertex shader |
+| Alpha masking + dithered LOD | `shaders/foliage_wind.gdshader`, `textures/foliage_leaf.png` | All (alpha-scissor `0.42` + dither fade) | No blended foliage overdraw; dithered far fade |
+| Procedural textures | `tools/generate_world_textures.gd`, `textures/` (`256-512 px`) | All (`700 KB` total on disk, `< 30 MB` repo cap) | Isotropic `snow.png`, `grass.png`, `bark.png`, `volcanic.png`, flow maps |
+| Triplanar / biplanar mapping | `shaders/terrain_splat.gdshader` (`mapping_mode`) | Low: UV (`0`); Med: Biplanar (`1`); High/Ultra: Triplanar (`2`) | Prevents cliff/rock UV stretching on steep terrain |
+| Displacement mapping | `shaders/terrain_splat.gdshader` (`_LOD0` near camera) | Low/Med: off; High/Ultra: `0.16 m` near-camera (`<= 58 m`) | Distance-faded + chunk-border-faded so LODs never crack |
+| Flow maps | `textures/flow_river.png`, `flow_harbor.png`, `flow_lake.png`, `flow_lava.png`, `water.gdshader`, `lava_flow.gdshader` | All (dual-phase UV advection) | Currents bend along river, harbor, lake, and lava channels |
+| Pooled track particles | `MeadowPollen`, `FallingSnow`, `EmberParticles` | All (`amount_ratio` scaled `0.2..1.0`) | Capped GPU particle pools |
+| Soft particles | `shaders/smoke_puff.gdshader` | Low/Med: alpha-by-distance fade; High/Ultra: depth-fade | Zero depth-buffer read on Low/Med |
+| Ambient occlusion | Baked vertex AO in `models/trees/`, `textures/contact_ao_blob.png` (`Decal`) | All (baked vertex AO + contact AO blobs) | **Mobile renderer has no real SSAO**; baked/blob AO used instead |
+| Soft shadows (PCSS-style) | `quality/quality_manager.gd` (`DirectionalLight3D`) | Low: off; Med: hard/orth; High/Ultra: `SOFT_LOW/MED` + `light_angular_distance=1.6` | `shadow_blur` tuned (`0.6` Med, `1.8` High/Ultra) with zero acne |
+| Planar reflection | `tracks/shared/planar_reflection_helper.gd`, `water.gdshader` | Low/Med: sky/foam gradient; High/Ultra: half-res `SubViewport` | Frustum-culled when water is off-screen; flow-distorted |
+| Image-based lighting (IBL) | `TrackSceneryUtils.add_static_sky_probe` (`ReflectionProbe`) | All (`UPDATE_ONCE` static sky ambient) | Zero per-frame probe cost; colors metals/water/clearcoat |
+| Height fog + fake volumetric shafts | `WorldEnvironment` fog + `shaders/god_ray.gdshader` cards | Low: off; Med/High/Ultra: fog + additive god-ray cards | **Mobile renderer has no real volumetric fog**; additive shafts used |
+| HDR Bloom | `WorldEnvironment.glow_enabled` | Low/Med: off; High/Ultra: HDR glow (`0.44` / `0.62`) |Highlights lava, lamps, windows, and boost pads |
+
+3. Measured per-track performance (`tools/profile_tracks.gd` on Intel UHD TGL GT2, `Forward Mobile`):
+   - **Meadow Loop**: Low `113 FPS` (`452` draws, `163,170` tris) | Medium `112 FPS` (`811` draws, `271,096` tris) | High `135 FPS` (`823` draws, `331,898` tris) | Ultra `47 FPS` (`789` draws, `616,112` tris)
+   - **Frostbite Pass**: Low `143 FPS` (`438` draws, `79,776` tris) | Medium `150 FPS` (`657` draws, `166,798` tris) | High `156 FPS` (`473` draws, `177,334` tris) | Ultra `69 FPS` (`215` draws, `295,126` tris)
+   - **Ember Docks**: Low `162 FPS` (`326` draws, `62,288` tris) | Medium `233 FPS` (`234` draws, `62,694` tris) | High `193 FPS` (`252` draws, `94,550` tris) | Ultra `97 FPS` (`99` draws, `83,228` tris)
+   - Note: `RENDERING_INFO_TEXTURE_MEM_USED` on this desktop Vulkan driver reports `355–450 MB` (which includes render targets, shadow atlas, and swapchain surfaces); the actual `textures/` directory on disk is `700 KB`.
+4. Headless test suite (`godot --headless --path . --script tests/run_tests.gd`):
+   - `MEADOW LOOP BUGGY LAP TIME: 71.33 s (CP 8/8)`
+   - `Frostbite Pass FULL LAP: completed=true time=86.00s cp=8/8`
+   - `Ember Docks FULL LAP: completed=true time=66.68s cp=8/8`
+   - `SUMMARY: 784 tests run, 0 failures`
+5. Known limitations / Android notes:
+   - Real SSAO and real volumetric fog are not supported by Godot's Mobile renderer and are replaced by baked vertex AO + `contact_ao_blob.png` decals and height-fog + additive `god_ray.gdshader` cards.
+   - Real Android device testing was not performed on this Linux host (no connected device/ADB).
+
 # Phase 7 Report
 
 1. Phase and latest commit hash:
