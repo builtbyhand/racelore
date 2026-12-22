@@ -220,11 +220,12 @@ func _apply_preview_camera(mode: String) -> void:
 	elif mode == "closeup_decals_skidmarks" and _car != null:
 		var dpool := DecalPool.get_or_create(self)
 		if dpool != null:
-			dpool.spawn_decal(_car.global_position + Vector3(0.0, 0.0, -2.5), 0.0, DecalPool.Kind.TIRE_MARK, Vector2(2.2, 4.5), 25.0)
-			dpool.spawn_decal(_car.global_position + Vector3(0.8, 0.0, -5.5), 0.4, DecalPool.Kind.SCORCH_OIL, Vector2(2.8, 2.8), 25.0)
-		cam.fov = 48.0
-		cam.global_position = _car.global_position + Vector3(2.4, 2.8, 2.4)
-		cam.look_at(_car.global_position + Vector3(0.0, 0.0, -3.5), Vector3.UP)
+			dpool.spawn_decal(_car.global_position + Vector3(-0.6, 0.05, 3.2), 0.12, DecalPool.Kind.TIRE_MARK, Vector2(2.6, 5.2), 25.0)
+			dpool.spawn_decal(_car.global_position + Vector3(0.6, 0.05, 3.2), 0.12, DecalPool.Kind.TIRE_MARK, Vector2(2.6, 5.2), 25.0)
+			dpool.spawn_decal(_car.global_position + Vector3(0.0, 0.05, 5.8), 0.4, DecalPool.Kind.SCORCH_OIL, Vector2(3.2, 3.2), 25.0)
+		cam.fov = 46.0
+		cam.global_position = _car.global_position + Vector3(3.6, 2.9, 7.6)
+		cam.look_at(_car.global_position + Vector3(0.0, 0.15, 3.6), Vector3.UP)
 
 
 func _update_shared_animations(delta: float) -> void:

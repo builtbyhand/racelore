@@ -207,7 +207,7 @@ static func build_checkpoints(
 		area.name = "Checkpoint_%d" % c_idx
 		area.transform = xf
 		var box := BoxShape3D.new()
-		box.size = Vector3(ROAD_HALF_WIDTH * 2.4, 8.0, 6.0)
+		box.size = Vector3(ROAD_HALF_WIDTH * 6.4, 32.0, 16.0)
 		var cs := CollisionShape3D.new()
 		cs.shape = box
 		area.add_child(cs)

@@ -190,10 +190,9 @@ func _sample_terrain_splat(wx: float, wz: float, h: float) -> Color:
 	var lake_d: float = Vector2((wx - 25.0) * 0.85, wz - 95.0).length()
 	var rd: float = _sample_min_dist(wx, wz)
 	var ice_w: float = clampf(1.0 - lake_d / 90.0, 0.0, 1.0) if h < 1.2 else 0.0
-	var out_noise: float = sin(wx * 0.032) * cos(wz * 0.028)
-	var rock_w: float = clampf((h - 28.0) / 26.0, 0.0, 0.28) * clampf(out_noise + 0.5, 0.0, 1.0)
-	var packed_w: float = clampf(1.0 - (rd - 12.0) / 28.0, 0.0, 1.0) * 0.65 + clampf((3.0 - h) * 0.22, 0.0, 0.35)
-	var fresh_w: float = maxf(1.0 - ice_w - rock_w - packed_w * 0.5, 0.25)
+	var rock_w: float = clampf((h - 36.0) / 22.0, 0.0, 0.22)
+	var packed_w: float = clampf(1.0 - (rd - 12.0) / 24.0, 0.0, 1.0) * 0.55 + clampf((2.5 - h) * 0.18, 0.0, 0.28)
+	var fresh_w: float = maxf(1.0 - ice_w - rock_w - packed_w * 0.5, 0.35)
 	var sum: float = fresh_w + packed_w + ice_w + rock_w
 	return Color(fresh_w / sum, packed_w / sum, ice_w / sum, rock_w / sum)
 
