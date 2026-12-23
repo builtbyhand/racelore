@@ -2,6 +2,10 @@
 
 Racelore is a 3D arcade kart racer built with Godot 4.7 (Forward Mobile renderer, with GL Compatibility fallback) from a single codebase for Android, iOS, Linux, and Windows.
 
+## Downloads
+
+Pre-built packages for Linux (`.deb`), Windows (`setup.exe`), Android (`.apk`), iOS (unsigned `.ipa`), and optional macOS (`.dmg`) are published on the [latest GitHub Release](https://github.com/builtbyhand/racelore/releases/latest). See [docs/RELEASING.md](docs/RELEASING.md) for release instructions.
+
 ## Supported Platforms & Minimum Requirements
 
 - **Android**: API 24+ (`arm64-v8a`), Vulkan 1.1+ (or OpenGL ES 3.0 Compatibility fallback), Android TV supported
