@@ -91,44 +91,36 @@ func _build_ui() -> void:
 			var idx: int = names.find(GameSettings.quality_preset)
 			GameSettings.quality_preset = names[(idx + 1) % names.size()]
 			_refresh_labels()
-	_build_controls_overlay()
 	)
 	_cam_preset_btn = _add_cycle_row(grid, "Camera Distance", func() -> void:
 		GameSettings.camera_preset = (GameSettings.camera_preset + 1) % 3
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 	_diff_btn = _add_cycle_row(grid, "AI Difficulty", func() -> void:
 		GameSettings.ai_difficulty = (GameSettings.ai_difficulty + 1) % 3
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 	_battery_btn = _add_cycle_row(grid, "30 FPS Battery Saver", func() -> void:
 		GameSettings.battery_saver_30fps = not GameSettings.battery_saver_30fps
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 	_auto_qual_btn = _add_cycle_row(grid, "Auto Quality", func() -> void:
 		GameSettings.auto_quality = not GameSettings.auto_quality
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 	_shake_btn = _add_cycle_row(grid, "Camera Shake", func() -> void:
 		GameSettings.camera_shake = not GameSettings.camera_shake
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 	_haptics_btn = _add_cycle_row(grid, "Vibration / Haptics", func() -> void:
 		GameSettings.haptics_enabled = not GameSettings.haptics_enabled
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 	if PlatformInfo.is_desktop():
 		_win_mode_btn = _add_cycle_row(grid, "Window Mode", func() -> void:
 			GameSettings.window_mode = (GameSettings.window_mode + 1) % 3
 			GameSettings.apply_window_settings()
 			_refresh_labels()
-	_build_controls_overlay()
 		)
 	_controls_btn = _add_cycle_row(grid, "Controls & Keybinds", func() -> void:
 		_open_controls_overlay()
@@ -138,23 +130,19 @@ func _build_ui() -> void:
 		var li: int = layouts.find(GameSettings.control_layout)
 		GameSettings.control_layout = layouts[(li + 1) % layouts.size()]
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 	_auto_accel_btn = _add_cycle_row(grid, "Auto-Accelerate", func() -> void:
 		GameSettings.auto_accelerate = not GameSettings.auto_accelerate
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 	_swap_btn = _add_cycle_row(grid, "Touch Layout", func() -> void:
 		GameSettings.swap_touch_sides = not GameSettings.swap_touch_sides
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 
 	var sens_pair: Array = _add_slider_row(grid, "Steer Sensitivity", 0.5, 1.8, 0.1, GameSettings.steering_sensitivity, func(v: float) -> void:
 		GameSettings.steering_sensitivity = v
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 	_sens_slider = sens_pair[0] as HSlider
 	_sens_val = sens_pair[1] as Label
@@ -162,7 +150,6 @@ func _build_ui() -> void:
 	var touch_pair: Array = _add_slider_row(grid, "Touch Button Scale", 0.75, 1.40, 0.05, GameSettings.touch_scale, func(v: float) -> void:
 		GameSettings.touch_scale = v
 		_refresh_labels()
-	_build_controls_overlay()
 	)
 	_touch_slider = touch_pair[0] as HSlider
 	_touch_val = touch_pair[1] as Label

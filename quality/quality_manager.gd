@@ -77,7 +77,9 @@ static func apply_preset(root: Node, preset_name: String) -> QualityPreset:
 	var preset := get_preset(preset_name)
 	if preset == null:
 		return null
-	_active_preset = preset
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility" and preset_name in ["High", "Ultra"]:
+		preset = get_preset("Medium")
+		_active_preset = preset
 
 	if root != null and root.get_viewport() != null:
 		var vp: Viewport = root.get_viewport()
@@ -90,7 +92,8 @@ static func apply_preset(root: Node, preset_name: String) -> QualityPreset:
 				vp.msaa_3d = Viewport.MSAA_2X
 			_:
 				vp.msaa_3d = Viewport.MSAA_4X
-		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if preset.screen_space_aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+		var is_gl_compat: bool = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if (preset.screen_space_aa == 1 and not is_gl_compat) else Viewport.SCREEN_SPACE_AA_DISABLED
 		vp.texture_mipmap_bias = preset.texture_mipmap_bias
 		vp.mesh_lod_threshold = 12.0 if preset.effect_detail == 0 else (6.0 if preset.effect_detail == 1 else (2.5 if preset.shadow_quality <= 2 else 1.0))
 
