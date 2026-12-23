@@ -38,7 +38,7 @@ static func get_default_preset_name() -> String:
 		if arg.begins_with("--quality="):
 			return arg.trim_prefix("--quality=").strip_edges()
 	var col := get_collection()
-	if OS.get_name() == "Android":
+	if PlatformInfo.is_mobile():
 		return col.default_android_preset if col != null else "Medium"
 	return col.default_desktop_preset if col != null else "High"
 

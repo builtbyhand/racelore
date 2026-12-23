@@ -20,9 +20,11 @@ config/icon="res://icon.png"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/resizable=true
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=6
+window/energy_saving/keep_screen_on=true
 
 [input]
 
@@ -100,7 +102,14 @@ common/physics_interpolation=true
 
 enabled=PackedStringArray("res://addons/effekseer/plugin.cfg")
 
+[audio]
+
+driver/mix_rate=44100
+driver/output_latency=25
+
 [rendering]
 
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=true

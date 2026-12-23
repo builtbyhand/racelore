@@ -6,12 +6,20 @@ const SETTINGS_PATH: String = "user://racelore_settings.cfg"
 const DIFFICULTY_NAMES: Array[String] = ["Easy", "Normal", "Hard"]
 const CAMERA_PRESET_NAMES: Array[String] = ["Close", "Normal", "Far"]
 const PAINT_VARIANT_NAMES: Array[String] = ["Classic", "Turbo", "Midnight"]
+const WINDOW_MODE_NAMES: Array[String] = ["Windowed", "Borderless", "Fullscreen"]
 
 static var _loaded: bool = false
 static var quality_preset: String = "High"
 static var camera_preset: int = 1
 static var car_paint_variant: int = 0
 static var camera_shake: bool = true
+static var haptics_enabled: bool = true
+static var window_mode: int = 0
+static var window_width: int = 1280
+static var window_height: int = 720
+static var window_x: int = -1
+static var window_y: int = -1
+static var custom_keybinds: Dictionary = {}
 static var steering_sensitivity: float = 1.0
 static var control_layout: String = "stick"
 static var auto_accelerate: bool = false
@@ -44,15 +52,23 @@ static func ensure_loaded(path: String = SETTINGS_PATH) -> void:
 
 static func load_from(path: String = SETTINGS_PATH) -> void:
 	_loaded = true
-	var is_android: bool = OS.get_name() == "Android"
-	quality_preset = "Medium" if is_android else "High"
-	auto_accelerate = is_android
+	var is_mob: bool = PlatformInfo.is_mobile()
+	quality_preset = "Medium" if is_mob else "High"
+	auto_accelerate = is_mob
 
 	var cfg := ConfigFile.new()
 	if cfg.load(path) == OK:
 		quality_preset = str(cfg.get_value("video", "quality_preset", quality_preset))
 		camera_preset = clampi(int(cfg.get_value("video", "camera_preset", 1)), 0, 2)
 		camera_shake = bool(cfg.get_value("video", "camera_shake", true))
+		haptics_enabled = bool(cfg.get_value("controls", "haptics_enabled", true))
+		window_mode = clampi(int(cfg.get_value("video", "window_mode", 0)), 0, 2)
+		window_width = maxi(800, int(cfg.get_value("video", "window_width", 1280)))
+		window_height = maxi(600, int(cfg.get_value("video", "window_height", 720)))
+		window_x = int(cfg.get_value("video", "window_x", -1))
+		window_y = int(cfg.get_value("video", "window_y", -1))
+		var kb: Variant = cfg.get_value("controls", "custom_keybinds", {})
+		custom_keybinds = (kb as Dictionary).duplicate() if kb is Dictionary else {}
 		battery_saver_30fps = bool(cfg.get_value("video", "battery_saver_30fps", false))
 		auto_quality = bool(cfg.get_value("video", "auto_quality", true))
 		first_run_benchmarked = bool(cfg.get_value("video", "first_run_benchmarked", false))
@@ -92,18 +108,23 @@ static func run_first_launch_device_check() -> String:
 	if first_run_benchmarked:
 		return quality_preset
 	first_run_benchmarked = true
-	var is_android: bool = OS.get_name() == "Android"
+	var plat: String = PlatformInfo.get_platform_id()
 	var gpu_name: String = RenderingServer.get_video_adapter_name().to_lower()
-	if is_android:
+	if plat == "android":
 		if gpu_name.contains("adreno (tm) 5") or gpu_name.contains("mali-g5") or gpu_name.contains("mali-4") or gpu_name.contains("powervr") or gpu_name.contains("swiftshader"):
 			quality_preset = "Low"
-		elif gpu_name.contains("adreno (tm) 7") or gpu_name.contains("mali-g7") or gpu_name.contains("immortalis") or gpu_name.contains("xclipse"):
-			quality_preset = "Medium"
 		else:
 			quality_preset = "Medium"
+	elif plat == "ios":
+		if gpu_name.contains("a12") or gpu_name.contains("a13") or gpu_name.contains("a11"):
+			quality_preset = "Medium"
+		else:
+			quality_preset = "High"
 	else:
 		if gpu_name.contains("llvmpipe") or gpu_name.contains("swiftshader"):
 			quality_preset = "Low"
+		elif gpu_name.contains("intel") or gpu_name.contains("uhd") or gpu_name.contains("iris") or gpu_name.contains("radeon graphics"):
+			quality_preset = "Medium"
 		else:
 			quality_preset = "High"
 	return quality_preset
@@ -114,6 +135,13 @@ static func save_to(path: String = SETTINGS_PATH) -> Error:
 	cfg.set_value("video", "quality_preset", quality_preset)
 	cfg.set_value("video", "camera_preset", camera_preset)
 	cfg.set_value("video", "camera_shake", camera_shake)
+	cfg.set_value("video", "window_mode", window_mode)
+	cfg.set_value("video", "window_width", window_width)
+	cfg.set_value("video", "window_height", window_height)
+	cfg.set_value("video", "window_x", window_x)
+	cfg.set_value("video", "window_y", window_y)
+	cfg.set_value("controls", "haptics_enabled", haptics_enabled)
+	cfg.set_value("controls", "custom_keybinds", custom_keybinds)
 	cfg.set_value("video", "battery_saver_30fps", battery_saver_30fps)
 	cfg.set_value("video", "auto_quality", auto_quality)
 	cfg.set_value("video", "first_run_benchmarked", first_run_benchmarked)
@@ -203,17 +231,56 @@ static func _set_bus_vol(bname: String, lin: float) -> void:
 	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(lin, 0.001)))
 
 
-static func apply_android_window_mode() -> void:
-	if OS.get_name() == "Android":
+static func apply_window_settings() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_title("Racelore")
+	if PlatformInfo.is_mobile():
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	match window_mode:
+		1:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		2:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		_:
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_size(Vector2i(window_width, window_height))
+			if window_x >= 0 and window_y >= 0:
+				DisplayServer.window_set_position(Vector2i(window_x, window_y))
+
+
+static func set_keybind(action_name: String, keycode: int) -> void:
+	if not InputMap.has_action(action_name):
+		return
+	custom_keybinds[action_name] = keycode
+	var existing: Array[InputEvent] = InputMap.action_get_events(action_name)
+	for ev: InputEvent in existing:
+		if ev is InputEventKey:
+			InputMap.action_erase_event(action_name, ev)
+	var kev := InputEventKey.new()
+	kev.physical_keycode = keycode as Key
+	InputMap.action_add_event(action_name, kev)
+
+
+static func apply_keybinds() -> void:
+	for action_name: String in custom_keybinds.keys():
+		var kc: int = int(custom_keybinds[action_name])
+		if kc > 0:
+			set_keybind(action_name, kc)
 
 
 static func apply_to_scene(root_node: Node) -> void:
 	ensure_loaded()
 	apply_audio()
-	apply_android_window_mode()
-	Engine.max_fps = 30 if battery_saver_30fps else 0
+	apply_keybinds()
+	apply_window_settings()
+	PlatformInfo.get_or_create(root_node)
+	PlatformInfo.apply_refresh_rate_and_display(battery_saver_30fps)
 	QualityManager.apply_preset(root_node, quality_preset)
 	if root_node != null:
 		var cam: ChaseCamera = root_node.get_node_or_null("ChaseCamera") as ChaseCamera

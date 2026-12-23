@@ -479,7 +479,7 @@ func _read_player_input() -> void:
 	if Input.is_action_just_pressed("reset"):
 		_reset_queued = true
 
-	if GameSettings.control_layout == "tilt" and OS.has_feature("mobile"):
+	if GameSettings.control_layout == "tilt" and PlatformInfo.is_mobile():
 		var accel: Vector3 = Input.get_accelerometer()
 		var tilt_steer: float = clampf(-accel.y / 4.2, -1.0, 1.0)
 		if absf(tilt_steer) > 0.06:
@@ -593,6 +593,8 @@ func _handle_landing(was_airborne: bool, delta: float) -> void:
 		_squash_amount = clampf(_air_time * 0.45, 0.08, tuning.squash_amount * 1.25)
 		if _driver != null:
 			_driver.trigger_bump(clampf(_air_time * 1.2, 0.3, 1.0))
+		if use_player_input:
+			PlatformInfo.vibrate(35, clampf(_air_time * 0.6, 0.3, 0.85))
 		if tuning.landing_boost_duration > 0.0 and _air_time >= tuning.landing_boost_min_air_time:
 			_apply_boost(tuning.landing_boost_duration, tuning.landing_boost_speed_bonus)
 	_air_time = 0.0
@@ -998,3 +1000,4 @@ func _on_body_entered(body: Node) -> void:
 			var am: AudioManager = AudioManager.get_or_create(self)
 			if am != null:
 				am.play_impact()
+			PlatformInfo.vibrate(55, 0.85)
