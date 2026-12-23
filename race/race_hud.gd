@@ -78,6 +78,9 @@ func _ready() -> void:
 	apply_safe_area()
 	if get_viewport() != null:
 		get_viewport().size_changed.connect(apply_safe_area)
+	var pi := PlatformInfo.get_or_create(self)
+	if pi != null and not pi.input_scheme_changed.is_connected(_on_input_scheme_changed):
+		pi.input_scheme_changed.connect(_on_input_scheme_changed)
 
 
 func set_track_id(tid: String) -> void:
@@ -277,7 +280,7 @@ func _build_ui() -> void:
 	_build_results_ui()
 
 	_touch_controls = TouchControls.new()
-	_touch_controls.visible = OS.get_name() == "Android" or DisplayServer.is_touchscreen_available() or ("--touch" in OS.get_cmdline_user_args())
+	_touch_controls.visible = PlatformInfo.get_input_scheme() == PlatformInfo.SCHEME_TOUCH or ("--touch" in OS.get_cmdline_user_args())
 	add_child(_touch_controls)
 	move_child(_touch_controls, 0)
 
@@ -567,8 +570,8 @@ func update_race_hud(pos: int, total_racers: int, lap: int, total_laps: int, rac
 
 func update_ability_and_item(ability_name: String, cooldown_rem: float, cooldown_total: float, item_id: String) -> void:
 	var is_touch: bool = _touch_controls != null and _touch_controls.visible
-	var ab_prefix: String = "" if is_touch else "[Q] "
-	var it_prefix: String = "" if is_touch else "[E] "
+	var ab_prefix: String = "" if is_touch else PlatformInfo.get_prompt_hint("ability")
+	var it_prefix: String = "" if is_touch else PlatformInfo.get_prompt_hint("item")
 	if _ability_label != null:
 		if cooldown_rem <= 0.0:
 			_ability_label.text = "%s%s: READY" % [ab_prefix, ability_name]
@@ -822,6 +825,12 @@ func compute_safe_margins(safe_rect: Rect2i, win_size: Vector2i, vp_size: Vector
 	return Vector4(maxf(0.0, left_m), maxf(0.0, top_m), maxf(0.0, right_m), maxf(0.0, bottom_m))
 
 
+func _on_input_scheme_changed(scheme: String) -> void:
+	if _touch_controls != null:
+		_touch_controls.visible = (scheme == PlatformInfo.SCHEME_TOUCH) or ("--touch" in OS.get_cmdline_user_args())
+		apply_safe_area()
+
+
 func apply_safe_area() -> void:
 	var vp := get_viewport()
 	if vp == null:
@@ -830,6 +839,8 @@ func apply_safe_area() -> void:
 	var safe_rect := debug_safe_area_override if debug_safe_area_override.size.x > 0 else DisplayServer.get_display_safe_area()
 	var win_size := DisplayServer.window_get_size()
 	var m := compute_safe_margins(safe_rect, win_size, vp_size)
+	var pm: Vector4 = PlatformInfo.get_safe_area_margins(vp_size)
+	m = Vector4(maxf(m.x, pm.x), maxf(m.y, pm.y), maxf(m.z, pm.z), maxf(m.w, pm.w))
 	if _top_box != null:
 		_top_box.position = Vector2(20.0 + m.x, 14.0 + m.y)
 	if _tr_panel != null:
@@ -842,5 +853,11 @@ func apply_safe_area() -> void:
 		_pause_btn.offset_left = -324.0 - m.z
 		_pause_btn.offset_top = 16.0 + m.y
 		_pause_btn.offset_bottom = 60.0 + m.y
+	if _prog_panel != null:
+		var half_prog: float = clampf((vp_size.x - m.x - m.z - 520.0) * 0.5, 110.0, 220.0)
+		_prog_panel.offset_left = -half_prog
+		_prog_panel.offset_right = half_prog
+		_prog_panel.offset_top = 10.0 + m.y
+		_prog_panel.offset_bottom = 60.0 + m.y
 	if _touch_controls != null:
 		_touch_controls.apply_layout(m)

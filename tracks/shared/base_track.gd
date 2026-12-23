@@ -98,6 +98,8 @@ func _finalize_track_ready(track_id: String, warm_color: Color) -> void:
 			_car.set_controls(1.0, 0.0, 0.0, false)
 
 	GameSettings.apply_to_scene(self)
+	PlatformInfo.set_keep_screen_awake(true)
+	PlatformInfo.set_cursor_for_gameplay(true)
 	if DisplayServer.get_name() != "headless":
 		DecalPool.get_or_create(self)
 	for arg: String in user_args:
@@ -234,16 +236,25 @@ var _low_fps_timer: float = 0.0
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		GameSettings.save_to()
-		if _pause_menu != null and not _pause_menu.visible and _ready_for_play and DisplayServer.get_name() != "headless":
-			_pause_menu.open_pause()
+		if DisplayServer.get_name() != "headless":
+			AudioServer.set_bus_mute(0, true)
+			PlatformInfo.set_cursor_for_gameplay(false)
+			if _pause_menu != null and not _pause_menu.visible and _ready_for_play:
+				_pause_menu.open_pause()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		if DisplayServer.get_name() != "headless":
+			GameSettings.apply_audio()
+			var paused_now: bool = _pause_menu != null and _pause_menu.visible
+			PlatformInfo.set_cursor_for_gameplay(not paused_now)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _pause_menu != null:
 			if _pause_menu.visible:
 				_return_to_main_menu()
 			else:
 				_pause_menu.open_pause()
+				PlatformInfo.set_cursor_for_gameplay(false)
 
 
 func register_dark_zone(pos: Vector3, radius: float) -> void:
@@ -401,8 +412,10 @@ func _toggle_pause() -> void:
 		return
 	if get_tree().paused:
 		_pause_menu.close_pause()
+		PlatformInfo.set_cursor_for_gameplay(true)
 	else:
 		_pause_menu.open_pause()
+		PlatformInfo.set_cursor_for_gameplay(false)
 
 
 func cleanup_for_exit() -> void:
@@ -415,6 +428,8 @@ func cleanup_for_exit() -> void:
 
 
 func _return_to_main_menu() -> void:
+	PlatformInfo.set_keep_screen_awake(false)
+	PlatformInfo.set_cursor_for_gameplay(false)
 	var am := AudioManager.get_or_create(self)
 	if am != null:
 		am.stop_race_loops()

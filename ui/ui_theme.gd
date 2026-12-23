@@ -122,18 +122,18 @@ static func make_item_icon(item_id: String) -> ImageTexture:
 static func apply_safe_margins(margin_box: MarginContainer, base_pad: int = 24) -> void:
 	if margin_box == null or margin_box.get_viewport() == null:
 		return
-	var m := Vector4.ZERO
-	if DisplayServer.get_name() != "headless":
+	var vp_size: Vector2 = margin_box.get_viewport().get_visible_rect().size
+	var m: Vector4 = PlatformInfo.get_safe_area_margins(vp_size)
+	if RaceHud.debug_safe_area_override.size.x > 0 and DisplayServer.get_name() != "headless":
 		var win_size: Vector2i = DisplayServer.window_get_size()
-		var safe_rect: Rect2i = RaceHud.debug_safe_area_override if RaceHud.debug_safe_area_override.size.x > 0 else DisplayServer.get_display_safe_area()
-		var vp_size: Vector2 = margin_box.get_viewport().get_visible_rect().size
-		if win_size.x > 0 and win_size.y > 0 and safe_rect.size.x > 0 and safe_rect.size.y > 0:
+		var safe_rect: Rect2i = RaceHud.debug_safe_area_override
+		if win_size.x > 0 and win_size.y > 0:
 			var sx: float = vp_size.x / float(win_size.x)
 			var sy: float = vp_size.y / float(win_size.y)
-			m.x = maxf(0.0, float(safe_rect.position.x) * sx)
-			m.y = maxf(0.0, float(safe_rect.position.y) * sy)
-			m.z = maxf(0.0, float(win_size.x - (safe_rect.position.x + safe_rect.size.x)) * sx)
-			m.w = maxf(0.0, float(win_size.y - (safe_rect.position.y + safe_rect.size.y)) * sy)
+			m.x = maxf(m.x, float(safe_rect.position.x) * sx)
+			m.y = maxf(m.y, float(safe_rect.position.y) * sy)
+			m.z = maxf(m.z, float(win_size.x - (safe_rect.position.x + safe_rect.size.x)) * sx)
+			m.w = maxf(m.w, float(win_size.y - (safe_rect.position.y + safe_rect.size.y)) * sy)
 	margin_box.add_theme_constant_override("margin_left", base_pad + int(round(m.x)))
 	margin_box.add_theme_constant_override("margin_top", base_pad + int(round(m.y)))
 	margin_box.add_theme_constant_override("margin_right", base_pad + int(round(m.z)))

@@ -4,15 +4,24 @@ extends Control
 signal closed
 
 var _margin: MarginContainer
+var _panel: PanelContainer
+var _scroll: ScrollContainer
 var _quality_btn: Button
 var _cam_preset_btn: Button
 var _diff_btn: Button
+var _win_mode_btn: Button
 var _battery_btn: Button
 var _auto_qual_btn: Button
 var _shake_btn: Button
+var _haptics_btn: Button
 var _layout_btn: Button
 var _auto_accel_btn: Button
 var _swap_btn: Button
+var _controls_btn: Button
+var _controls_panel: PanelContainer
+var _controls_scheme_lbl: Label
+var _rebind_action: String = ""
+var _rebind_btns: Dictionary = {}
 var _sens_slider: HSlider
 var _sens_val: Label
 var _touch_slider: HSlider
@@ -28,9 +37,11 @@ func _ready() -> void:
 	GameSettings.ensure_loaded()
 	_build_ui()
 	UiTheme.apply_safe_margins(_margin, 24)
+	_fit_to_viewport()
 	if get_viewport() != null:
 		get_viewport().size_changed.connect(func() -> void:
 			UiTheme.apply_safe_margins(_margin, 24)
+			_fit_to_viewport()
 		)
 
 
@@ -49,30 +60,30 @@ func _build_ui() -> void:
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_margin.add_child(center)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(760.0, 640.0)
-	panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
-	center.add_child(panel)
+	_panel = PanelContainer.new()
+	_panel.custom_minimum_size = Vector2(740.0, 560.0)
+	_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style())
+	center.add_child(_panel)
 
 	var root_box := VBoxContainer.new()
 	root_box.add_theme_constant_override("separation", 10)
-	panel.add_child(root_box)
+	_panel.add_child(root_box)
 
 	var title := UiTheme.make_label("SETTINGS", 34, Color(1.0, 0.90, 0.22))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root_box.add_child(title)
 
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(710.0, 500.0)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_box.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.custom_minimum_size = Vector2(690.0, 420.0)
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_box.add_child(_scroll)
 
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 20)
 	grid.add_theme_constant_override("v_separation", 12)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(grid)
+	_scroll.add_child(grid)
 
 	_quality_btn = _add_cycle_row(grid, "Quality Preset", func() -> void:
 		var names: Array[String] = QualityManager.get_preset_names()
@@ -80,45 +91,70 @@ func _build_ui() -> void:
 			var idx: int = names.find(GameSettings.quality_preset)
 			GameSettings.quality_preset = names[(idx + 1) % names.size()]
 			_refresh_labels()
+	_build_controls_overlay()
 	)
 	_cam_preset_btn = _add_cycle_row(grid, "Camera Distance", func() -> void:
 		GameSettings.camera_preset = (GameSettings.camera_preset + 1) % 3
 		_refresh_labels()
+	_build_controls_overlay()
 	)
 	_diff_btn = _add_cycle_row(grid, "AI Difficulty", func() -> void:
 		GameSettings.ai_difficulty = (GameSettings.ai_difficulty + 1) % 3
 		_refresh_labels()
+	_build_controls_overlay()
 	)
 	_battery_btn = _add_cycle_row(grid, "30 FPS Battery Saver", func() -> void:
 		GameSettings.battery_saver_30fps = not GameSettings.battery_saver_30fps
 		_refresh_labels()
+	_build_controls_overlay()
 	)
 	_auto_qual_btn = _add_cycle_row(grid, "Auto Quality", func() -> void:
 		GameSettings.auto_quality = not GameSettings.auto_quality
 		_refresh_labels()
+	_build_controls_overlay()
 	)
 	_shake_btn = _add_cycle_row(grid, "Camera Shake", func() -> void:
 		GameSettings.camera_shake = not GameSettings.camera_shake
 		_refresh_labels()
+	_build_controls_overlay()
+	)
+	_haptics_btn = _add_cycle_row(grid, "Vibration / Haptics", func() -> void:
+		GameSettings.haptics_enabled = not GameSettings.haptics_enabled
+		_refresh_labels()
+	_build_controls_overlay()
+	)
+	if PlatformInfo.is_desktop():
+		_win_mode_btn = _add_cycle_row(grid, "Window Mode", func() -> void:
+			GameSettings.window_mode = (GameSettings.window_mode + 1) % 3
+			GameSettings.apply_window_settings()
+			_refresh_labels()
+	_build_controls_overlay()
+		)
+	_controls_btn = _add_cycle_row(grid, "Controls & Keybinds", func() -> void:
+		_open_controls_overlay()
 	)
 	_layout_btn = _add_cycle_row(grid, "Control Layout", func() -> void:
 		var layouts: Array[String] = ["stick", "tilt", "pedals"]
 		var li: int = layouts.find(GameSettings.control_layout)
 		GameSettings.control_layout = layouts[(li + 1) % layouts.size()]
 		_refresh_labels()
+	_build_controls_overlay()
 	)
 	_auto_accel_btn = _add_cycle_row(grid, "Auto-Accelerate", func() -> void:
 		GameSettings.auto_accelerate = not GameSettings.auto_accelerate
 		_refresh_labels()
+	_build_controls_overlay()
 	)
 	_swap_btn = _add_cycle_row(grid, "Touch Layout", func() -> void:
 		GameSettings.swap_touch_sides = not GameSettings.swap_touch_sides
 		_refresh_labels()
+	_build_controls_overlay()
 	)
 
 	var sens_pair: Array = _add_slider_row(grid, "Steer Sensitivity", 0.5, 1.8, 0.1, GameSettings.steering_sensitivity, func(v: float) -> void:
 		GameSettings.steering_sensitivity = v
 		_refresh_labels()
+	_build_controls_overlay()
 	)
 	_sens_slider = sens_pair[0] as HSlider
 	_sens_val = sens_pair[1] as Label
@@ -126,6 +162,7 @@ func _build_ui() -> void:
 	var touch_pair: Array = _add_slider_row(grid, "Touch Button Scale", 0.75, 1.40, 0.05, GameSettings.touch_scale, func(v: float) -> void:
 		GameSettings.touch_scale = v
 		_refresh_labels()
+	_build_controls_overlay()
 	)
 	_touch_slider = touch_pair[0] as HSlider
 	_touch_val = touch_pair[1] as Label
@@ -153,6 +190,7 @@ func _build_ui() -> void:
 	root_box.add_child(_back_btn)
 
 	_refresh_labels()
+	_build_controls_overlay()
 
 
 func _add_cycle_row(grid: GridContainer, title_str: String, on_press: Callable) -> Button:
@@ -208,11 +246,133 @@ func _refresh_labels() -> void:
 	_battery_btn.text = "ON (30 FPS)" if GameSettings.battery_saver_30fps else "OFF (60 FPS)"
 	_auto_qual_btn.text = "ON" if GameSettings.auto_quality else "OFF"
 	_shake_btn.text = "ON" if GameSettings.camera_shake else "OFF"
+	if _haptics_btn != null:
+		_haptics_btn.text = "ON" if GameSettings.haptics_enabled else "OFF"
+	if _win_mode_btn != null:
+		_win_mode_btn.text = GameSettings.WINDOW_MODE_NAMES[clampi(GameSettings.window_mode, 0, 2)]
+	if _controls_btn != null:
+		_controls_btn.text = "View / Rebind"
 	_layout_btn.text = "Tilt Steering" if GameSettings.control_layout == "tilt" else ("Pedals" if GameSettings.control_layout == "pedals" else "Virtual Stick")
 	_auto_accel_btn.text = "ON" if GameSettings.auto_accelerate else "OFF"
 	_swap_btn.text = "Swapped" if GameSettings.swap_touch_sides else "Default"
 	_sens_val.text = "%.1fx" % GameSettings.steering_sensitivity
 	_touch_val.text = "%.2fx" % GameSettings.touch_scale
+
+
+func _fit_to_viewport() -> void:
+	if _panel == null or _scroll == null or get_viewport() == null:
+		return
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	var m: Vector4 = PlatformInfo.get_safe_area_margins(vp_size)
+	var avail_w: float = maxf(460.0, vp_size.x - m.x - m.z - 64.0)
+	var avail_h: float = maxf(360.0, vp_size.y - m.y - m.w - 64.0)
+	var pw: float = minf(760.0, avail_w)
+	var ph: float = minf(640.0, avail_h)
+	_panel.custom_minimum_size = Vector2(pw, ph)
+	_scroll.custom_minimum_size = Vector2(maxf(400.0, pw - 50.0), maxf(220.0, ph - 140.0))
+
+
+func _build_controls_overlay() -> void:
+	_controls_panel = PanelContainer.new()
+	_controls_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_controls_panel.custom_minimum_size = Vector2(640.0, 480.0)
+	_controls_panel.offset_left = -320.0
+	_controls_panel.offset_right = 320.0
+	_controls_panel.offset_top = -240.0
+	_controls_panel.offset_bottom = 240.0
+	_controls_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style(Color(0.06, 0.10, 0.18, 0.96), Color(0.45, 0.80, 1.0, 0.95)))
+	_controls_panel.visible = false
+	add_child(_controls_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	_controls_panel.add_child(vbox)
+
+	var hdr := UiTheme.make_label("CONTROLS & KEYBINDS", 28, Color(1.0, 0.90, 0.22))
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(hdr)
+
+	_controls_scheme_lbl = UiTheme.make_label("Active Input: Keyboard", 18, Color(0.45, 0.96, 0.72))
+	_controls_scheme_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(_controls_scheme_lbl)
+
+	var info := UiTheme.make_label("Gamepad: Left Stick steer, A/RT gas, X/RB drift, Y ability, B/LB item\nTouch: Stick / Tilt / Pedals + DRIFT, ABILITY, ITEM\nTV Remote: D-Pad navigate/steer, OK accept/item, Back pause", 15, Color(0.86, 0.92, 1.0))
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(info)
+
+	var kb_grid := GridContainer.new()
+	kb_grid.columns = 2
+	kb_grid.add_theme_constant_override("h_separation", 16)
+	kb_grid.add_theme_constant_override("v_separation", 6)
+	vbox.add_child(kb_grid)
+
+	for pair: Array in [
+		["accelerate", "Accelerate"], ["brake", "Brake / Reverse"],
+		["steer_left", "Steer Left"], ["steer_right", "Steer Right"],
+		["drift", "Drift / Hop"], ["use_ability", "Use Ability"], ["use_item", "Use Item"],
+	]:
+		var act: String = str(pair[0])
+		var lbl := UiTheme.make_label(str(pair[1]), 17)
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		kb_grid.add_child(lbl)
+		var btn := Button.new()
+		UiTheme.style_button(btn, Color(0.24, 0.48, 0.82), Vector2(180.0, 38.0), 16)
+		btn.pressed.connect(func() -> void:
+			_rebind_action = act
+			_refresh_keybind_labels()
+		)
+		kb_grid.add_child(btn)
+		_rebind_btns[act] = btn
+
+	var close_btn := Button.new()
+	close_btn.text = "Done"
+	UiTheme.style_button(close_btn, Color(0.24, 0.72, 0.34), Vector2(180.0, 44.0), 19)
+	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_btn.pressed.connect(func() -> void:
+		_rebind_action = ""
+		_controls_panel.visible = false
+		_controls_btn.grab_focus()
+	)
+	vbox.add_child(close_btn)
+
+
+func _open_controls_overlay() -> void:
+	_rebind_action = ""
+	if _controls_scheme_lbl != null:
+		_controls_scheme_lbl.text = "Active Input: %s  |  Platform: %s (%s)" % [
+			PlatformInfo.get_input_scheme().capitalize(),
+			PlatformInfo.get_platform_id().capitalize(),
+			PlatformInfo.get_form_factor().capitalize(),
+		]
+	_refresh_keybind_labels()
+	if _controls_panel != null:
+		_controls_panel.visible = true
+
+
+func _refresh_keybind_labels() -> void:
+	for act: String in _rebind_btns.keys():
+		var btn: Button = _rebind_btns[act] as Button
+		if _rebind_action == act:
+			btn.text = "Press Key..."
+		else:
+			var key_txt: String = "Unbound"
+			for ev: InputEvent in InputMap.action_get_events(act):
+				if ev is InputEventKey:
+					key_txt = OS.get_keycode_string((ev as InputEventKey).physical_keycode)
+					break
+			btn.text = key_txt
+
+
+func _input(event: InputEvent) -> void:
+	if _controls_panel != null and _controls_panel.visible and not _rebind_action.is_empty():
+		if event is InputEventKey and (event as InputEventKey).pressed:
+			var kc: int = int((event as InputEventKey).physical_keycode)
+			if kc != KEY_ESCAPE:
+				GameSettings.set_keybind(_rebind_action, kc)
+				GameSettings.save_to()
+			_rebind_action = ""
+			_refresh_keybind_labels()
+			get_viewport().set_input_as_handled()
 
 
 func open_menu() -> void:
@@ -223,6 +383,7 @@ func open_menu() -> void:
 	_music_slider.value = GameSettings.music_volume
 	_sfx_slider.value = GameSettings.sfx_volume
 	_refresh_labels()
+	_build_controls_overlay()
 	UiTheme.apply_safe_margins(_margin, 24)
 	visible = true
 	_quality_btn.grab_focus()
