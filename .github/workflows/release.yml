@@ -215,11 +215,13 @@ jobs:
           mkdir -p ~/.config/godot
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "%s"\nexport/android/debug_keystore_pass = "%s"\n' \
             "${ANDROID_HOME}" "${JAVA_HOME}" "${KS_FILE}" "${ALIAS}" "${STOREPASS}" > ~/.config/godot/editor_settings-4.7.tres
-          printf '[preset.0.options]\n\nkeystore/release="%s"\nkeystore/release_user="%s"\nkeystore/release_password="%s"\n' \
-            "${KS_FILE}" "${ALIAS}" "${KEYPASS}" > export_credentials.cfg
+          printf '\nkeystore/release="%s"\nkeystore/release_user="%s"\nkeystore/release_password="%s"\n' \
+            "${KS_FILE}" "${ALIAS}" "${KEYPASS}" >> /tmp/android_ks_opts.txt
+          python3 -c 'import pathlib; ep = pathlib.Path("export_presets.cfg").read_text(); opts = pathlib.Path("/tmp/android_ks_opts.txt").read_text(); pathlib.Path("export_presets.cfg").write_text(ep.replace("package/signed=true\n", "package/signed=true" + opts, 1))'
           mkdir -p build
           godot --headless --path . --export-release "Android" "build/racelore-v${VER}-android.apk"
-          rm -f "${KS_FILE}" export_credentials.cfg
+          git checkout -- export_presets.cfg
+          rm -f "${KS_FILE}" /tmp/android_ks_opts.txt export_credentials.cfg
 
       - name: Upload Android APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
