@@ -247,7 +247,7 @@ func _build_road_meshes(parent: Node3D) -> void:
 		var col_stripe := Color(0.95, 0.94, 0.88) if (i % 6) < 3 else col_road
 		var col_edge := Color(0.96, 0.78, 0.24)
 		var col_curb := Color(0.90, 0.20, 0.16) if (i % 4) < 2 else Color(0.96, 0.95, 0.92)
-		var col_berm := Color(0.24, 0.56, 0.22)
+		var col_berm := Color(0.42, 0.34, 0.24)
 		var col_wall := Color(0.52, 0.44, 0.38) if is_bridge else Color(0.50, 0.32, 0.18)
 
 		_add_strip_quad(st_road, a, b, -ROAD_HALF_WIDTH, -ROAD_HALF_WIDTH + 0.45, 0.0, 0.0, col_edge)
@@ -260,8 +260,8 @@ func _build_road_meshes(parent: Node3D) -> void:
 		_add_strip_quad(st_road, a, b, ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + CURB_WIDTH, 0.0, 0.14, col_curb)
 
 		if not is_bridge and not is_ramp and not is_landing:
-			_add_strip_quad(st_road, a, b, -(ROAD_HALF_WIDTH + CURB_WIDTH + 2.2), -(ROAD_HALF_WIDTH + CURB_WIDTH), -0.75, 0.14, col_berm)
-			_add_strip_quad(st_road, a, b, ROAD_HALF_WIDTH + CURB_WIDTH, ROAD_HALF_WIDTH + CURB_WIDTH + 2.2, 0.14, -0.75, col_berm)
+			_add_strip_quad(st_road, a, b, -(ROAD_HALF_WIDTH + CURB_WIDTH + 0.65), -(ROAD_HALF_WIDTH + CURB_WIDTH), -0.35, 0.14, col_berm)
+			_add_strip_quad(st_road, a, b, ROAD_HALF_WIDTH + CURB_WIDTH, ROAD_HALF_WIDTH + CURB_WIDTH + 0.65, 0.14, -0.35, col_berm)
 		else:
 			_add_strip_quad(st_road, a, b, -(ROAD_HALF_WIDTH + CURB_WIDTH), -(ROAD_HALF_WIDTH + CURB_WIDTH), -6.0, 0.14, col_wall)
 			_add_strip_quad(st_road, a, b, ROAD_HALF_WIDTH + CURB_WIDTH, ROAD_HALF_WIDTH + CURB_WIDTH, 0.14, -6.0, col_wall)

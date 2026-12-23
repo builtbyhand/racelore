@@ -83,7 +83,7 @@ func _configure_night_sky_and_stars() -> void:
 			Color(0.02, 0.04, 0.12), Color(0.14, 0.08, 0.10), Color(1.0, 0.44, 0.14),
 			Color(0.05, 0.06, 0.09), Vector3(-0.35, 0.18, -0.85), 0.36, 1.45
 		)
-	TrackSceneryUtils.add_static_sky_probe(self, Vector3(0.0, 40.0, 0.0), Vector3(1400.0, 300.0, 1400.0), Color(0.28, 0.32, 0.48), 0.55)
+	TrackSceneryUtils.add_static_sky_probe(self, Vector3(0.0, 40.0, 0.0), Vector3(1400.0, 300.0, 1400.0), Color(0.30, 0.30, 0.32), 0.50)
 	TrackSceneryUtils.add_god_ray_card(self, "CraneShaftA", Vector3(-160.0, 16.0, 214.0), Vector3(16.0, 20.0, -14.0), Vector2(20.0, 34.0), Color(1.0, 0.62, 0.24), 0.38)
 	TrackSceneryUtils.add_god_ray_card(self, "CraneShaftB", Vector3(20.0, 16.0, 214.0), Vector3(16.0, -20.0, -14.0), Vector2(20.0, 34.0), Color(0.24, 0.88, 0.96), 0.34)
 	# Dark covered dock warehouse gantry tunnel with neon cyan/orange lights & exit glow
@@ -91,7 +91,7 @@ func _configure_night_sky_and_stars() -> void:
 	if rn > 40:
 		var t_s: int = int(0.34 * float(rn))
 		var t_e: int = int(0.38 * float(rn))
-		var steel_mat := ToonShaderHelper.create_toon_material(Color(0.22, 0.25, 0.32), 0.35, 0.55, preload("res://textures/metal_plate.png"))
+		var steel_mat := ToonShaderHelper.create_toon_material(Color(0.22, 0.25, 0.32), 0.35, 0.55, preload("res://textures/metal.png"))
 		var neon_mat := StandardMaterial3D.new()
 		neon_mat.albedo_color = Color(0.18, 0.92, 1.0)
 		neon_mat.emission_enabled = true
@@ -130,11 +130,11 @@ func _configure_night_sky_and_stars() -> void:
 		register_dark_zone(mid_pos, 26.0)
 		var exit_xf: Transform3D = road_samples[t_e % rn]
 		TrackSceneryUtils.add_god_ray_card(self, "EmberTunnelExit", exit_xf.origin + Vector3(0.0, 4.6, 0.0), Vector3(14.0, 20.0, -16.0), Vector2(18.0, 28.0), Color(0.24, 0.92, 1.0), 0.40)
-	var crab_homes: Array[Vector3] = [
-		Vector3(-252.0, 0.35, 138.0), Vector3(-240.0, 0.35, 165.0),
-		Vector3(-120.0, 0.35, 184.0), Vector3(10.0, 0.35, 182.0),
-		Vector3(140.0, 0.35, 155.0), Vector3(185.0, 0.35, 45.0),
-	]
+	var crab_homes: Array[Vector3] = []
+	if rn > 20:
+		for frac: float in [0.06, 0.18, 0.42, 0.58, 0.74, 0.86]:
+			var xf_c: Transform3D = road_samples[int(frac * float(rn)) % rn]
+			crab_homes.append(xf_c.origin + xf_c.basis.x * 11.5)
 	TrackSceneryUtils.spawn_ambient_critters(self, "EmberCrabs", crab_homes, Color(0.95, 0.38, 0.16), "scuttle")
 
 
@@ -145,10 +145,10 @@ func _create_splat_material() -> ShaderMaterial:
 	mat.set_shader_parameter("tex_1", preload("res://textures/concrete.png"))
 	mat.set_shader_parameter("tex_2", preload("res://textures/dirt.png"))
 	mat.set_shader_parameter("tex_3", preload("res://textures/volcanic.png"))
-	mat.set_shader_parameter("tint_0", Color(1.30, 1.24, 1.34))
-	mat.set_shader_parameter("tint_1", Color(1.18, 1.18, 1.22))
-	mat.set_shader_parameter("tint_2", Color(1.18, 1.06, 0.92))
-	mat.set_shader_parameter("tint_3", Color(1.0, 0.52, 0.14))
+	mat.set_shader_parameter("tint_0", Color(0.84, 0.82, 0.80))
+	mat.set_shader_parameter("tint_1", Color(0.92, 0.92, 0.90))
+	mat.set_shader_parameter("tint_2", Color(0.90, 0.84, 0.76))
+	mat.set_shader_parameter("tint_3", Color(1.0, 0.48, 0.12))
 	mat.set_shader_parameter("uv_scale", 0.055)
 	mat.set_shader_parameter("mapping_mode", QualityManager.get_effect_detail())
 	mat.set_shader_parameter("emissive_layer3", 2.4)

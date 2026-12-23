@@ -26,7 +26,7 @@ static func get_or_create(anchor: Node) -> AudioManager:
 		return existing
 	var am := AudioManager.new()
 	am.name = "AudioManager"
-	tree_root.add_child(am)
+	tree_root.add_child.call_deferred(am)
 	return am
 
 

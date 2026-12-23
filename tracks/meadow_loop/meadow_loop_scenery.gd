@@ -342,6 +342,8 @@ func _add_prop_multimesh_chunked(parent: Node3D, mm_name: String, scene: PackedS
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 			var mm_far := MultiMesh.new()
 			mm_far.transform_format = MultiMesh.TRANSFORM_3D
+			if lod1_mesh.get_surface_count() > 0 and lod1_mesh.surface_get_material(0) == null:
+				lod1_mesh.surface_set_material(0, ToonShaderHelper.make_vertex_color_toon_material(null))
 			mm_far.mesh = lod1_mesh
 			mm_far.instance_count = chunk_xforms.size()
 			for idx: int in chunk_xforms.size():
