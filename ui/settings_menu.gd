@@ -5,6 +5,9 @@ signal closed
 
 var _margin: MarginContainer
 var _quality_btn: Button
+var _diff_btn: Button
+var _battery_btn: Button
+var _auto_qual_btn: Button
 var _shake_btn: Button
 var _layout_btn: Button
 var _auto_accel_btn: Button
@@ -76,6 +79,18 @@ func _build_ui() -> void:
 			var idx: int = names.find(GameSettings.quality_preset)
 			GameSettings.quality_preset = names[(idx + 1) % names.size()]
 			_refresh_labels()
+	)
+	_diff_btn = _add_cycle_row(grid, "AI Difficulty", func() -> void:
+		GameSettings.ai_difficulty = (GameSettings.ai_difficulty + 1) % 3
+		_refresh_labels()
+	)
+	_battery_btn = _add_cycle_row(grid, "30 FPS Battery Saver", func() -> void:
+		GameSettings.battery_saver_30fps = not GameSettings.battery_saver_30fps
+		_refresh_labels()
+	)
+	_auto_qual_btn = _add_cycle_row(grid, "Auto Quality", func() -> void:
+		GameSettings.auto_quality = not GameSettings.auto_quality
+		_refresh_labels()
 	)
 	_shake_btn = _add_cycle_row(grid, "Camera Shake", func() -> void:
 		GameSettings.camera_shake = not GameSettings.camera_shake
@@ -181,6 +196,9 @@ func _add_slider_row(grid: GridContainer, title_str: String, min_v: float, max_v
 
 func _refresh_labels() -> void:
 	_quality_btn.text = GameSettings.quality_preset
+	_diff_btn.text = GameSettings.DIFFICULTY_NAMES[clampi(GameSettings.ai_difficulty, 0, 2)]
+	_battery_btn.text = "ON (30 FPS)" if GameSettings.battery_saver_30fps else "OFF (60 FPS)"
+	_auto_qual_btn.text = "ON" if GameSettings.auto_quality else "OFF"
 	_shake_btn.text = "ON" if GameSettings.camera_shake else "OFF"
 	_layout_btn.text = "Tilt Steering" if GameSettings.control_layout == "tilt" else "Virtual Stick"
 	_auto_accel_btn.text = "ON" if GameSettings.auto_accelerate else "OFF"

@@ -27,6 +27,8 @@ var _wrong_way_label: Label
 var _results_backdrop: ColorRect
 var _results_panel: PanelContainer
 var _results_list: Label
+var _results_records: Label
+var _tutorial_panel: PanelContainer
 var _restart_btn: Button
 var _touch_mode_saved: bool = false
 var _hit_flash: ColorRect
@@ -234,6 +236,8 @@ func _build_ui() -> void:
 	_hit_flash.color = Color(1.0, 0.22, 0.14, 0.0)
 	add_child(_hit_flash)
 
+	_build_tutorial_overlay()
+
 
 func _process(delta: float) -> void:
 	if _hit_flash_alpha > 0.0 and _hit_flash != null:
@@ -321,7 +325,7 @@ func set_countdown(text: String, show: bool) -> void:
 	_center_label.visible = show
 
 
-func show_results(standings: Array[Dictionary]) -> void:
+func show_results(standings: Array[Dictionary], best_lap_str: String = "", best_race_str: String = "") -> void:
 	var lines: PackedStringArray = PackedStringArray()
 	for idx: int in standings.size():
 		var entry: Dictionary = standings[idx]
@@ -332,6 +336,9 @@ func show_results(standings: Array[Dictionary]) -> void:
 			str(entry["vehicle"]),
 			time_str,
 		])
+	if not best_lap_str.is_empty() or not best_race_str.is_empty():
+		lines.append("")
+		lines.append("Best Lap: %s   |   Best Race: %s" % [best_lap_str, best_race_str])
 	_results_list.text = "\n".join(lines)
 	if not _results_panel.visible:
 		_touch_mode_saved = _touch_controls != null and _touch_controls.visible
@@ -412,6 +419,55 @@ func set_debug_quality_visible(show_btn: bool) -> void:
 	if _tr_panel != null:
 		var top_off: float = _tr_panel.offset_top
 		_tr_panel.offset_bottom = top_off + (142.0 if show_btn else 104.0)
+
+
+func _build_tutorial_overlay() -> void:
+	_tutorial_panel = PanelContainer.new()
+	_tutorial_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_tutorial_panel.offset_left = -360.0
+	_tutorial_panel.offset_right = 360.0
+	_tutorial_panel.offset_top = -185.0
+	_tutorial_panel.offset_bottom = -20.0
+	_tutorial_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style(Color(0.06, 0.10, 0.18, 0.92), Color(0.32, 0.72, 1.0, 0.85)))
+	_tutorial_panel.visible = false
+	add_child(_tutorial_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	_tutorial_panel.add_child(vbox)
+
+	var title := UiTheme.make_label("QUICK CONTROLS", 20, Color(1.0, 0.90, 0.28))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(title)
+
+	var body := UiTheme.make_label(
+		"Touch: Stick/Tilt steer, DRIFT, ABILITY, ITEM\nController: Left Stick steer, A/RT gas, X/RB drift, Y ability, B/LB item\nKeyboard: WASD/Arrows drive, Space drift, Q ability, E item",
+		15, Color(0.90, 0.95, 1.0)
+	)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(body)
+
+	var skip_btn := Button.new()
+	skip_btn.text = "GOT IT (SKIP)"
+	UiTheme.style_button(skip_btn, Color(0.18, 0.72, 0.36), Vector2(180.0, 42.0), 17)
+	skip_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	skip_btn.pressed.connect(dismiss_tutorial)
+	vbox.add_child(skip_btn)
+
+
+func show_tutorial_if_needed() -> void:
+	if _tutorial_panel == null or GameSettings.tutorial_seen:
+		return
+	if DisplayServer.get_name() == "headless" or UiShotsRunner.active:
+		return
+	_tutorial_panel.visible = true
+
+
+func dismiss_tutorial() -> void:
+	if _tutorial_panel != null:
+		_tutorial_panel.visible = false
+	GameSettings.tutorial_seen = true
+	GameSettings.save_to()
 
 
 func compute_safe_margins(safe_rect: Rect2i, win_size: Vector2i, vp_size: Vector2) -> Vector4:

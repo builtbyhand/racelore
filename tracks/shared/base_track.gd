@@ -111,6 +111,7 @@ func _finalize_track_ready(track_id: String, warm_color: Color) -> void:
 				hud_node.update_quality_label(ap.preset_name)
 			hud_node.pause_requested.connect(_toggle_pause)
 			hud_node.main_menu_requested.connect(_return_to_main_menu)
+			hud_node.show_tutorial_if_needed()
 		_pause_menu = PauseMenu.new()
 		_pause_menu.resume_requested.connect(func() -> void: _pause_menu.close_pause())
 		_pause_menu.restart_requested.connect(func() -> void:
@@ -228,8 +229,39 @@ func _apply_preview_camera(mode: String) -> void:
 		cam.look_at(_car.global_position + Vector3(0.0, 0.15, 3.6), Vector3.UP)
 
 
+var _low_fps_timer: float = 0.0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		GameSettings.save_to()
+		if _pause_menu != null and not _pause_menu.visible and _ready_for_play and DisplayServer.get_name() != "headless":
+			_pause_menu.open_pause()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _pause_menu != null:
+			if _pause_menu.visible:
+				_return_to_main_menu()
+			else:
+				_pause_menu.open_pause()
+
+
 func _update_shared_animations(delta: float) -> void:
 	_anim_time += delta
+	if GameSettings.auto_quality and _ready_for_play and DisplayServer.get_name() != "headless" and not get_tree().paused:
+		var target_fps: float = 25.0 if GameSettings.battery_saver_30fps else 44.0
+		var cur_fps: float = Engine.get_frames_per_second()
+		if cur_fps > 1.0 and cur_fps < target_fps:
+			_low_fps_timer += delta
+			if _low_fps_timer >= 5.0:
+				_low_fps_timer = 0.0
+				var order: Array[String] = ["Ultra", "High", "Medium", "Low"]
+				var idx: int = order.find(GameSettings.quality_preset)
+				if idx >= 0 and idx < order.size() - 1:
+					GameSettings.quality_preset = order[idx + 1]
+					GameSettings.save_to()
+					QualityManager.apply_preset(self, GameSettings.quality_preset)
+		else:
+			_low_fps_timer = maxf(0.0, _low_fps_timer - delta * 0.5)
 	if _car != null:
 		var cpos: Vector3 = _car.global_position
 		for wn: Node in get_tree().get_nodes_in_group("water_surfaces"):
@@ -334,11 +366,22 @@ func _toggle_pause() -> void:
 		_pause_menu.open_pause()
 
 
+func cleanup_for_exit() -> void:
+	var pr := get_node_or_null("PlanarReflectionHelper")
+	if pr != null:
+		pr.free()
+	var dp := get_node_or_null("DecalPool")
+	if dp != null:
+		dp.free()
+
+
 func _return_to_main_menu() -> void:
 	var am := AudioManager.get_or_create(self)
 	if am != null:
 		am.stop_race_loops()
 		am.start_menu_music()
+	cleanup_for_exit()
+	GameSettings.save_to()
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
 

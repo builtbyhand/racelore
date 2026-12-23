@@ -106,6 +106,10 @@ var _track_preview_tex: TextureRect
 var _track_name_lbl: Label
 var _track_desc_lbl: Label
 var _track_stats_lbl: Label
+var _track_records_lbl: Label
+var _track_diff_btn: Button
+var _track_laps_btn: Button
+var _track_mode_btn: Button
 var _track_btns: Array[Button] = []
 
 var _driver_profiles: Array[DriverProfile] = []
@@ -382,6 +386,42 @@ func _build_driver_screen() -> Control:
 		grid.add_child(btn)
 		_driver_btns.append(btn)
 
+	var opts_row := HBoxContainer.new()
+	opts_row.add_theme_constant_override("separation", 10)
+	right_vbox.add_child(opts_row)
+
+	_track_diff_btn = Button.new()
+	_track_diff_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_track_diff_btn, Color(0.28, 0.50, 0.82), Vector2(120.0, 50.0), 17)
+	_wire_button_audio(_track_diff_btn)
+	_track_diff_btn.pressed.connect(func() -> void:
+		GameSettings.ai_difficulty = (GameSettings.ai_difficulty + 1) % 3
+		_refresh_race_options()
+	)
+	opts_row.add_child(_track_diff_btn)
+
+	_track_laps_btn = Button.new()
+	_track_laps_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_track_laps_btn, Color(0.28, 0.50, 0.82), Vector2(100.0, 50.0), 17)
+	_wire_button_audio(_track_laps_btn)
+	_track_laps_btn.pressed.connect(func() -> void:
+		var lap_choices: Array[int] = [1, 3, 5]
+		var cur_i: int = lap_choices.find(GameSettings.race_laps)
+		GameSettings.race_laps = lap_choices[(cur_i + 1) % lap_choices.size()]
+		_refresh_race_options()
+	)
+	opts_row.add_child(_track_laps_btn)
+
+	_track_mode_btn = Button.new()
+	_track_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_track_mode_btn, Color(0.28, 0.50, 0.82), Vector2(130.0, 50.0), 17)
+	_wire_button_audio(_track_mode_btn)
+	_track_mode_btn.pressed.connect(func() -> void:
+		GameSettings.time_trial_mode = not GameSettings.time_trial_mode
+		_refresh_race_options()
+	)
+	opts_row.add_child(_track_mode_btn)
+
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 16)
 	right_vbox.add_child(nav)
@@ -496,6 +536,42 @@ func _build_car_screen() -> Control:
 		grid.add_child(btn)
 		_car_btns.append(btn)
 
+	var opts_row := HBoxContainer.new()
+	opts_row.add_theme_constant_override("separation", 10)
+	right_vbox.add_child(opts_row)
+
+	_track_diff_btn = Button.new()
+	_track_diff_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_track_diff_btn, Color(0.28, 0.50, 0.82), Vector2(120.0, 50.0), 17)
+	_wire_button_audio(_track_diff_btn)
+	_track_diff_btn.pressed.connect(func() -> void:
+		GameSettings.ai_difficulty = (GameSettings.ai_difficulty + 1) % 3
+		_refresh_race_options()
+	)
+	opts_row.add_child(_track_diff_btn)
+
+	_track_laps_btn = Button.new()
+	_track_laps_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_track_laps_btn, Color(0.28, 0.50, 0.82), Vector2(100.0, 50.0), 17)
+	_wire_button_audio(_track_laps_btn)
+	_track_laps_btn.pressed.connect(func() -> void:
+		var lap_choices: Array[int] = [1, 3, 5]
+		var cur_i: int = lap_choices.find(GameSettings.race_laps)
+		GameSettings.race_laps = lap_choices[(cur_i + 1) % lap_choices.size()]
+		_refresh_race_options()
+	)
+	opts_row.add_child(_track_laps_btn)
+
+	_track_mode_btn = Button.new()
+	_track_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_track_mode_btn, Color(0.28, 0.50, 0.82), Vector2(130.0, 50.0), 17)
+	_wire_button_audio(_track_mode_btn)
+	_track_mode_btn.pressed.connect(func() -> void:
+		GameSettings.time_trial_mode = not GameSettings.time_trial_mode
+		_refresh_race_options()
+	)
+	opts_row.add_child(_track_mode_btn)
+
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 16)
 	right_vbox.add_child(nav)
@@ -560,6 +636,9 @@ func _build_track_screen() -> Control:
 	_track_stats_lbl = UiTheme.make_label("", 18, Color(0.45, 0.92, 0.65))
 	card_vbox.add_child(_track_stats_lbl)
 
+	_track_records_lbl = UiTheme.make_label("Best Lap: --:--.--   |   Best Race: --:--.--", 17, Color(1.0, 0.90, 0.36))
+	card_vbox.add_child(_track_records_lbl)
+
 	var right_panel := PanelContainer.new()
 	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -586,6 +665,42 @@ func _build_track_screen() -> Control:
 		btn.pressed.connect(func() -> void: _select_track(idx))
 		right_vbox.add_child(btn)
 		_track_btns.append(btn)
+
+	var opts_row := HBoxContainer.new()
+	opts_row.add_theme_constant_override("separation", 10)
+	right_vbox.add_child(opts_row)
+
+	_track_diff_btn = Button.new()
+	_track_diff_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_track_diff_btn, Color(0.28, 0.50, 0.82), Vector2(120.0, 50.0), 17)
+	_wire_button_audio(_track_diff_btn)
+	_track_diff_btn.pressed.connect(func() -> void:
+		GameSettings.ai_difficulty = (GameSettings.ai_difficulty + 1) % 3
+		_refresh_race_options()
+	)
+	opts_row.add_child(_track_diff_btn)
+
+	_track_laps_btn = Button.new()
+	_track_laps_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_track_laps_btn, Color(0.28, 0.50, 0.82), Vector2(100.0, 50.0), 17)
+	_wire_button_audio(_track_laps_btn)
+	_track_laps_btn.pressed.connect(func() -> void:
+		var lap_choices: Array[int] = [1, 3, 5]
+		var cur_i: int = lap_choices.find(GameSettings.race_laps)
+		GameSettings.race_laps = lap_choices[(cur_i + 1) % lap_choices.size()]
+		_refresh_race_options()
+	)
+	opts_row.add_child(_track_laps_btn)
+
+	_track_mode_btn = Button.new()
+	_track_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_track_mode_btn, Color(0.28, 0.50, 0.82), Vector2(130.0, 50.0), 17)
+	_wire_button_audio(_track_mode_btn)
+	_track_mode_btn.pressed.connect(func() -> void:
+		GameSettings.time_trial_mode = not GameSettings.time_trial_mode
+		_refresh_race_options()
+	)
+	opts_row.add_child(_track_mode_btn)
 
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 16)
@@ -710,6 +825,16 @@ func _load_tex_fallback(path: String) -> Texture2D:
 	return null
 
 
+func _refresh_race_options() -> void:
+	if _track_diff_btn != null:
+		_track_diff_btn.text = "AI: " + GameSettings.DIFFICULTY_NAMES[clampi(GameSettings.ai_difficulty, 0, 2)]
+		_track_diff_btn.disabled = GameSettings.time_trial_mode
+	if _track_laps_btn != null:
+		_track_laps_btn.text = "Laps: %d" % GameSettings.race_laps
+	if _track_mode_btn != null:
+		_track_mode_btn.text = "Time Trial" if GameSettings.time_trial_mode else "8-Car Race"
+
+
 func _select_track(idx: int) -> void:
 	_selected_track = clampi(idx, 0, TRACKS.size() - 1)
 	GameSettings.last_track_index = _selected_track
@@ -718,6 +843,13 @@ func _select_track(idx: int) -> void:
 	_track_name_lbl.text = str(td["name"])
 	_track_desc_lbl.text = str(td["desc"])
 	_track_stats_lbl.text = str(td["stats"])
+	if _track_records_lbl != null and _selected_car < _car_tunings.size():
+		var tid: String = str(td["id"])
+		var cid: String = _car_tunings[_selected_car].car_id
+		var bl: String = GameSettings.format_time_short(GameSettings.get_best_lap(tid, cid))
+		var br: String = GameSettings.format_time_short(GameSettings.get_best_race(tid, cid))
+		_track_records_lbl.text = "Best Lap (%s): %s   |   Best Race: %s" % [_car_tunings[_selected_car].display_name, bl, br]
+	_refresh_race_options()
 	_track_preview_tex.texture = _load_tex_fallback(str(td["preview"]))
 	for i: int in _track_btns.size():
 		var accent: Color = Color(0.95, 0.65, 0.16) if i == _selected_track else (TRACKS[i]["accent"] as Color)
@@ -729,8 +861,31 @@ func _start_race() -> void:
 	GameSettings.last_car_index = _selected_car
 	GameSettings.last_track_index = _selected_track
 	GameSettings.save_to()
+	if _driver_preview != null and is_instance_valid(_driver_preview):
+		_driver_preview.queue_free()
+	if _car_preview != null and is_instance_valid(_car_preview):
+		_car_preview.queue_free()
 	var scene_path: String = str(TRACKS[_selected_track]["scene"])
 	get_tree().change_scene_to_file(scene_path)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		GameSettings.save_to()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		match _current_screen:
+			Screen.SETTINGS:
+				if _settings_menu != null:
+					_settings_menu.visible = false
+				_show_screen(Screen.TITLE)
+			Screen.TRACK:
+				_show_screen(Screen.CAR)
+			Screen.CAR:
+				_show_screen(Screen.DRIVER)
+			Screen.DRIVER:
+				_show_screen(Screen.TITLE)
+			Screen.TITLE:
+				get_tree().quit()
 
 
 func _on_settings_closed() -> void:

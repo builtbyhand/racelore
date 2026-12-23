@@ -222,7 +222,7 @@ func _physics_process(delta: float) -> void:
 		var spd_ratio: float = clampf((absf(pr.car.get_forward_speed()) - 28.0) / 14.0, 0.0, 1.0)
 		_hud.update_speed_lines(pr.car.is_boosting() or spd_ratio > 0.25, 1.0 if pr.car.is_boosting() else spd_ratio)
 		if player_finished:
-			_hud.show_results(get_standings_for_hud())
+			_show_hud_results()
 		var am: AudioManager = AudioManager.get_or_create(self)
 		if am != null:
 			var pcar: Car = pr.car
@@ -390,7 +390,7 @@ func _finish_race_for_player() -> void:
 		pr.ai.set_current_lap(pr.lap)
 		pr.ai.active = true
 	if _hud != null:
-		_hud.show_results(get_standings_for_hud())
+		_show_hud_results()
 	var am: AudioManager = AudioManager.get_or_create(self)
 	if am != null:
 		am.play_finish()
@@ -425,6 +425,17 @@ func get_standings() -> Array[RacerState]:
 		return a.progress > b.progress
 	)
 	return sorted
+
+
+func _show_hud_results() -> void:
+	if _hud == null or _racers.is_empty():
+		return
+	var pr: RacerState = _racers[0]
+	var tid: String = str(_track.get("layout_data").track_id) if (_track != null and _track.get("layout_data") != null) else "meadow"
+	var cid: String = pr.car.tuning.car_id if (pr.car != null and pr.car.tuning != null) else "buggy"
+	var bl: String = GameSettings.format_time_short(GameSettings.get_best_lap(tid, cid))
+	var br: String = GameSettings.format_time_short(GameSettings.get_best_race(tid, cid))
+	_hud.show_results(get_standings_for_hud(), bl, br)
 
 
 func get_standings_for_hud() -> Array[Dictionary]:
