@@ -73,8 +73,8 @@ jobs:
       - name: Smoke-test .deb install and uninstall
         run: |
           VER="$(grep -E '^config/version=' project.godot | cut -d'"' -f2)"
-          sudo dpkg -i "build/racelore-v${VER}-linux-amd64.deb" || sudo apt-get install -f -y
-          racelore --headless -- --audio-report
+          sudo DEBIAN_FRONTEND=noninteractive dpkg -i "build/racelore-v${VER}-linux-amd64.deb" || sudo DEBIAN_FRONTEND=noninteractive apt-get install -f -y
+          timeout 30s racelore --headless -- --audio-report
           sudo dpkg -r racelore
 
       - name: Upload Linux .deb
@@ -223,7 +223,7 @@ jobs:
           export/android/debug_keystore_pass = "${STOREPASS}"
           EOF
           cat > export_credentials.cfg <<EOF
-          [preset.0]
+          [preset.0.options]
           keystore/release="${KS_FILE}"
           keystore/release_user="${ALIAS}"
           keystore/release_password="${KEYPASS}"
@@ -288,7 +288,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            CONFIGURATION_BUILD_DIR="$PWD/build/ios/out"
+            CONFIGURATION_BUILD_DIR="$PWD/build/ios/out" \
+            OTHER_LDFLAGS='$(inherited) -Wl,-U,_CADynamicRangeAutomatic -Wl,-U,_CADynamicRangeConstrainedHigh -Wl,-U,_CADynamicRangeHigh -Wl,-U,_CADynamicRangeStandard -Wl,-U,_MTLTensorDomain'
           cp -R build/ios/out/Racelore.app build/ios/Payload/
           (cd build/ios && zip -qry "../racelore-v${VER}-ios-unsigned.ipa" Payload)
 
