@@ -137,10 +137,10 @@ func _build_ui() -> void:
 	# Top center race progress bar with start/finish flags and driver portraits
 	_prog_panel = PanelContainer.new()
 	_prog_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_prog_panel.offset_left = -190.0
-	_prog_panel.offset_right = 190.0
-	_prog_panel.offset_top = 12.0
-	_prog_panel.offset_bottom = 54.0
+	_prog_panel.offset_left = -230.0
+	_prog_panel.offset_right = 230.0
+	_prog_panel.offset_top = 10.0
+	_prog_panel.offset_bottom = 60.0
 	_prog_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style(Color(0.06, 0.10, 0.18, 0.82), Color(0.38, 0.72, 1.0, 0.80)))
 	add_child(_prog_panel)
 
@@ -154,7 +154,7 @@ func _build_ui() -> void:
 
 	_prog_track = Control.new()
 	_prog_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_prog_track.custom_minimum_size = Vector2(220.0, 26.0)
+	_prog_track.custom_minimum_size = Vector2(280.0, 38.0)
 	_prog_track.draw.connect(_draw_progress_rail)
 	prog_hbox.add_child(_prog_track)
 
@@ -476,18 +476,37 @@ func _draw_progress_rail() -> void:
 		return
 	var w: float = _prog_track.size.x
 	var cy: float = _prog_track.size.y * 0.5
-	_prog_track.draw_line(Vector2(8.0, cy), Vector2(w - 8.0, cy), Color(0.32, 0.46, 0.68, 0.85), 4.0)
+	_prog_track.draw_line(Vector2(10.0, cy), Vector2(w - 10.0, cy), Color(0.32, 0.46, 0.68, 0.85), 4.0)
+	for i: int in mini(_prog_racers.size(), _prog_markers.size()):
+		if _prog_racers[i].is_player:
+			var m: TextureRect = _prog_markers[i]
+			var center: Vector2 = m.position + m.size * 0.5
+			_prog_track.draw_circle(center, 18.0, Color(1.0, 0.86, 0.16, 0.28))
+			_prog_track.draw_arc(center, 17.5, 0.0, TAU, 24, Color(1.0, 0.90, 0.20, 1.0), 3.0)
 
 
 func _update_progress_bar_markers() -> void:
 	if _prog_track == null or _prog_racers.is_empty():
 		return
-	var w: float = maxf(_prog_track.size.x - 24.0, 40.0)
+	var w: float = maxf(_prog_track.size.x - 36.0, 40.0)
 	var cy: float = _prog_track.size.y * 0.5
+	var placed_x: Array[float] = []
 	for i: int in mini(_prog_racers.size(), _prog_markers.size()):
 		var rs: RacerState = _prog_racers[i]
 		var frac: float = 1.0 if rs.finished else clampf(rs.progress / maxf(_prog_total_dist, 1.0), 0.0, 1.0)
-		_prog_markers[i].position = Vector2(4.0 + frac * w - 11.0, cy - 11.0)
+		var px: float = 16.0 + frac * w
+		var y_stagger: float = 0.0
+		var near_count: int = 0
+		for prev_x: float in placed_x:
+			if absf(px - prev_x) < 18.0:
+				near_count += 1
+		if near_count > 0:
+			px += float(near_count) * 4.5
+			y_stagger = -5.5 if (near_count % 2) == 1 else 5.5
+		placed_x.append(px)
+		var half_sz: float = _prog_markers[i].size.x * 0.5
+		_prog_markers[i].position = Vector2(clampf(px, 14.0, _prog_track.size.x - 14.0) - half_sz, cy - half_sz + y_stagger)
+	_prog_track.queue_redraw()
 
 
 func _update_rival_rank_tags() -> void:
@@ -714,10 +733,13 @@ func setup_minimap(road_samples: Array[Transform3D], racers: Array[RacerState], 
 			icon.texture = UiTheme.make_driver_portrait(d_id)
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			icon.custom_minimum_size = Vector2(22.0, 22.0)
-			icon.size = Vector2(22.0, 22.0)
-			icon.modulate = Color(1.0, 0.96, 0.45) if rs.is_player else Color(0.92, 0.95, 1.0, 0.85)
+			var sz: float = 32.0 if rs.is_player else 26.0
+			icon.custom_minimum_size = Vector2(sz, sz)
+			icon.size = Vector2(sz, sz)
+			icon.modulate = Color.WHITE if rs.is_player else Color(0.95, 0.97, 1.0, 0.92)
 			_prog_track.add_child(icon)
+			if rs.is_player:
+				icon.z_index = 2
 			_prog_markers.append(icon)
 
 
@@ -760,10 +782,8 @@ func _build_tutorial_overlay() -> void:
 	arrows.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(arrows)
 
-	var body := _make_label(
-		"Touch: Stick/Tilt/Pedals, DRIFT, ABILITY, ITEM\nController: Left Stick steer, A/RT gas, X/RB drift, Y ability, B/LB item\nKeyboard: WASD/Arrows drive, Space drift, Q ability, E item",
-		15, Color(0.90, 0.95, 1.0)
-	)
+	var body := _make_label(15, Color(0.90, 0.95, 1.0))
+	body.text = "Touch: Stick/Tilt/Pedals, DRIFT, ABILITY, ITEM\nController: Left Stick steer, A/RT gas, X/RB drift, Y ability, B/LB item\nKeyboard: WASD/Arrows drive, Space drift, Q ability, E item"
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(body)
 
