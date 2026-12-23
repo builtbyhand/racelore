@@ -1,6 +1,9 @@
 class_name MainMenu
 extends Control
 
+const PromptIcons := preload("res://ui/prompt_icons.gd")
+const PlatformShotsRunner := preload("res://tools/platform_shots.gd")
+
 const DRIVER_PROFILE_PATHS: Array[String] = [
 	"res://drivers/nib/nib_profile.tres",
 	"res://drivers/brom/brom_profile.tres",
@@ -119,7 +122,7 @@ var _car_tunings: Array[CarTuning] = []
 
 func _ready() -> void:
 	var user_args := OS.get_cmdline_user_args()
-	if not UiShotsRunner.active:
+	if not UiShotsRunner.active and not PlatformShotsRunner.active:
 		for arg in user_args:
 			if arg == "--check-release":
 				call_deferred("_run_check_release")
@@ -129,6 +132,9 @@ func _ready() -> void:
 				return
 			if arg == "--ui-shots":
 				call_deferred("_launch_ui_shots")
+				return
+			if arg == "--platform-shots":
+				call_deferred("_launch_platform_shots")
 				return
 			if arg in ["--fx-sheets", "--profile-mobile", "--profile-fps", "--drive", "--no-race"] or arg.begins_with("--cam=") or arg.begins_with("--shot=") or arg.begins_with("--race-shot="):
 				call_deferred("_redirect_to_track")
@@ -162,6 +168,13 @@ func _run_audio_report() -> void:
 
 func _launch_ui_shots() -> void:
 	var runner_script: Script = load("res://ui/ui_shots_runner.gd") as Script
+	var runner: Node = runner_script.new()
+	get_tree().root.add_child(runner)
+	queue_free()
+
+
+func _launch_platform_shots() -> void:
+	var runner_script: Script = load("res://tools/platform_shots.gd") as Script
 	var runner: Node = runner_script.new()
 	get_tree().root.add_child(runner)
 	queue_free()
@@ -338,12 +351,22 @@ func _build_title_screen() -> Control:
 
 	var pi := PlatformInfo.get_or_create(self)
 	if pi != null:
-		pi.input_scheme_changed.connect(func(_s: String) -> void:
-			acc_ic.texture = PromptIcons.get_icon("accept")
-			back_ic.texture = PromptIcons.get_icon("back")
-		)
+		_title_acc_ic = acc_ic
+		_title_back_ic = back_ic
+		pi.input_scheme_changed.connect(_on_title_input_scheme_changed)
 
 	return root
+
+
+var _title_acc_ic: TextureRect
+var _title_back_ic: TextureRect
+
+
+func _on_title_input_scheme_changed(_s: String) -> void:
+	if is_instance_valid(_title_acc_ic):
+		_title_acc_ic.texture = PromptIcons.get_icon("accept")
+	if is_instance_valid(_title_back_ic):
+		_title_back_ic.texture = PromptIcons.get_icon("back")
 
 
 func _build_driver_screen() -> Control:

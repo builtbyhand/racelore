@@ -13,6 +13,19 @@ const FAMILY_XBOX: String = "xbox"
 const FAMILY_PS: String = "playstation"
 const FAMILY_GENERIC: String = "generic"
 
+const PLATFORM_SHOT_SPECS: Array[Dictionary] = [
+	{"name": "1024x768", "w": 1024, "h": 768, "aspect": "4:3", "safe": Vector4.ZERO, "form": "desktop"},
+	{"name": "1280x720", "w": 1280, "h": 720, "aspect": "16:9", "safe": Vector4.ZERO, "form": "desktop"},
+	{"name": "1920x1080", "w": 1920, "h": 1080, "aspect": "16:9", "safe": Vector4.ZERO, "form": "desktop"},
+	{"name": "2560x1080", "w": 2560, "h": 1080, "aspect": "21:9", "safe": Vector4.ZERO, "form": "desktop"},
+	{"name": "3840x2160", "w": 3840, "h": 2160, "aspect": "16:9-4K", "safe": Vector4.ZERO, "form": "tv"},
+	{"name": "2732x2048", "w": 2732, "h": 2048, "aspect": "4:3-tablet", "safe": Vector4(16.0, 16.0, 16.0, 20.0), "form": "tablet"},
+	{"name": "2400x1080", "w": 2400, "h": 1080, "aspect": "20:9-notch", "safe": Vector4(72.0, 16.0, 36.0, 24.0), "form": "phone"},
+	{"name": "2796x1290", "w": 2796, "h": 1290, "aspect": "19.5:9-island", "safe": Vector4(96.0, 18.0, 48.0, 28.0), "form": "phone"},
+	{"name": "2340x1080", "w": 2340, "h": 1080, "aspect": "1080x2340-land", "safe": Vector4(64.0, 16.0, 36.0, 24.0), "form": "phone"},
+	{"name": "3440x1440", "w": 3440, "h": 1440, "aspect": "21:9-UW", "safe": Vector4.ZERO, "form": "desktop"},
+]
+
 static var _instance: PlatformInfo = null
 static var _sim_platform: String = ""
 static var _sim_form_factor: String = ""
