@@ -60,6 +60,12 @@ var _water_splash_timer: float = 0.0
 
 func _ready() -> void:
 	car = get_parent() as Car
+	var prime_gp := GPUParticles3D.new()
+	var prime_mesh := QuadMesh.new()
+	prime_mesh.material = StandardMaterial3D.new()
+	prime_gp.draw_pass_1 = prime_mesh
+	add_child(prime_gp)
+	prime_gp.queue_free()
 	_build_particles()
 
 
@@ -294,20 +300,7 @@ func _build_particles() -> void:
 	off_proc.color_ramp = fade_grad
 	_offroad_fx = _add_gpu_fx("OffroadSpray", 8, 0.44, off_mesh, off_proc, Vector3(0.0, 0.22, 0.95))
 
-	# 6. Teapot steam
-	var steam_mat := ShaderMaterial.new()
-	steam_mat.shader = SMOKE_SHADER
-	steam_mat.set_shader_parameter("smoke_tex", SMOKE_TEX)
-	steam_mat.set_shader_parameter("tint_color", Color(0.94, 0.98, 1.0, 0.85))
-	var steam_mesh := QuadMesh.new()
-	steam_mesh.size = Vector2(0.62, 0.62)
-	steam_mesh.material = steam_mat
-	var steam_proc := _make_proc(Vector3(0.0, 1.0, 0.2), 24.0, 2.8, 5.2, 2.4, 0.65, 1.45)
-	steam_proc.turbulence_enabled = true
-	steam_proc.turbulence_noise_strength = 1.2
-	steam_proc.scale_curve = core_curve
-	steam_proc.color_ramp = fade_grad
-	_teapot_steam = _add_gpu_fx("TeapotSteam", 6, 0.55, steam_mesh, steam_proc, Vector3(0.0, 1.05, -0.75))
+	# 6. Teapot steam (created lazily in _ensure_teapot_steam)
 
 	# 7. Slipstream wind lines when drafting behind a rival
 	var slip_mat := StandardMaterial3D.new()
@@ -527,7 +520,11 @@ func _physics_process(delta: float) -> void:
 		_slipstream_fx.emitting = not distant_skip and _is_drafting(fwd_speed)
 		_slipstream_fx.amount_ratio = lod_ratio
 
-	_teapot_steam.emitting = not distant_skip and (car.get_steam_charge_ratio() > 0.25 or (car.tuning != null and car.tuning.car_id == "teapot" and boosting))
+	var want_steam: bool = not distant_skip and (car.get_steam_charge_ratio() > 0.25 or (car.tuning != null and car.tuning.car_id == "teapot" and boosting))
+	if want_steam and _teapot_steam == null:
+		_ensure_teapot_steam()
+	if _teapot_steam != null:
+		_teapot_steam.emitting = want_steam
 
 	# Continuous surface-aware skid mark ribbons (none on grass)
 	var surf: int = car.get_surface_type()
@@ -706,6 +703,27 @@ func _make_proc(dir: Vector3, spread: float, vmin: float, vmax: float, grav_y: f
 	proc.scale_min = smin
 	proc.scale_max = smax
 	return proc
+
+
+func _ensure_teapot_steam() -> void:
+	if _teapot_steam != null:
+		return
+	var core_curve := _make_curve_tex([[0.0, 0.45], [0.40, 1.15], [1.0, 1.55]])
+	var fade_grad := _make_fade_grad(0.88)
+	var steam_mat := ShaderMaterial.new()
+	steam_mat.shader = SMOKE_SHADER
+	steam_mat.set_shader_parameter("smoke_tex", SMOKE_TEX)
+	steam_mat.set_shader_parameter("tint_color", Color(0.95, 0.98, 1.0, 0.72))
+	steam_mat.set_shader_parameter("shadow_tint", Color(0.75, 0.80, 0.88, 1.0))
+	var steam_mesh := QuadMesh.new()
+	steam_mesh.size = Vector2(0.55, 0.55)
+	steam_mesh.material = steam_mat
+	var steam_proc := _make_proc(Vector3(0.0, 1.0, 0.2), 24.0, 2.8, 5.2, 2.4, 0.65, 1.45)
+	steam_proc.turbulence_enabled = true
+	steam_proc.turbulence_noise_strength = 1.2
+	steam_proc.scale_curve = core_curve
+	steam_proc.color_ramp = fade_grad
+	_teapot_steam = _add_gpu_fx("TeapotSteam", 6, 0.55, steam_mesh, steam_proc, Vector3(0.0, 1.05, -0.75))
 
 
 func _add_gpu_fx(fx_name: String, amount: int, lifetime: float, mesh: Mesh, proc: ParticleProcessMaterial, pos: Vector3) -> GPUParticles3D:
