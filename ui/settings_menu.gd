@@ -1,6 +1,8 @@
 class_name SettingsMenu
 extends Control
 
+const PromptIcons := preload("res://ui/prompt_icons.gd")
+
 signal closed
 
 var _margin: MarginContainer
@@ -283,6 +285,25 @@ func _build_controls_overlay() -> void:
 	_controls_scheme_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_controls_scheme_lbl)
 
+	var icon_strip := HBoxContainer.new()
+	icon_strip.name = "PromptIconStrip"
+	icon_strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	icon_strip.add_theme_constant_override("separation", 16)
+	vbox.add_child(icon_strip)
+	for pair: Array in [["accept", "Gas/OK"], ["drift", "Drift"], ["ability", "Ability"], ["item", "Item"], ["back", "Pause"]]:
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", 5)
+		var tex := TextureRect.new()
+		tex.name = "Icon_" + str(pair[0])
+		tex.custom_minimum_size = Vector2(24.0, 24.0)
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.texture = PromptIcons.get_icon(str(pair[0]))
+		cell.add_child(tex)
+		var lbl := UiTheme.make_label(str(pair[1]), 14, Color(0.86, 0.94, 1.0))
+		cell.add_child(lbl)
+		icon_strip.add_child(cell)
+
 	var info := UiTheme.make_label("Gamepad: Left Stick steer, A/RT gas, X/RB drift, Y ability, B/LB item\nTouch: Stick / Tilt / Pedals + DRIFT, ABILITY, ITEM\nTV Remote: D-Pad navigate/steer, OK accept/item, Back pause", 15, Color(0.86, 0.92, 1.0))
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(info)
@@ -331,6 +352,13 @@ func _open_controls_overlay() -> void:
 			PlatformInfo.get_platform_id().capitalize(),
 			PlatformInfo.get_form_factor().capitalize(),
 		]
+	if _controls_panel != null:
+		var strip: Node = _controls_panel.find_child("PromptIconStrip", true, false)
+		if strip != null:
+			for act: String in ["accept", "drift", "ability", "item", "back"]:
+				var tex: TextureRect = strip.find_child("Icon_" + act, true, false) as TextureRect
+				if tex != null:
+					tex.texture = PromptIcons.get_icon(act)
 	_refresh_keybind_labels()
 	if _controls_panel != null:
 		_controls_panel.visible = true

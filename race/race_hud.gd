@@ -3,6 +3,7 @@ extends CanvasLayer
 
 const RADIAL_VIGNETTE_SHADER: Shader = preload("res://shaders/radial_vignette.gdshader")
 const BOOST_EDGE_BLUR_SHADER: Shader = preload("res://shaders/boost_edge_blur.gdshader")
+const PromptIcons := preload("res://ui/prompt_icons.gd")
 
 signal restart_requested
 signal pause_requested
@@ -816,9 +817,27 @@ func _build_tutorial_overlay() -> void:
 	vbox.add_child(arrows)
 
 	var body := _make_label(15, Color(0.90, 0.95, 1.0))
-	body.text = "Touch: Stick/Tilt/Pedals, DRIFT, ABILITY, ITEM\nController: Left Stick steer, A/RT gas, X/RB drift, Y ability, B/LB item\nKeyboard: WASD/Arrows drive, Space drift, Q ability, E item"
+	body.text = "Touch: Stick/Tilt/Pedals, DRIFT, ABILITY, ITEM\nController: Left Stick steer, Gas / Drift / Ability / Item\nKeyboard: WASD/Arrows drive, Space drift, Q ability, E item"
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(body)
+
+	var icon_row := HBoxContainer.new()
+	icon_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	icon_row.add_theme_constant_override("separation", 18)
+	vbox.add_child(icon_row)
+	for pair: Array in [["accept", "Gas / OK"], ["drift", "Drift"], ["ability", "Ability"], ["item", "Item"]]:
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", 5)
+		var tex := TextureRect.new()
+		tex.custom_minimum_size = Vector2(24.0, 24.0)
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex.texture = PromptIcons.get_icon(str(pair[0]))
+		cell.add_child(tex)
+		var lbl := _make_label(14, Color(0.85, 0.94, 1.0))
+		lbl.text = str(pair[1])
+		cell.add_child(lbl)
+		icon_row.add_child(cell)
 
 	var skip_btn := Button.new()
 	skip_btn.text = "GOT IT (SKIP)"
