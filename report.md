@@ -401,6 +401,37 @@
 4. **Contact Sheets (`screenshots/`)**:
    - `screenshots/sheet_fix_hud.png`, `screenshots/sheet_fix_fx.png`, `screenshots/sheet_fix_ui.png`.
 
+---
+
+## Cross-Platform Pass (Android, iOS, Linux, Windows)
+
+1. **Platform Layer (`platform/platform_info.gd`)**:
+   - Centralized `OS.has_feature()` and `DisplayServer` detection for `android`, `ios`, `linux`, `windows` and form factors (`phone`, `tablet`, `desktop`, `tv`), plus `set_simulated_platform()` for headless tests.
+   - Live input-scheme detection (`touch`, `keyboard`, `gamepad`, `remote`) with `input_scheme_changed` signal; automatically toggles touch controls and updates button prompts (`[Q]`/`[E]`, `[Y]`/`[B]`, `[UP]`/`[OK]`, or none on touch).
+   - Physics interpolation (`physics_interpolation = true`, 60 Hz physics ticks) paired with `DisplayServer.screen_get_refresh_rate()` (60/90/120 Hz support), safe-area margin scaling (notches, Dynamic Island, rounded corners, 2.5% TV overscan), desktop cursor hide/show, mobile keep-screen-awake, and handheld vibration haptics (`GameSettings.haptics_enabled`).
+
+2. **Responsive UI, Keybinds & Lifecycle**:
+   - `RaceHud` and `SettingsMenu` dynamically clamp and adapt across `4:3` (`1024x768`, `2732x2048`), `16:9` (`1280x720`, `1920x1080`, `3840x2160`), `21:9` (`2560x1080`), notch (`2400x1080`), Dynamic Island (`2796x1290`), and `1080x2340` simulated landscape.
+   - Added desktop Window Mode (`Windowed`, `Borderless`, `Fullscreen`), saved window size/position, `Controls & Keybinds` overlay with live keyboard rebinding, and focus/pause/audio-mute lifecycle handling in `BaseTrack._notification()`.
+   - Configured cross-platform audio (`mix_rate=44100`, `output_latency=25` ms) and VRAM texture compression (`import_etc2_astc=true`, `import_s3tc_bptc=true`).
+
+3. **Rendering Compatibility & GDExtension Check**:
+   - Tested `MeadowLoop` under `--rendering-method gl_compatibility` (`OpenGL API 4.6 Compatibility - Mesa Intel(R) UHD Graphics (TGL GT2)`): ran with **0 shader or script errors**; added `QualityManager` gating to disable `screen_space_aa` and cap `High`/`Ultra` to `Medium` when on `gl_compatibility`.
+   - `addons/effekseer/effekseer.gdextension` binaries verified present on disk for `linux.x86_64`, `windows.x86_64`, `android.arm64`, and `ios` (`libeffekseer.xcframework` + `libgodot-cpp.xcframework`). Note: `linux.arm64` and `windows.arm64` binaries are not included in the upstream EffekseerForGodot4 1.80.5.1 release.
+
+4. **Per-Platform Build & Verification Status**:
+   | Target | Export Preset | Build Script | Built on This Machine? | Run / Verified Status |
+   | --- | --- | --- | --- | --- |
+   | **Linux (`x86_64`)** | `Linux` | `tools/build_linux.sh` | Skipped (missing 4.7.2 export templates) | Run & verified directly via `godot --path .` (Forward Mobile & GL Compatibility) |
+   | **Windows (`x86_64`)** | `Windows Desktop` | `tools/build_windows.sh` | Skipped (missing 4.7.2 export templates) | Preset & Effekseer `.dll` verified; not run on Windows hardware |
+   | **Android (`arm64-v8a`)** | `Android`, `Android AAB` | `tools/build_android.sh` | Skipped (missing 4.7.2 export templates & Android SDK) | Preset, `.so` & simulated mobile/TV/safe-area verified; not run on Android device |
+   | **iOS (`arm64`)** | `iOS` | `tools/build_ios.sh` | Skipped (requires macOS + Xcode) | Preset, `.xcframework` & simulated Dynamic Island safe-area verified; not run on iOS device |
+
+5. **Checks & Contact Sheets (`screenshots/`)**:
+   - `godot --headless --path . --script tools/check_release.gd`: `CHECK_RELEASE: 18 checks run, 0 failures, textures=0.54 MB`.
+   - `godot --headless --path . --script tests/run_tests.gd -- --only=platform`: `SUMMARY: 73 tests run, 0 failures`.
+   - Contact sheets: `screenshots/sheet_platform_menus.png`, `screenshots/sheet_platform_hud.png`, `screenshots/sheet_platform_input.png`.
+
 # Phase 9 Review 2 & Visual Upgrade Report
 
 1. **Part A: Track Fixes**:
@@ -550,3 +581,34 @@
    - Deferred `AudioManager` root attachment (`audio/audio_manager.gd`) and ensured LOD1 multimesh materials are always set (`tracks/meadow_loop/meadow_loop_scenery.gd`); startup log is clean (`CLEAN_STARTUP`). *Note*: `Parameter "material" is null` still appears once on Frostbite/Ember when rendering under Forward Mobile (tracked as a known benign warning).
 4. **Contact Sheets (`screenshots/`)**:
    - `screenshots/sheet_fix_hud.png`, `screenshots/sheet_fix_fx.png`, `screenshots/sheet_fix_ui.png`.
+
+---
+
+## Cross-Platform Pass (Android, iOS, Linux, Windows)
+
+1. **Platform Layer (`platform/platform_info.gd`)**:
+   - Centralized `OS.has_feature()` and `DisplayServer` detection for `android`, `ios`, `linux`, `windows` and form factors (`phone`, `tablet`, `desktop`, `tv`), plus `set_simulated_platform()` for headless tests.
+   - Live input-scheme detection (`touch`, `keyboard`, `gamepad`, `remote`) with `input_scheme_changed` signal; automatically toggles touch controls and updates button prompts (`[Q]`/`[E]`, `[Y]`/`[B]`, `[UP]`/`[OK]`, or none on touch).
+   - Physics interpolation (`physics_interpolation = true`, 60 Hz physics ticks) paired with `DisplayServer.screen_get_refresh_rate()` (60/90/120 Hz support), safe-area margin scaling (notches, Dynamic Island, rounded corners, 2.5% TV overscan), desktop cursor hide/show, mobile keep-screen-awake, and handheld vibration haptics (`GameSettings.haptics_enabled`).
+
+2. **Responsive UI, Keybinds & Lifecycle**:
+   - `RaceHud` and `SettingsMenu` dynamically clamp and adapt across `4:3` (`1024x768`, `2732x2048`), `16:9` (`1280x720`, `1920x1080`, `3840x2160`), `21:9` (`2560x1080`), notch (`2400x1080`), Dynamic Island (`2796x1290`), and `1080x2340` simulated landscape.
+   - Added desktop Window Mode (`Windowed`, `Borderless`, `Fullscreen`), saved window size/position, `Controls & Keybinds` overlay with live keyboard rebinding, and focus/pause/audio-mute lifecycle handling in `BaseTrack._notification()`.
+   - Configured cross-platform audio (`mix_rate=44100`, `output_latency=25` ms) and VRAM texture compression (`import_etc2_astc=true`, `import_s3tc_bptc=true`).
+
+3. **Rendering Compatibility & GDExtension Check**:
+   - Tested `MeadowLoop` under `--rendering-method gl_compatibility` (`OpenGL API 4.6 Compatibility - Mesa Intel(R) UHD Graphics (TGL GT2)`): ran with **0 shader or script errors**; added `QualityManager` gating to disable `screen_space_aa` and cap `High`/`Ultra` to `Medium` when on `gl_compatibility`.
+   - `addons/effekseer/effekseer.gdextension` binaries verified present on disk for `linux.x86_64`, `windows.x86_64`, `android.arm64`, and `ios` (`libeffekseer.xcframework` + `libgodot-cpp.xcframework`). Note: `linux.arm64` and `windows.arm64` binaries are not included in the upstream EffekseerForGodot4 1.80.5.1 release.
+
+4. **Per-Platform Build & Verification Status**:
+   | Target | Export Preset | Build Script | Built on This Machine? | Run / Verified Status |
+   | --- | --- | --- | --- | --- |
+   | **Linux (`x86_64`)** | `Linux` | `tools/build_linux.sh` | Skipped (missing 4.7.2 export templates) | Run & verified directly via `godot --path .` (Forward Mobile & GL Compatibility) |
+   | **Windows (`x86_64`)** | `Windows Desktop` | `tools/build_windows.sh` | Skipped (missing 4.7.2 export templates) | Preset & Effekseer `.dll` verified; not run on Windows hardware |
+   | **Android (`arm64-v8a`)** | `Android`, `Android AAB` | `tools/build_android.sh` | Skipped (missing 4.7.2 export templates & Android SDK) | Preset, `.so` & simulated mobile/TV/safe-area verified; not run on Android device |
+   | **iOS (`arm64`)** | `iOS` | `tools/build_ios.sh` | Skipped (requires macOS + Xcode) | Preset, `.xcframework` & simulated Dynamic Island safe-area verified; not run on iOS device |
+
+5. **Checks & Contact Sheets (`screenshots/`)**:
+   - `godot --headless --path . --script tools/check_release.gd`: `CHECK_RELEASE: 18 checks run, 0 failures, textures=0.54 MB`.
+   - `godot --headless --path . --script tests/run_tests.gd -- --only=platform`: `SUMMARY: 73 tests run, 0 failures`.
+   - Contact sheets: `screenshots/sheet_platform_menus.png`, `screenshots/sheet_platform_hud.png`, `screenshots/sheet_platform_input.png`.
