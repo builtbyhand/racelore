@@ -25,11 +25,15 @@ func load_baked(parent: Node3D, baked_path: String, custom_mat: ShaderMaterial =
 		return
 	terrain = packed.instantiate() as Node3D
 	terrain.name = "BakedTerrain"
-	parent.add_child(terrain)
 	if custom_mat != null:
 		for child: Node in terrain.get_children():
 			if child is MeshInstance3D:
-				(child as MeshInstance3D).material_override = custom_mat
+				var mi := child as MeshInstance3D
+				mi.material_override = custom_mat
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+					mi.mesh.surface_set_material(0, custom_mat)
+	parent.add_child(terrain)
 	var col_shape: CollisionShape3D = terrain.get_node_or_null("TerrainCollision/CollisionShape3D") as CollisionShape3D
 	if col_shape != null and col_shape.shape is HeightMapShape3D:
 		_heights = (col_shape.shape as HeightMapShape3D).map_data
