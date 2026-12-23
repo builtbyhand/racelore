@@ -79,6 +79,12 @@ func _build_all_bank_streams() -> void:
 	_register("ui_focus", _synth_ui_focus())
 	_register("ui_click", _synth_ui_click())
 	_register("ui_back", _synth_ui_back())
+	_register("ui_pop", _synth_ui_pop())
+	_register("pos_change", _synth_fanfare([587.33, 880.0], 0.05, 0.16, 0.36))
+	_register("banner_swish", _synth_banner_swish())
+	_register("star_burst", _synth_fanfare([783.99, 1046.5, 1318.5, 1567.98], 0.04, 0.20, 0.34))
+	_register("water_splash", _synth_water_splash())
+	_register("crowd_cheer", _synth_crowd_cheer())
 
 
 func _register(sound_name: String, wav: AudioStreamWAV) -> void:
@@ -260,6 +266,30 @@ func play_ui_click() -> void:
 
 func play_ui_back() -> void:
 	_play_named("ui_back", -8.0)
+
+
+func play_ui_pop() -> void:
+	_play_named("ui_pop", -8.0)
+
+
+func play_pos_change() -> void:
+	_play_named("pos_change", -7.5)
+
+
+func play_banner_swish() -> void:
+	_play_named("banner_swish", -8.5)
+
+
+func play_star_burst() -> void:
+	_play_named("star_burst", -6.5)
+
+
+func play_water_splash() -> void:
+	_play_named("water_splash", -7.0)
+
+
+func play_crowd_cheer() -> void:
+	_play_named("crowd_cheer", -7.5)
 
 
 func _play_named(sound_name: String, vol_db: float) -> void:
@@ -761,3 +791,62 @@ func _synth_groove(mel: Array[float], bass: Array[float], step_s: float, loop: b
 				sample += rng.randf_range(-1.0, 1.0) * exp(-u * 26.0) * 0.14
 			buf[idx] = sample * amp
 	return _make_wav(buf, loop, 0.58)
+
+
+func _synth_ui_pop() -> AudioStreamWAV:
+	var n: int = int(0.09 * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for i: int in n:
+		var u: float = float(i) / float(n)
+		var t: float = float(i) / float(SAMPLE_RATE)
+		var f: float = lerpf(320.0, 740.0, u)
+		buf[i] = sin(TAU * f * t) * exp(-u * 6.5) * 0.42
+	return _make_wav(buf, false, 0.55)
+
+
+func _synth_banner_swish() -> AudioStreamWAV:
+	var n: int = int(0.22 * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	var lp: float = 0.0
+	for i: int in n:
+		var u: float = float(i) / float(n)
+		var t: float = float(i) / float(SAMPLE_RATE)
+		var env: float = sin(PI * u)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.14 + 0.25 * u)
+		buf[i] = (lp * 0.65 + sin(TAU * lerpf(280.0, 620.0, u) * t) * 0.35) * env * 0.42
+	return _make_wav(buf, false, 0.55)
+
+
+func _synth_water_splash() -> AudioStreamWAV:
+	var n: int = int(0.32 * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	var lp: float = 0.0
+	for i: int in n:
+		var u: float = float(i) / float(n)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.28)
+		buf[i] = lp * exp(-u * 4.5) * 0.48
+	return _make_wav(buf, false, 0.60)
+
+
+func _synth_crowd_cheer() -> AudioStreamWAV:
+	var n: int = int(0.85 * SAMPLE_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 818
+	var lp: float = 0.0
+	for i: int in n:
+		var u: float = float(i) / float(n)
+		var t: float = float(i) / float(SAMPLE_RATE)
+		var env: float = minf(u * 6.0, 1.0) * (1.0 - 0.75 * maxf(u - 0.35, 0.0) / 0.65)
+		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.18)
+		var chord: float = sin(TAU * 523.25 * t) * 0.2 + sin(TAU * 659.25 * t) * 0.18 + sin(TAU * 783.99 * t) * 0.18
+		buf[i] = (lp * 0.55 + chord * 0.45) * env * 0.42
+	return _make_wav(buf, false, 0.58)

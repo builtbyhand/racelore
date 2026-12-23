@@ -155,12 +155,6 @@ func restart_race() -> void:
 		if rs.ai != null:
 			rs.ai.snap_to_nearest_sample()
 			rs.ai.set_current_lap(1)
-
-	var cam: ChaseCamera = _track.get_node_or_null("ChaseCamera") as ChaseCamera
-	if cam != null:
-		cam.snap_to_target()
-		if state == RaceState.COUNTDOWN and DisplayServer.get_name() != "headless" and not all_ai_mode:
-			cam.start_intro_sweep(config.countdown_seconds)
 			rs.ai.active = (not rs.is_player and state == RaceState.RACING)
 
 		var ab: AbilityController = rs.car.get_node_or_null("AbilityController") as AbilityController
@@ -173,13 +167,15 @@ func restart_race() -> void:
 	_update_standings_and_rubber_banding()
 	if _hud != null and not all_ai_mode:
 		var pr: RacerState = _racers[0]
-		_hud.update_race_hud(pr.position, _racers.size(), 1, config.total_laps, 0.0, 0, false)
+		_hud.update_race_hud(pr.position, _racers.size(), 1, total_laps, 0.0, 0, false)
 
 	if not all_ai_mode:
 		var cam: ChaseCamera = _track.get_node_or_null("ChaseCamera") as ChaseCamera
 		if cam != null:
 			cam.target = _cars[0]
 			cam.snap_to_target()
+			if state == RaceState.COUNTDOWN and DisplayServer.get_name() != "headless":
+				cam.start_intro_sweep(config.countdown_seconds)
 
 
 func _physics_process(delta: float) -> void:
