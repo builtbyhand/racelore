@@ -18,10 +18,10 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 room_tint = vec3(1.0, 0.86, 0.68);
-	if (room_index % 4 == 1) room_tint = vec3(0.75, 0.94, 1.0);
-	else if (room_index % 4 == 2) room_tint = vec3(1.0, 0.72, 0.55);
-	else if (room_index % 4 == 3) room_tint = vec3(0.96, 0.90, 0.74);
+	vec3 room_tint = vec3(1.0, 0.74, 0.34);
+	if (room_index % 4 == 1) room_tint = vec3(1.0, 0.86, 0.44);
+	else if (room_index % 4 == 2) room_tint = vec3(1.0, 0.58, 0.24);
+	else if (room_index % 4 == 3) room_tint = vec3(0.66, 0.88, 0.94);
 
 	float rx = float(room_index % 2) * 0.5;
 	float ry = float((room_index / 2) % 2) * 0.5;
@@ -41,30 +41,28 @@ void fragment() {
 		vec3 hit = pos + ray * t;
 
 		if (tz <= tx && tz <= ty) {
-			// Back wall
 			col_uv = clamp(hit.xy, vec2(0.02), vec2(0.98));
-			shade = 1.0;
+			shade = 1.05;
 		} else if (ty <= tx) {
-			// Ceiling or floor
 			col_uv = clamp(vec2(hit.x, hit.z / depth), vec2(0.02), vec2(0.98));
-			shade = (ray.y < 0.0) ? 1.22 : 0.65;
+			shade = (ray.y < 0.0) ? 1.28 : 0.62;
 		} else {
-			// Side walls
 			col_uv = clamp(vec2(hit.z / depth, hit.y), vec2(0.02), vec2(0.98));
 			shade = 0.78;
 		}
-		// Subtle furniture silhouette near lower half of room
 		float furn = step(0.18, col_uv.x) * step(col_uv.x, 0.48) * step(col_uv.y, 0.36);
 		float shelf = step(0.60, col_uv.x) * step(col_uv.x, 0.84) * step(0.32, col_uv.y) * step(col_uv.y, 0.72);
-		shade *= mix(1.0, 0.42, max(furn, shelf) * 0.75);
+		shade *= mix(1.0, 0.38, max(furn, shelf) * 0.78);
+		// Warm ceiling lamp glow near upper center
+		float lamp = smoothstep(0.38, 0.05, length(col_uv - vec2(0.5, 0.84)));
+		shade += lamp * 0.55;
 	} else {
-		// Low/Medium: warm emissive window pane with simple frame gradient
 		shade = mix(0.65, 1.15, 1.0 - UV.y);
 	}
 
 	vec2 atlas_uv = vec2(rx, ry) + clamp(col_uv, vec2(0.02), vec2(0.98)) * 0.5;
 	vec3 tex_col = texture(interior_atlas, atlas_uv).rgb;
-	vec3 col = mix(tex_col, room_tint, 0.35) * room_tint * shade * brightness;
+	vec3 col = mix(tex_col * room_tint, room_tint, 0.52) * shade * brightness;
 	// Warm window frame border
 	float border = max(step(UV.x, 0.05) + step(0.95, UV.x), step(UV.y, 0.05) + step(0.95, UV.y));
 	col = mix(col, vec3(0.08, 0.09, 0.11), clamp(border, 0.0, 1.0));

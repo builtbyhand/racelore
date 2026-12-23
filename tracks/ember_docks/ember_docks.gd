@@ -68,8 +68,8 @@ func _configure_night_sky_and_stars() -> void:
 	var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env_node != null and env_node.environment != null:
 		var env := env_node.environment
-		env.ambient_light_color = Color(0.38, 0.36, 0.48)
-		env.ambient_light_energy = 0.78
+		env.ambient_light_color = Color(0.42, 0.38, 0.50)
+		env.ambient_light_energy = 0.88
 		env.fog_enabled = QualityManager.get_effect_detail() >= 1
 		env.set_meta("base_fog_enabled", true)
 		env.fog_light_color = Color(0.24, 0.13, 0.11)
@@ -92,13 +92,13 @@ func _create_splat_material() -> ShaderMaterial:
 	mat.set_shader_parameter("tex_1", preload("res://textures/concrete.png"))
 	mat.set_shader_parameter("tex_2", preload("res://textures/dirt.png"))
 	mat.set_shader_parameter("tex_3", preload("res://textures/volcanic.png"))
-	mat.set_shader_parameter("tint_0", Color(0.95, 0.90, 1.0))
-	mat.set_shader_parameter("tint_1", Color(1.0, 1.0, 1.0))
-	mat.set_shader_parameter("tint_2", Color(0.94, 0.84, 0.72))
-	mat.set_shader_parameter("tint_3", Color(1.0, 0.46, 0.12))
+	mat.set_shader_parameter("tint_0", Color(1.30, 1.24, 1.34))
+	mat.set_shader_parameter("tint_1", Color(1.18, 1.18, 1.22))
+	mat.set_shader_parameter("tint_2", Color(1.18, 1.06, 0.92))
+	mat.set_shader_parameter("tint_3", Color(1.0, 0.52, 0.14))
 	mat.set_shader_parameter("uv_scale", 0.055)
 	mat.set_shader_parameter("mapping_mode", QualityManager.get_effect_detail())
-	mat.set_shader_parameter("emissive_layer3", 2.0)
+	mat.set_shader_parameter("emissive_layer3", 2.4)
 	mat.set_shader_parameter("emissive_color", Color(1.0, 0.38, 0.06))
 	mat.set_shader_parameter("detail_strength", 0.22 if QualityManager.get_effect_detail() >= 2 else 0.0)
 	return mat
