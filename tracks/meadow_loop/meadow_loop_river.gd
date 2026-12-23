@@ -71,11 +71,11 @@ func _build_shore_tex() -> ImageTexture:
 		var wz: float = min_z + (float(py) / 127.0) * 900.0
 		for px: int in 128:
 			var wx: float = min_x + (float(px) / 127.0) * 560.0
-			var min_d: float = Vector2(wx, wz).distance_to(POND_CENTER) - 42.0
+			var min_d: float = Vector2(wx, wz).distance_to(POND_CENTER) - 72.0
 			for i: int in range(0, river_samples.size(), 2):
 				var rp: Vector3 = river_samples[i]
-				min_d = minf(min_d, Vector2(wx - rp.x, wz - rp.z).length() - 18.0)
-			var edge: float = clampf(1.0 - maxf(-min_d, 0.0) / 12.0, 0.0, 1.0)
+				min_d = minf(min_d, Vector2(wx - rp.x, wz - rp.z).length() - 30.0)
+			var edge: float = clampf(1.0 - maxf(-min_d, 0.0) / 18.0, 0.0, 1.0)
 			img.set_pixel(px, py, Color(edge, 0.0, 0.0, 1.0))
 	return ImageTexture.create_from_image(img)
 

@@ -51,7 +51,7 @@ void fragment() {
 	water = mix(water, shallow_color.rgb * 0.72, smoothstep(0.88, 0.99, edge) * 0.52);
 	// Animated shoreline foam waves washing up and retreating
 	float wash = sin(TIME * 2.4 - edge * 14.0 + v_world_pos.x * 0.09 + v_world_pos.z * 0.08) * 0.5 + 0.5;
-	float shore_foam = smoothstep(0.46, 0.94, edge) * (0.35 + 0.65 * wash) * (0.45 + 0.55 * caustic);
+	float shore_foam = smoothstep(0.35, 0.90, edge) * (0.50 + 0.50 * wash) * (0.65 + 0.35 * caustic);
 	water = mix(water, foam_color.rgb, clamp(shore_foam * 0.85, 0.0, 0.90));
 	water += foam_color.rgb * caustic * caustics_strength * 0.35;
 

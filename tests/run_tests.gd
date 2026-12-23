@@ -2236,3 +2236,36 @@ func _test_visual_feel_pass() -> void:
 				_assert_true(float((stat_by_name[sname] as Dictionary).get("peak", 1.0)) < 1.0, "AudioManager %s must not clip" % sname)
 	area.queue_free()
 	await _step_frames(3)
+
+	# Final fix pass checks: BIG AIR never fires at grid, WRONG WAY never fires airborne, ItemBox has crisp "?"
+	var ib := ItemBox.new()
+	root.add_child(ib)
+	await _step_frames(2)
+	_assert_true(ib.get("_inner_mesh") == null, "ItemBox should not have inner yellow blob mesh")
+	var qlbl: Label3D = ib.get("_q_label") as Label3D
+	_assert_true(qlbl != null and qlbl.text == "?", "ItemBox should show '?' Label3D")
+	ib.queue_free()
+	await _step_frames(2)
+
+	var m_sc: PackedScene = load("res://tracks/meadow_loop/meadow_loop.tscn") as PackedScene
+	var m_inst: Node3D = m_sc.instantiate() as Node3D
+	root.add_child(m_inst)
+	await _step_frames(15)
+	var rm: RaceManager = m_inst.get_node_or_null("RaceManager") as RaceManager
+	var hud_node: RaceHud = rm.get("_hud") as RaceHud if rm != null else null
+	var pcar: Car = m_inst.get_node_or_null("Car") as Car
+	if rm != null and hud_node != null and pcar != null:
+		pcar.use_player_input = false
+		pcar.set_controls(0.0, 0.0, 0.0, false)
+		await _step_frames(60)
+		var banner_panel: Control = hud_node.get("_banner_panel") as Control
+		var banner_lbl: Label = hud_node.get("_banner_lbl") as Label
+		var big_air_at_grid: bool = (banner_panel != null and banner_panel.visible and banner_lbl != null and banner_lbl.text == "BIG AIR!")
+		_assert_true(not big_air_at_grid, "BIG AIR must never fire while stationary on grid")
+		pcar.global_position += Vector3(0.0, 6.0, 0.0)
+		pcar.rotate_y(PI)
+		pcar.linear_velocity = pcar.global_basis.z * -10.0
+		await _step_frames(4)
+		_assert_true(not bool(rm.call("_is_car_wrong_way", pcar)), "WRONG WAY must not trigger while airborne")
+	m_inst.queue_free()
+	await _step_frames(4)

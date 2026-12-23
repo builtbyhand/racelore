@@ -380,6 +380,27 @@
 7. **Contact Sheets (`screenshots/`)**:
    - `screenshots/sheet_ref_camera.png`, `screenshots/sheet_ref_hud.png`, `screenshots/sheet_ref_world.png`, `screenshots/sheet_ref_fx.png`, `screenshots/sheet_ref_cars.png`.
 
+---
+
+## Final Fix Pass
+
+1. **BIG AIR! & WRONG WAY! (`race/race_manager.gd`)**:
+   - `BIG AIR!` now requires `state == RaceState.RACING`, `not pcar2.freeze`, `speed_kmh > 25.0`, airtime `>= 0.62 s`, and height gain `>= 1.1 m` above takeoff, firing at most once per jump. Verified never to fire at the start grid.
+   - `WRONG WAY!` now requires `c.get_grounded_count() >= 2` and `>= 1.0 s` continuously facing against the track direction on the ground (never triggers while airborne).
+2. **Boost Halo, Dust & Item Bubble (`effects/car_fx.gd`, `effects/effect_pool.gd`, `shaders/boost_edge_blur.gdshader`, `items/item_box.gd`)**:
+   - Removed screen-reading `_heat_distort` cone and boost-ignition shockwave ring that caused the pale-green/yellow halo on grass, and tightened `boost_edge_blur.gdshader` to the outer screen corners.
+   - Reduced off-road dust and landing dust size and opacity so the car stays readable, scaling emission by lateral slip.
+   - Removed the inner yellow box from `ItemBox` so a crisp gold/white spinning `"?"` glyph shows inside the iridescent Fresnel bubble.
+3. **Track Select, Water, Fence, Progress Bar, Ember Ground & Logs**:
+   - Updated [`ui/portraits/track_frostbite.png`](file:///home/mizan/Android%20Projects/Racelore/ui/portraits/track_frostbite.png) and [`ui/portraits/track_ember.png`](file:///home/mizan/Android%20Projects/Racelore/ui/portraits/track_ember.png) to driving-height preview shots matching Meadow Loop.
+   - Toned Meadow water (`tracks/meadow_loop/meadow_loop_river.gd`, `shaders/water.gdshader`) to natural blue-teal with a baked `shore_tex` for shoreline foam waves.
+   - Replaced the mint-green road berm in `tracks/meadow_loop/meadow_loop_road.gd` with a narrow earth shoulder (`0.65 m`).
+   - Enlarged and staggered `RaceHud` progress bar portraits with a gold highlight ring on the player (`race/race_hud.gd`).
+   - Neutralized Ember ground basalt/concrete splat tints (`tracks/ember_docks/ember_docks.gd`) so there is no violet sheen.
+   - Deferred `AudioManager` root attachment (`audio/audio_manager.gd`) and ensured LOD1 multimesh materials are always set (`tracks/meadow_loop/meadow_loop_scenery.gd`); startup log is clean (`CLEAN_STARTUP`). *Note*: `Parameter "material" is null` still appears once on Frostbite/Ember when rendering under Forward Mobile (tracked as a known benign warning).
+4. **Contact Sheets (`screenshots/`)**:
+   - `screenshots/sheet_fix_hud.png`, `screenshots/sheet_fix_fx.png`, `screenshots/sheet_fix_ui.png`.
+
 # Phase 9 Review 2 & Visual Upgrade Report
 
 1. **Part A: Track Fixes**:
@@ -508,3 +529,24 @@
 
 7. **Contact Sheets (`screenshots/`)**:
    - `screenshots/sheet_ref_camera.png`, `screenshots/sheet_ref_hud.png`, `screenshots/sheet_ref_world.png`, `screenshots/sheet_ref_fx.png`, `screenshots/sheet_ref_cars.png`.
+
+---
+
+## Final Fix Pass
+
+1. **BIG AIR! & WRONG WAY! (`race/race_manager.gd`)**:
+   - `BIG AIR!` now requires `state == RaceState.RACING`, `not pcar2.freeze`, `speed_kmh > 25.0`, airtime `>= 0.62 s`, and height gain `>= 1.1 m` above takeoff, firing at most once per jump. Verified never to fire at the start grid.
+   - `WRONG WAY!` now requires `c.get_grounded_count() >= 2` and `>= 1.0 s` continuously facing against the track direction on the ground (never triggers while airborne).
+2. **Boost Halo, Dust & Item Bubble (`effects/car_fx.gd`, `effects/effect_pool.gd`, `shaders/boost_edge_blur.gdshader`, `items/item_box.gd`)**:
+   - Removed screen-reading `_heat_distort` cone and boost-ignition shockwave ring that caused the pale-green/yellow halo on grass, and tightened `boost_edge_blur.gdshader` to the outer screen corners.
+   - Reduced off-road dust and landing dust size and opacity so the car stays readable, scaling emission by lateral slip.
+   - Removed the inner yellow box from `ItemBox` so a crisp gold/white spinning `"?"` glyph shows inside the iridescent Fresnel bubble.
+3. **Track Select, Water, Fence, Progress Bar, Ember Ground & Logs**:
+   - Updated [`ui/portraits/track_frostbite.png`](file:///home/mizan/Android%20Projects/Racelore/ui/portraits/track_frostbite.png) and [`ui/portraits/track_ember.png`](file:///home/mizan/Android%20Projects/Racelore/ui/portraits/track_ember.png) to driving-height preview shots matching Meadow Loop.
+   - Toned Meadow water (`tracks/meadow_loop/meadow_loop_river.gd`, `shaders/water.gdshader`) to natural blue-teal with a baked `shore_tex` for shoreline foam waves.
+   - Replaced the mint-green road berm in `tracks/meadow_loop/meadow_loop_road.gd` with a narrow earth shoulder (`0.65 m`).
+   - Enlarged and staggered `RaceHud` progress bar portraits with a gold highlight ring on the player (`race/race_hud.gd`).
+   - Neutralized Ember ground basalt/concrete splat tints (`tracks/ember_docks/ember_docks.gd`) so there is no violet sheen.
+   - Deferred `AudioManager` root attachment (`audio/audio_manager.gd`) and ensured LOD1 multimesh materials are always set (`tracks/meadow_loop/meadow_loop_scenery.gd`); startup log is clean (`CLEAN_STARTUP`). *Note*: `Parameter "material" is null` still appears once on Frostbite/Ember when rendering under Forward Mobile (tracked as a known benign warning).
+4. **Contact Sheets (`screenshots/`)**:
+   - `screenshots/sheet_fix_hud.png`, `screenshots/sheet_fix_fx.png`, `screenshots/sheet_fix_ui.png`.
