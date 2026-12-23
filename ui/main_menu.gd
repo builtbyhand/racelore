@@ -349,6 +349,11 @@ func _build_title_screen() -> Control:
 	var hint2 := UiTheme.make_label("Back", 17, Color(0.76, 0.86, 0.96))
 	hint_row.add_child(hint2)
 
+	var ver_str: String = str(ProjectSettings.get_setting("application/config/version", "0.0.1"))
+	var ver_lbl := UiTheme.make_label("v%s" % ver_str, 13, Color(0.68, 0.78, 0.90, 0.75))
+	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(ver_lbl)
+
 	var pi := PlatformInfo.get_or_create(self)
 	if pi != null:
 		_title_acc_ic = acc_ic

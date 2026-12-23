@@ -1,0 +1,11 @@
+Package: racelore
+Version: 0.0.1
+Section: games
+Priority: optional
+Architecture: amd64
+Maintainer: builtbyhand <noreply@github.com>
+Depends: libasound2 | libasound2t64, libpulse0, libx11-6, libxcursor1, libxinerama1, libxi6, libxrandr2, libgl1, libvulkan1, libudev1, libdecor-0-0
+Description: Cartoon 3D kart racer built with Godot
+ Racelore is a 3D cartoon kart racer featuring 6 drivers with unique
+ abilities, 6 cars with unique quirks, 3 tracks, 8-racer AI races,
+ item pickups, and scalable quality presets.

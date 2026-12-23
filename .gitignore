@@ -13,6 +13,7 @@ export_credentials.cfg
 *.apk
 *.aab
 *.apks
+*.deb
 *.idsig
 *.ipa
 *.exe
