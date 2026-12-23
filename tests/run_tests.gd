@@ -41,6 +41,11 @@ func _run_all() -> void:
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
 		quit(1 if _failures > 0 else 0)
 		return
+	if only_test == "phase10":
+		await _test_phase10_polish_and_balance()
+		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
+		quit(1 if _failures > 0 else 0)
+		return
 	if only_test == "ai_race":
 		await _test_phase5_eight_ai_three_lap_race()
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -71,6 +76,7 @@ func _run_all() -> void:
 	await _test_phase7_effects_and_pooling()
 	await _test_phase8_ui_settings_and_audio()
 	await _test_phase9_new_tracks()
+	await _test_phase10_polish_and_balance()
 	await _test_phase5_eight_ai_three_lap_race()
 	await _test_five_minute_stability()
 
@@ -2067,6 +2073,7 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 	_assert_true(rm != null, "%s should instantiate RaceManager" % label)
 	rm.config = rm.config.duplicate()
 	rm.config.total_laps = 1
+	rm.total_laps = 1
 	rm.skip_countdown = true
 	rm.restart_race()
 	var racers: Array[RacerState] = rm.get_racers()
@@ -2086,3 +2093,81 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 	_assert_true(all_finished, "%s 8-AI 1-lap race did not finish within 150s" % label)
 	race_track.queue_free()
 	await _step_frames(3)
+
+
+func _test_phase10_polish_and_balance() -> void:
+	# 1. AI Difficulty: Easy must finish/progress slower than Hard on average
+	var meadow_scene: PackedScene = preload("res://tracks/meadow_loop/meadow_loop.tscn")
+	var avg_prog: Array[float] = []
+	for diff_i: int in [0, 2]:
+		GameSettings.ai_difficulty = diff_i
+		GameSettings.time_trial_mode = false
+		GameSettings.race_laps = 1
+		var tr: Node3D = meadow_scene.instantiate() as Node3D
+		root.add_child(tr)
+		await _step_frames(3)
+		var rm: RaceManager = tr.get_node_or_null("RaceManager") as RaceManager
+		rm.skip_countdown = true
+		rm.restart_race()
+		var racers: Array[RacerState] = rm.get_racers()
+		for r: RacerState in racers:
+			r.car.use_player_input = false
+			if r.ai != null:
+				r.ai.active = true
+		for _f: int in 900:
+			await physics_frame
+		var sum_p: float = 0.0
+		for r: RacerState in racers:
+			sum_p += r.progress
+		avg_prog.append(sum_p / float(maxi(racers.size(), 1)))
+		tr.queue_free()
+		await _step_frames(3)
+	print("PHASE10 AI DIFFICULTY 15s AVG PROGRESS: easy=%.1fm hard=%.1fm" % [avg_prog[0], avg_prog[1]])
+	_assert_true(avg_prog[0] < avg_prog[1], "Easy AI should progress slower than Hard AI on average")
+
+	# 2. Time Trial mode (0 AI) & 5-lap selection
+	GameSettings.ai_difficulty = 1
+	GameSettings.time_trial_mode = true
+	GameSettings.race_laps = 5
+	var tt_track: Node3D = meadow_scene.instantiate() as Node3D
+	root.add_child(tt_track)
+	await _step_frames(3)
+	var tt_rm: RaceManager = tt_track.get_node_or_null("RaceManager") as RaceManager
+	_assert_true(tt_rm != null and tt_rm.get_racers().size() == 1, "Time Trial mode should spawn only 1 racer (no AI)")
+	_assert_true(tt_rm != null and tt_rm.total_laps == 5, "RaceManager should respect 5-lap option")
+	tt_track.queue_free()
+	await _step_frames(3)
+	GameSettings.time_trial_mode = false
+	GameSettings.race_laps = 3
+
+	# 3. Best lap & best race records + first-launch device check
+	GameSettings.best_laps.clear()
+	GameSettings.best_races.clear()
+	_assert_true(GameSettings.record_lap_time("meadow", "buggy", 74.5), "Should record first best lap")
+	_assert_true(not GameSettings.record_lap_time("meadow", "buggy", 79.0), "Should not overwrite faster lap")
+	_assert_true(absf(GameSettings.get_best_lap("meadow", "buggy") - 74.5) < 0.01, "Best lap should match 74.5s")
+	_assert_true(GameSettings.record_race_time("meadow", "buggy", 220.0), "Should record first best race")
+	GameSettings.first_run_benchmarked = false
+	var dev_preset: String = GameSettings.run_first_launch_device_check()
+	_assert_true(dev_preset in ["Low", "Medium", "High"], "First-launch device check should pick Low/Medium/High")
+
+	# 4. 10-race memory leak test
+	await _step_frames(5)
+	var base_nodes: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var track_paths: Array[String] = [
+		"res://tracks/meadow_loop/meadow_loop.tscn",
+		"res://tracks/frostbite_pass/frostbite_pass.tscn",
+		"res://tracks/ember_docks/ember_docks.tscn",
+	]
+	for iter: int in 10:
+		var sc: PackedScene = load(track_paths[iter % 3]) as PackedScene
+		var inst: Node3D = sc.instantiate() as Node3D
+		root.add_child(inst)
+		await _step_frames(3)
+		if inst.has_method("cleanup_for_exit"):
+			inst.call("cleanup_for_exit")
+		inst.queue_free()
+		await _step_frames(4)
+	var end_nodes: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	print("PHASE10 10-RACE NODE CHECK: base=%d end=%d delta=%d" % [base_nodes, end_nodes, end_nodes - base_nodes])
+	_assert_true((end_nodes - base_nodes) <= 25, "10 races in a row must not leak nodes")

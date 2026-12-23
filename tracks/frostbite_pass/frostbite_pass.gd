@@ -543,6 +543,17 @@ func _configure_shot_camera(mode: String, cam: Camera3D) -> void:
 			cam.fov = 56.0
 			cam.global_position = Vector3(-280.0, 5.2, 165.0)
 			cam.look_at(Vector3(-280.0, 3.0, 95.0), Vector3.UP)
+		"fir_closeup":
+			cam.fov = 48.0
+			var fir_pos := Vector3(-252.0, 2.0, 145.0)
+			for ch: Node in get_children():
+				if ch is MultiMeshInstance3D and ch.name.begins_with("FirChunk_") and not ch.name.begins_with("FirChunk_LOD"):
+					var mm := (ch as MultiMeshInstance3D).multimesh
+					if mm != null and mm.instance_count > 0:
+						fir_pos = mm.get_instance_transform(0).origin
+						break
+			cam.global_position = fir_pos + Vector3(8.5, 5.5, 11.5)
+			cam.look_at(fir_pos + Vector3(0.0, 5.0, 0.0), Vector3.UP)
 		"ice":
 			var idx: int = clampi(int(0.46 * float(road_samples.size())), 0, road_samples.size() - 1)
 			var xf: Transform3D = road_samples[idx]
