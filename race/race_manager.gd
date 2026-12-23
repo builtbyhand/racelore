@@ -42,6 +42,10 @@ var _was_player_boosting: bool = false
 var _start_boost_primed: bool = false
 var _lap_start_time: float = 0.0
 var _player_air_time: float = 0.0
+var _player_takeoff_y: float = 0.0
+var _player_air_peak_y: float = 0.0
+var _big_air_triggered: bool = false
+var _wrong_way_timer: float = 0.0
 var _player_boost_chain: int = 0
 var _player_boost_chain_cd: float = 0.0
 var _drift_master_shown: bool = false
@@ -218,7 +222,11 @@ func _physics_process(delta: float) -> void:
 	if _hud != null and not all_ai_mode:
 		var pr: RacerState = _racers[0]
 		var kmh: int = roundi(absf(pr.car.get_forward_speed()) * 3.6)
-		var wrong_way: bool = false if player_finished else _is_car_wrong_way(pr.car)
+		if not player_finished and _is_car_wrong_way(pr.car):
+			_wrong_way_timer += delta
+		else:
+			_wrong_way_timer = 0.0
+		var wrong_way: bool = (not player_finished) and (_wrong_way_timer >= 1.0)
 		var display_time: float = pr.finish_time if pr.finished else race_time
 		_hud.update_race_hud(pr.position, _racers.size(), pr.lap, total_laps, display_time, kmh, wrong_way)
 		var ab: AbilityController = pr.car.get_node_or_null("AbilityController") as AbilityController
@@ -248,13 +256,21 @@ func _physics_process(delta: float) -> void:
 			_player_boost_chain_cd -= delta
 		if not player_finished:
 			var pcar2: Car = pr.car
-			if pcar2.get_grounded_count() == 0:
+			var speed_kmh: float = absf(pcar2.get_forward_speed()) * 3.6
+			if pcar2.get_grounded_count() == 0 and not pcar2.freeze and speed_kmh > 25.0:
+				if _player_air_time <= 0.0:
+					_player_takeoff_y = pcar2.global_position.y
+					_player_air_peak_y = pcar2.global_position.y
+					_big_air_triggered = false
 				_player_air_time += delta
-			else:
-				if _player_air_time >= 0.72:
+				_player_air_peak_y = maxf(_player_air_peak_y, pcar2.global_position.y)
+				if not _big_air_triggered and _player_air_time >= 0.62 and (_player_air_peak_y - _player_takeoff_y) >= 1.1:
+					_big_air_triggered = true
 					_hud.show_event_banner("BIG AIR!", Color(1.0, 0.85, 0.25), 1.6)
 					_hud.show_toast("Sky High", "Big Air Jump!")
+			else:
 				_player_air_time = 0.0
+				_big_air_triggered = false
 			if pcar2.get_drift_level() >= 3 and not _drift_master_shown:
 				_drift_master_shown = true
 				_hud.show_event_banner("DRIFT MASTER!", Color(0.95, 0.45, 1.0), 1.6)
@@ -435,7 +451,7 @@ func _finish_race_for_player() -> void:
 
 func _is_car_wrong_way(c: Car) -> bool:
 	var samples: Array[Transform3D] = _track_data.road_samples
-	if c == null or samples.is_empty() or absf(c.get_forward_speed()) < config.wrong_way_min_speed:
+	if c == null or c.get_grounded_count() < 2 or samples.is_empty() or absf(c.get_forward_speed()) < config.wrong_way_min_speed:
 		return false
 	var pos: Vector3 = c.global_position
 	var best_d2: float = 1e9
