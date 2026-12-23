@@ -56,9 +56,10 @@ jobs:
             mv /tmp/tpl_extract/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
           fi
 
-      - name: Version, release check, and quick tests
+      - name: Import project, version, release check, and quick tests
         run: |
           ./tools/version.sh --check
+          godot --headless --path . --import --quit || true
           godot --headless --path . --script tools/check_release.gd
           godot --headless --path . --script tests/run_tests.gd -- --quick
 
@@ -116,9 +117,10 @@ jobs:
             mv /tmp/tpl_extract/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
           fi
 
-      - name: Version, release check, and quick tests
+      - name: Import project, version, release check, and quick tests
         run: |
           ./tools/version.sh --check
+          godot --headless --path . --import --quit || true
           godot --headless --path . --script tools/check_release.gd
           godot --headless --path . --script tests/run_tests.gd -- --quick
 
@@ -149,13 +151,14 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
-
       - name: Install Godot 4.7.2 Android SDK/NDK components
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "build-tools;35.0.1" "platforms;android-35" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;28.1.13356709"
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=${ANDROID_SDK}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK}" >> "$GITHUB_ENV"
+          SDKMAN="$(find "${ANDROID_SDK}/cmdline-tools" -name sdkmanager -type f | head -n1)"
+          yes | "$SDKMAN" --licenses >/dev/null || true
+          "$SDKMAN" "platform-tools" "build-tools;35.0.1" "platforms;android-35" "cmake;3.10.2.4988404" "ndk;28.1.13356709"
 
       - name: Cache Godot export templates
         id: cache-templates
@@ -179,9 +182,10 @@ jobs:
             mv /tmp/tpl_extract/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
           fi
 
-      - name: Version, release check, and quick tests
+      - name: Import project, version, release check, and quick tests
         run: |
           ./tools/version.sh --check
+          godot --headless --path . --import --quit || true
           godot --headless --path . --script tools/check_release.gd
           godot --headless --path . --script tests/run_tests.gd -- --quick
 
@@ -263,9 +267,10 @@ jobs:
             mv /tmp/tpl_extract/templates/* "$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable/"
           fi
 
-      - name: Version, release check, and quick tests
+      - name: Import project, version, release check, and quick tests
         run: |
           ./tools/version.sh --check
+          "$GODOT_BIN" --headless --path . --import --quit || true
           "$GODOT_BIN" --headless --path . --script tools/check_release.gd
           "$GODOT_BIN" --headless --path . --script tests/run_tests.gd -- --quick
 
@@ -323,9 +328,10 @@ jobs:
             mv /tmp/tpl_extract/templates/* "$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable/"
           fi
 
-      - name: Version, release check, and quick tests
+      - name: Import project, version, release check, and quick tests
         run: |
           ./tools/version.sh --check
+          "$GODOT_BIN" --headless --path . --import --quit || true
           "$GODOT_BIN" --headless --path . --script tools/check_release.gd
           "$GODOT_BIN" --headless --path . --script tests/run_tests.gd -- --quick
 
