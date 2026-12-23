@@ -17,6 +17,7 @@ var _secondary_base_rot: Array[Vector3] = []
 var _anim_time: float = 0.0
 var _cheer_timer: float = 0.0
 var _hit_timer: float = 0.0
+var _bump_bob: float = 0.0
 var _steer_blend: float = 0.0
 
 
@@ -39,6 +40,10 @@ func trigger_cheer() -> void:
 func trigger_hit() -> void:
 	_hit_timer = 0.75
 	_cheer_timer = 0.0
+
+
+func trigger_bump(strength: float = 0.14) -> void:
+	_bump_bob = maxf(_bump_bob, clampf(strength, 0.0, 0.30))
 
 
 func is_cheering() -> bool:
@@ -139,11 +144,14 @@ func update_animation(delta: float, steer_input: float, speed_ratio: float) -> v
 		_cheer_timer = maxf(0.0, _cheer_timer - delta)
 	if _hit_timer > 0.0:
 		_hit_timer = maxf(0.0, _hit_timer - delta)
+	if _bump_bob > 0.0:
+		_bump_bob = maxf(0.0, _bump_bob - delta * 1.1)
 
+	var idle_sway: float = sin(_anim_time * 2.5) * 0.045 if absf(speed_ratio) < 0.08 else 0.0
 	var target_head_rot: Vector3 = Vector3(
-		-0.04 * absf(speed_ratio),
-		_steer_blend * deg_to_rad(24.0),
-		-_steer_blend * deg_to_rad(8.0)
+		-0.05 * absf(speed_ratio) - _bump_bob * 1.4,
+		_steer_blend * deg_to_rad(28.0) + idle_sway,
+		-_steer_blend * deg_to_rad(10.0) + idle_sway * 0.6
 	)
 	var target_arm_l_rot: Vector3 = Vector3(
 		-_steer_blend * 0.24,
@@ -186,7 +194,8 @@ func update_animation(delta: float, steer_input: float, speed_ratio: float) -> v
 		var sn: Node3D = _secondary_nodes[idx]
 		if is_instance_valid(sn):
 			var base_r: Vector3 = _secondary_base_rot[idx]
-			var flutter: float = sin(_anim_time * (9.0 + 7.0 * clampf(speed_ratio, 0.0, 1.0)) + float(idx) * 1.1) * (0.04 + 0.10 * clampf(speed_ratio, 0.0, 1.0))
-			sn.rotation = base_r + Vector3(-0.14 * clampf(speed_ratio, 0.0, 1.0) + flutter, 0.0, -_steer_blend * 0.12)
+			var spd_abs: float = clampf(absf(speed_ratio), 0.0, 1.0)
+			var flutter: float = sin(_anim_time * (10.0 + 9.0 * spd_abs) + float(idx) * 1.1) * (0.05 + 0.16 * spd_abs)
+			sn.rotation = base_r + Vector3(-0.22 * spd_abs + flutter - _bump_bob * 0.8, 0.0, -_steer_blend * 0.14)
 	if _model_instance != null:
-		_model_instance.position.y = lerpf(_model_instance.position.y, target_body_y, clampf(delta * 16.0, 0.0, 1.0))
+		_model_instance.position.y = lerpf(_model_instance.position.y, target_body_y - _bump_bob * 0.25, clampf(delta * 16.0, 0.0, 1.0))

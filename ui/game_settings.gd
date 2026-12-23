@@ -5,10 +5,12 @@ const SETTINGS_PATH: String = "user://racelore_settings.cfg"
 
 const DIFFICULTY_NAMES: Array[String] = ["Easy", "Normal", "Hard"]
 const CAMERA_PRESET_NAMES: Array[String] = ["Close", "Normal", "Far"]
+const PAINT_VARIANT_NAMES: Array[String] = ["Classic", "Turbo", "Midnight"]
 
 static var _loaded: bool = false
 static var quality_preset: String = "High"
 static var camera_preset: int = 1
+static var car_paint_variant: int = 0
 static var camera_shake: bool = true
 static var steering_sensitivity: float = 1.0
 static var control_layout: String = "stick"
@@ -66,6 +68,7 @@ static func load_from(path: String = SETTINGS_PATH) -> void:
 		last_driver_index = maxi(0, int(cfg.get_value("profile", "last_driver_index", 0)))
 		last_car_index = maxi(0, int(cfg.get_value("profile", "last_car_index", 0)))
 		last_track_index = maxi(0, int(cfg.get_value("profile", "last_track_index", 0)))
+		car_paint_variant = clampi(int(cfg.get_value("profile", "car_paint_variant", 0)), 0, 2)
 		ai_difficulty = clampi(int(cfg.get_value("race", "ai_difficulty", 1)), 0, 2)
 		var loaded_laps: int = int(cfg.get_value("race", "race_laps", 3))
 		race_laps = loaded_laps if loaded_laps in [1, 3, 5] else 3
@@ -126,6 +129,7 @@ static func save_to(path: String = SETTINGS_PATH) -> Error:
 	cfg.set_value("profile", "last_driver_index", last_driver_index)
 	cfg.set_value("profile", "last_car_index", last_car_index)
 	cfg.set_value("profile", "last_track_index", last_track_index)
+	cfg.set_value("profile", "car_paint_variant", car_paint_variant)
 	cfg.set_value("profile", "tutorial_seen", tutorial_seen)
 	cfg.set_value("race", "ai_difficulty", ai_difficulty)
 	cfg.set_value("race", "race_laps", race_laps)

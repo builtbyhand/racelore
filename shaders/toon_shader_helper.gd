@@ -135,3 +135,69 @@ static func apply_toon_shaders(root_node: Node, outline_material: ShaderMaterial
 					mesh_inst.set_surface_override_material(i, make_toon_material(base_mat as StandardMaterial3D, outline_material))
 	for child: Node in root_node.get_children():
 		apply_toon_shaders(child, outline_material)
+
+
+static func apply_car_paint_variant(root_node: Node, variant: int, stripe_enabled: bool = true) -> void:
+	if root_node == null:
+		return
+	var v: int = clampi(variant, 0, 2)
+	var stripe_col: Color = Color(0.98, 0.96, 0.88)
+	if v == 1:
+		stripe_col = Color(1.0, 0.84, 0.18)
+	elif v == 2:
+		stripe_col = Color(0.24, 0.92, 1.0)
+	_apply_car_paint_recursive(root_node, v, stripe_enabled, stripe_col)
+
+
+static func _apply_car_paint_recursive(node: Node, variant: int, stripe_enabled: bool, stripe_col: Color) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var lower_name: String = mi.name.to_lower()
+		var skip_paint: bool = lower_name.contains("wheel") or lower_name.contains("tire") or lower_name.contains("headlight") or lower_name.contains("tail") or lower_name.contains("exhaust") or lower_name.contains("seat") or lower_name.contains("steer")
+		if mi.mesh != null and not skip_paint:
+			for i: int in mi.mesh.get_surface_count():
+				var mat: Material = mi.get_active_material(i)
+				if mat is ShaderMaterial:
+					var sm: ShaderMaterial = mat as ShaderMaterial
+					if sm.shader != TOON_SHADER:
+						continue
+					var base_col: Color
+					if sm.has_meta("_base_albedo"):
+						base_col = sm.get_meta("_base_albedo") as Color
+					else:
+						base_col = sm.get_shader_parameter("albedo_color") as Color
+						sm.set_meta("_base_albedo", base_col)
+					var new_col: Color = base_col
+					if base_col.v > 0.22 and base_col.s > 0.15:
+						if variant == 1:
+							new_col = Color.from_hsv(wrapf(base_col.h - 0.08, 0.0, 1.0), clampf(base_col.s * 1.12, 0.0, 1.0), clampf(base_col.v * 1.04, 0.0, 1.0))
+						elif variant == 2:
+							new_col = Color.from_hsv(wrapf(base_col.h + 0.42, 0.0, 1.0), clampf(base_col.s * 1.05, 0.0, 1.0), clampf(base_col.v * 0.76, 0.18, 0.92))
+					sm.set_shader_parameter("albedo_color", new_col)
+					sm.set_shader_parameter("use_car_stripe", stripe_enabled and base_col.v > 0.20)
+					sm.set_shader_parameter("stripe_color", stripe_col)
+	for child: Node in node.get_children():
+		_apply_car_paint_recursive(child, variant, stripe_enabled, stripe_col)
+
+
+static func set_car_headlights_glow(root_node: Node, active: bool) -> void:
+	if root_node == null:
+		return
+	if root_node is MeshInstance3D:
+		var mi: MeshInstance3D = root_node as MeshInstance3D
+		var lower: String = mi.name.to_lower()
+		if lower.contains("headlight") or lower.contains("lamp"):
+			if mi.mesh != null:
+				for i: int in mi.mesh.get_surface_count():
+					var mat: Material = mi.get_active_material(i)
+					if mat is ShaderMaterial:
+						var sm: ShaderMaterial = mat as ShaderMaterial
+						sm.set_shader_parameter("emission_color", Color(1.0, 0.95, 0.76))
+						sm.set_shader_parameter("emission_strength", 4.5 if active else 0.75)
+					elif mat is StandardMaterial3D:
+						var std: StandardMaterial3D = mat as StandardMaterial3D
+						std.emission_enabled = true
+						std.emission = Color(1.0, 0.95, 0.76)
+						std.emission_energy_multiplier = 4.5 if active else 0.75
+	for child: Node in root_node.get_children():
+		set_car_headlights_glow(child, active)

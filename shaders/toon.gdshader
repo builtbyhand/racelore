@@ -28,6 +28,9 @@ uniform vec4 undercoat_color : source_color = vec4(0.42, 0.24, 0.14, 1.0);
 uniform float grime_amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 grime_color : source_color = vec4(0.38, 0.30, 0.20, 1.0);
 
+uniform bool use_car_stripe = false;
+uniform vec4 stripe_color : source_color = vec4(1.0, 0.92, 0.26, 1.0);
+
 uniform bool alpha_cutout = false;
 uniform float alpha_scissor : hint_range(0.0, 1.0) = 0.45;
 uniform float wind_sway : hint_range(0.0, 1.0) = 0.0;
@@ -80,6 +83,13 @@ void fragment() {
 		base_col = mix(base_col, undercoat_color.rgb, edge);
 		r_val = mix(r_val, 0.88, edge);
 		m_val = mix(m_val, 0.08, edge);
+	}
+
+	// Original racing stripe decals on car body panels
+	if (use_car_stripe && v_local_pos.y > 0.16 && NORMAL.y > 0.25) {
+		float ax = abs(v_local_pos.x);
+		float stripe_mask = step(0.07, ax) * step(ax, 0.17);
+		base_col = mix(base_col, stripe_color.rgb, stripe_mask * 0.92);
 	}
 
 	// Subtle dirt / snow grime on lower parts

@@ -348,6 +348,7 @@ func switch_car(index: int) -> void:
 		return
 	_current_car_index = index
 	_car.set_car_tuning(_car_tunings[index])
+	_car.set_paint_variant(GameSettings.car_paint_variant)
 
 
 func switch_driver(index: int) -> void:

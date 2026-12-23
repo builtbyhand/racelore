@@ -99,6 +99,7 @@ var _car_quirk_lbl: Label
 var _car_desc_lbl: Label
 var _car_stat_bars: Array[ProgressBar] = []
 var _car_btns: Array[Button] = []
+var _car_paint_btn: Button
 var _car_next_btn: Button
 
 var _track_start_btn: Button
@@ -509,6 +510,17 @@ func _build_car_screen() -> Control:
 		left_vbox.add_child(srow)
 		_car_stat_bars.append(bar)
 
+	_car_paint_btn = Button.new()
+	_car_paint_btn.text = "Paint: " + GameSettings.PAINT_VARIANT_NAMES[clampi(GameSettings.car_paint_variant, 0, 2)]
+	UiTheme.style_button(_car_paint_btn, Color(0.32, 0.44, 0.72), Vector2(180.0, 44.0), 18)
+	_wire_button_audio(_car_paint_btn)
+	_car_paint_btn.pressed.connect(func() -> void:
+		GameSettings.car_paint_variant = (GameSettings.car_paint_variant + 1) % 3
+		GameSettings.save_to()
+		_select_car(_selected_car)
+	)
+	left_vbox.add_child(_car_paint_btn)
+
 	var right_panel := PanelContainer.new()
 	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -807,6 +819,9 @@ func _select_car(idx: int) -> void:
 	_car_quirk_lbl.text = "Quirk: " + str(quirk[0])
 	_car_desc_lbl.text = str(quirk[1])
 	_car_preview.show_model(tuning.model_scene, true)
+	ToonShaderHelper.apply_car_paint_variant(_car_preview.get_model_instance(), GameSettings.car_paint_variant, true)
+	if _car_paint_btn != null:
+		_car_paint_btn.text = "Paint: " + GameSettings.PAINT_VARIANT_NAMES[clampi(GameSettings.car_paint_variant, 0, 2)]
 
 	if _car_stat_bars.size() == 4:
 		_car_stat_bars[0].value = clampf((tuning.max_speed - 25.0) / 11.0 * 100.0, 20.0, 100.0)

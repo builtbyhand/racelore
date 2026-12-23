@@ -71,6 +71,9 @@ var _hit_invuln_timer: float = 0.0
 var _low_gravity_timer: float = 0.0
 var _unstoppable: bool = false
 var _prev_forward_speed: float = 0.0
+var _paint_variant: int = 0
+var _dark_zone: bool = false
+var _wheel_blur_rings: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
@@ -166,8 +169,24 @@ func _load_model() -> void:
 	_body_pivot.add_child(_model_instance)
 	MeshLodHelper.apply_lods_to_tree(_model_instance)
 	ToonShaderHelper.apply_toon_shaders(_model_instance, _outline_material)
+	ToonShaderHelper.apply_car_paint_variant(_model_instance, _paint_variant, true)
+	ToonShaderHelper.set_car_headlights_glow(_model_instance, _dark_zone)
 	_bind_model_parts(_model_instance)
 	_ensure_driver()
+
+
+func set_paint_variant(variant: int) -> void:
+	_paint_variant = clampi(variant, 0, 2)
+	if _model_instance != null:
+		ToonShaderHelper.apply_car_paint_variant(_model_instance, _paint_variant, true)
+
+
+func set_dark_zone(active: bool) -> void:
+	if _dark_zone == active:
+		return
+	_dark_zone = active
+	if _model_instance != null:
+		ToonShaderHelper.set_car_headlights_glow(_model_instance, _dark_zone)
 
 
 func set_driver_profile(new_profile: DriverProfile) -> void:
@@ -221,6 +240,10 @@ func _clear_old_model() -> void:
 					node.get_parent().remove_child(node)
 				node.queue_free()
 		group.clear()
+	for ring: MeshInstance3D in _wheel_blur_rings:
+		if is_instance_valid(ring):
+			ring.queue_free()
+	_wheel_blur_rings.clear()
 	_steering_wheel = null
 	if _model_instance != null and is_instance_valid(_model_instance):
 		if _model_instance.get_parent() != null:
@@ -248,6 +271,27 @@ func _bind_model_parts(root_node: Node) -> void:
 			_fender_groups[i].append(part)
 		if not _fender_groups[i].is_empty():
 			_fender_base_y[i] = (_fender_groups[i][0] as Node3D).position.y
+		if DisplayServer.get_name() != "headless" and not _wheel_groups[i].is_empty():
+			var w_node: Node3D = _wheel_groups[i][0] as Node3D
+			var wr: float = tuning.front_wheel_radius if i < 2 else tuning.rear_wheel_radius
+			var ring := MeshInstance3D.new()
+			var torus := TorusMesh.new()
+			torus.inner_radius = wr * 0.72
+			torus.outer_radius = wr * 1.05
+			torus.rings = 14
+			torus.ring_segments = 6
+			ring.mesh = torus
+			ring.rotation.z = PI * 0.5
+			ring.position = w_node.position
+			ring.visible = false
+			var rmat := StandardMaterial3D.new()
+			rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			rmat.albedo_color = Color(0.88, 0.94, 1.0, 0.24)
+			rmat.no_depth_test = false
+			ring.material_override = rmat
+			_visual_root.add_child(ring)
+			_wheel_blur_rings.append(ring)
 
 
 func _collect_parts(
@@ -546,7 +590,9 @@ func _handle_landing(was_airborne: bool, delta: float) -> void:
 		return
 
 	if was_airborne and _air_time > 0.12:
-		_squash_amount = clampf(_air_time * 0.35, 0.06, tuning.squash_amount)
+		_squash_amount = clampf(_air_time * 0.45, 0.08, tuning.squash_amount * 1.25)
+		if _driver != null:
+			_driver.trigger_bump(clampf(_air_time * 1.2, 0.3, 1.0))
 		if tuning.landing_boost_duration > 0.0 and _air_time >= tuning.landing_boost_min_air_time:
 			_apply_boost(tuning.landing_boost_duration, tuning.landing_boost_speed_bonus)
 	_air_time = 0.0
@@ -841,12 +887,19 @@ func _update_visuals(delta: float) -> void:
 	if is_offroad():
 		wobble_amp *= 1.8
 	var wobble_t: float = float(Time.get_ticks_msec()) * 0.032
+	var show_wheel_blur: bool = absf(get_forward_speed()) > tuning.max_speed * 0.72
 	for i: int in 4:
 		var yaw: float = steer_visual if i < 2 else 0.0
 		var wobble: float = sin(wobble_t + float(i) * 1.7) * 0.022 * wobble_amp if _grounded_count >= 2 else 0.0
 		var spin: float = _front_spin_angle if i < 2 else _rear_spin_angle
 		for part: Node3D in _wheel_groups[i]:
 			part.rotation = Vector3(spin, yaw + wobble * 0.5, wobble)
+		if i < _wheel_blur_rings.size() and is_instance_valid(_wheel_blur_rings[i]):
+			var ring: MeshInstance3D = _wheel_blur_rings[i]
+			ring.visible = show_wheel_blur
+			if show_wheel_blur and not _wheel_groups[i].is_empty():
+				ring.position = (_wheel_groups[i][0] as Node3D).position
+				ring.rotation = Vector3(0.0, yaw, PI * 0.5)
 
 	if _steering_wheel != null:
 		var tilt: float = deg_to_rad(90.0 - tuning.steering_column_pitch_deg)

@@ -5,6 +5,7 @@ var _vp: SubViewport
 var _pedestal: Node3D
 var _cam: Camera3D
 var _outline_mat: ShaderMaterial
+var _current_model: Node3D
 
 
 func _ready() -> void:
@@ -51,9 +52,14 @@ func _process(delta: float) -> void:
 		_pedestal.rotate_y(delta * 0.85)
 
 
+func get_model_instance() -> Node3D:
+	return _current_model
+
+
 func show_model(scene: PackedScene, is_car: bool) -> void:
 	if _pedestal == null:
 		return
+	_current_model = null
 	for c: Node in _pedestal.get_children():
 		c.queue_free()
 	if scene == null:
@@ -61,6 +67,7 @@ func show_model(scene: PackedScene, is_car: bool) -> void:
 	var inst: Node3D = scene.instantiate() as Node3D
 	if inst == null:
 		return
+	_current_model = inst
 	_pedestal.add_child(inst)
 	ToonShaderHelper.apply_toon_shaders(inst, _outline_mat)
 	if is_car:

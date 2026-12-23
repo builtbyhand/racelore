@@ -95,6 +95,7 @@ func _spawn_racers(player_car: Car) -> void:
 			_track.add_child(c)
 		c.use_player_input = is_player
 		c.set_car_tuning(tuning)
+		c.set_paint_variant(GameSettings.car_paint_variant if i == 0 else (i % 3))
 		c.set_driver_profile(profile)
 		_cars.append(c)
 
