@@ -23,8 +23,10 @@ var _lap_label: Label
 var _time_label: Label
 var _speed_label: Label
 var _ability_label: Label
+var _ability_icon: TextureRect
 var _ability_bar: ProgressBar
 var _item_label: Label
+var _item_icon: TextureRect
 var _center_label: Label
 var _wrong_way_label: Label
 
@@ -178,9 +180,20 @@ func _build_ui() -> void:
 	tr_box.add_theme_constant_override("separation", 5)
 	_tr_panel.add_child(tr_box)
 
+	var ab_row := HBoxContainer.new()
+	ab_row.add_theme_constant_override("separation", 6)
+	tr_box.add_child(ab_row)
+
+	_ability_icon = TextureRect.new()
+	_ability_icon.custom_minimum_size = Vector2(22.0, 22.0)
+	_ability_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_ability_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_ability_icon.texture = PromptIcons.get_icon("ability")
+	ab_row.add_child(_ability_icon)
+
 	_ability_label = _make_label(17, Color(0.85, 0.95, 1.0))
-	_ability_label.text = "[Q] Ability: READY"
-	tr_box.add_child(_ability_label)
+	_ability_label.text = "Ability: READY"
+	ab_row.add_child(_ability_label)
 
 	_ability_bar = ProgressBar.new()
 	_ability_bar.min_value = 0.0
@@ -190,9 +203,20 @@ func _build_ui() -> void:
 	_ability_bar.custom_minimum_size = Vector2(205.0, 12.0)
 	tr_box.add_child(_ability_bar)
 
+	var it_row := HBoxContainer.new()
+	it_row.add_theme_constant_override("separation", 6)
+	tr_box.add_child(it_row)
+
+	_item_icon = TextureRect.new()
+	_item_icon.custom_minimum_size = Vector2(22.0, 22.0)
+	_item_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_item_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_item_icon.texture = PromptIcons.get_icon("item")
+	it_row.add_child(_item_icon)
+
 	_item_label = _make_label(17, Color(1.0, 0.90, 0.30))
-	_item_label.text = "[E] Item: None"
-	tr_box.add_child(_item_label)
+	_item_label.text = "Item: None"
+	it_row.add_child(_item_label)
 
 	_pause_btn = Button.new()
 	_pause_btn.focus_mode = Control.FOCUS_NONE
@@ -570,21 +594,27 @@ func update_race_hud(pos: int, total_racers: int, lap: int, total_laps: int, rac
 
 func update_ability_and_item(ability_name: String, cooldown_rem: float, cooldown_total: float, item_id: String) -> void:
 	var is_touch: bool = _touch_controls != null and _touch_controls.visible
-	var ab_prefix: String = "" if is_touch else PlatformInfo.get_prompt_hint("ability")
-	var it_prefix: String = "" if is_touch else PlatformInfo.get_prompt_hint("item")
+	if _ability_icon != null:
+		_ability_icon.visible = not is_touch
+		if not is_touch:
+			_ability_icon.texture = PromptIcons.get_icon("ability")
+	if _item_icon != null:
+		_item_icon.visible = not is_touch
+		if not is_touch:
+			_item_icon.texture = PromptIcons.get_icon("item")
 	if _ability_label != null:
 		if cooldown_rem <= 0.0:
-			_ability_label.text = "%s%s: READY" % [ab_prefix, ability_name]
+			_ability_label.text = "%s: READY" % ability_name
 			_ability_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.65))
 		else:
-			_ability_label.text = "%s%s: %.1fs" % [ab_prefix, ability_name, cooldown_rem]
+			_ability_label.text = "%s: %.1fs" % [ability_name, cooldown_rem]
 			_ability_label.add_theme_color_override("font_color", Color(0.85, 0.90, 0.96))
 	if _ability_bar != null:
 		var ratio: float = 1.0 if cooldown_total <= 0.0 else clampf(1.0 - cooldown_rem / cooldown_total, 0.0, 1.0)
 		_ability_bar.value = ratio
 	if _item_label != null:
 		var disp: String = ItemOddsTable.get_display_name(item_id)
-		_item_label.text = "%sItem: %s" % [it_prefix, disp]
+		_item_label.text = "Item: %s" % disp
 		_item_label.add_theme_color_override("font_color", ItemOddsTable.get_item_color(item_id))
 	if _touch_controls != null and is_touch:
 		_touch_controls.update_ability_item_visuals(ability_name, cooldown_rem, cooldown_total, item_id)

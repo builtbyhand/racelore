@@ -311,9 +311,37 @@ func _build_title_screen() -> Control:
 	quit_btn.pressed.connect(func() -> void: get_tree().quit())
 	vbox.add_child(quit_btn)
 
-	var hint := UiTheme.make_label("D-Pad / Arrows: Navigate   OK / Enter: Select   Back / Esc: Return", 17, Color(0.76, 0.86, 0.96))
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(hint)
+	var hint_row := HBoxContainer.new()
+	hint_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hint_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(hint_row)
+
+	var acc_ic := TextureRect.new()
+	acc_ic.custom_minimum_size = Vector2(22.0, 22.0)
+	acc_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	acc_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	acc_ic.texture = PromptIcons.get_icon("accept")
+	hint_row.add_child(acc_ic)
+
+	var hint := UiTheme.make_label("Select   ", 17, Color(0.76, 0.86, 0.96))
+	hint_row.add_child(hint)
+
+	var back_ic := TextureRect.new()
+	back_ic.custom_minimum_size = Vector2(22.0, 22.0)
+	back_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	back_ic.texture = PromptIcons.get_icon("back")
+	hint_row.add_child(back_ic)
+
+	var hint2 := UiTheme.make_label("Back", 17, Color(0.76, 0.86, 0.96))
+	hint_row.add_child(hint2)
+
+	var pi := PlatformInfo.get_or_create(self)
+	if pi != null:
+		pi.input_scheme_changed.connect(func(_s: String) -> void:
+			acc_ic.texture = PromptIcons.get_icon("accept")
+			back_ic.texture = PromptIcons.get_icon("back")
+		)
 
 	return root
 

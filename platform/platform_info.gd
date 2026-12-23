@@ -9,9 +9,14 @@ const SCHEME_KEYBOARD: String = "keyboard"
 const SCHEME_GAMEPAD: String = "gamepad"
 const SCHEME_REMOTE: String = "remote"
 
+const FAMILY_XBOX: String = "xbox"
+const FAMILY_PS: String = "playstation"
+const FAMILY_GENERIC: String = "generic"
+
 static var _instance: PlatformInfo = null
 static var _sim_platform: String = ""
 static var _sim_form_factor: String = ""
+static var _sim_joy_name: String = ""
 static var _sim_safe_area_override: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)
 static var _active_scheme: String = ""
 static var _last_window_size: Vector2i = Vector2i.ZERO
@@ -85,10 +90,31 @@ static func set_simulated_platform(plat: String, form: String = "") -> void:
 	_sim_form_factor = form
 
 
+static func set_simulated_joy_name(jname: String) -> void:
+	_sim_joy_name = jname
+
+
 static func clear_simulation() -> void:
 	_sim_platform = ""
 	_sim_form_factor = ""
+	_sim_joy_name = ""
 	_sim_safe_area_override = Vector4(-1.0, -1.0, -1.0, -1.0)
+
+
+static func get_controller_family(device_id: int = -1) -> String:
+	var jname: String = _sim_joy_name
+	if jname.is_empty():
+		var pads: Array[int] = Input.get_connected_joypads()
+		if device_id >= 0:
+			jname = Input.get_joy_name(device_id)
+		elif not pads.is_empty():
+			jname = Input.get_joy_name(pads[0])
+	var low: String = jname.to_lower()
+	if low.contains("xbox") or low.contains("xinput") or low.contains("microsoft") or low.contains("360") or low.contains("x-box"):
+		return FAMILY_XBOX
+	if low.contains("ps4") or low.contains("ps5") or low.contains("playstation") or low.contains("dualsense") or low.contains("dualshock") or low.contains("sony"):
+		return FAMILY_PS
+	return FAMILY_GENERIC
 
 
 static func set_safe_area_override(margins: Vector4) -> void:
