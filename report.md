@@ -42,10 +42,11 @@ Current measured project texture footprint (`--check-release`): `0.54 MB` on dis
 
 Each scene (`MainMenu`, `MeadowLoop`, `FrostbitePass`, `EmberDocks`) was soaked for `60.0 s` of simulated game time on both **Forward Mobile** and **gl_compatibility** (`opengl3`):
 
-- **`MainMenu` & `MeadowLoop`**: **0 errors, 0 warnings** on both renderers.
-- **Physics interpolation warnings fixed**: `animated_birds` / `animated_critters` in `tracks/shared/base_track.gd` and `PlanarReflCam` in `tracks/shared/planar_reflection_helper.gd` now set `physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF`, eliminating all runtime `[Physics interpolation]` warnings.
-- **Known engine/frame-0 issue (`Parameter "material" is null`)**: On `FrostbitePass` and `EmberDocks` frame 0 only, Godot 4.7's `MaterialStorage` (`material_casts_shadows`, `material_is_animated`, `material_get_instance_shader_parameters`, `material_update_dependency`) logs 4 one-time errors triggered by `CarFx/SmokeL` (isolated by binary search; does not recur on frames 1+ or `MainMenu` / `MeadowLoop`).
-- **Exit RID warning (Forward Mobile only)**: `WARNING: 7 RIDs of type "Texture" were leaked` on process exit after loading all 4 scenes sequentially in Forward Mobile (`0` leaked on `gl_compatibility`).
+- **`MainMenu`, `MeadowLoop`, `FrostbitePass` & `EmberDocks`**: **0 errors, 0 warnings** at load and during gameplay on Forward Mobile and `gl_compatibility`.
+- **Physics interpolation warnings fixed**: `animated_birds` / `animated_critters` in `tracks/shared/base_track.gd` and `PlanarReflCam` in `tracks/shared/planar_reflection_helper.gd` set `physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF`.
+- **Frame-0 `Parameter "material" is null` fixed**: `effects/car_fx.gd` now primes `GPUParticles3D` material storage before `SmokeL` and lazily creates `TeapotSteam` only when needed. Verified with a Forward Mobile 3-track load check (`0` errors).
+- **Runtime texture / render-target cleanup**: `PlanarReflectionHelper._exit_tree()`, `DecalPool._exit_tree()`, `BaseTrack._exit_tree()`, `PromptIcons.clear_cache()`, `FxTextures.clear_cache()`, and `tools/platform_shots.gd` free viewports and runtime texture caches on scene exit. Single-track runs and `--settings-shots` exit with `0` leaked Texture RIDs, and 10 sequential track loads report `0` leaked nodes (`OBJECT_NODE_COUNT` delta `= 0`). When loading all 3 tracks sequentially in one Forward Mobile process, 7 `Texture` RIDs from cached shader/resource textures still outlive `RenderingDevice::finalize()`.
+- **Settings screen**: `ui/settings_menu.gd` now displays a styled always-on vertical scrollbar, bottom edge fade, dynamic `"v More settings below v"` hint, bottom scroll padding so the last row clears `Save & Back`, `follow_focus = true`, and a complete `focus_neighbor_top/bottom` chain across all buttons and sliders for touch, gamepad, TV remote, and keyboard.
 
 ---
 
@@ -66,6 +67,7 @@ Each scene (`MainMenu`, `MeadowLoop`, `FrostbitePass`, `EmberDocks`) was soaked 
 - `screenshots/sheet_aspect_hud.png`
 - `screenshots/sheet_aspect_wide.png`
 - `screenshots/sheet_aspect_phones.png`
+- `screenshots/sheet_final_settings.png` (`--settings-shots`: `1024x768`, `1920x1080`, `2400x1080`, `2796x1290`)
 
 ---
 

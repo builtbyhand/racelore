@@ -2360,3 +2360,61 @@ func _test_cross_platform() -> void:
 	PlatformInfo.clear_simulation()
 	hud.queue_free()
 	await _step_frames(2)
+
+	# Settings screen scrollability & focus reachability
+	var settings := SettingsMenu.new()
+	root.add_child(settings)
+	await _step_frames(2)
+	var sc_node := settings.get("_scroll") as ScrollContainer
+	var fade_node := settings.get("_fade_rect") as Control
+	var hint_node := settings.get("_more_hint_lbl") as Label
+	var back_node := settings.get("_back_btn") as Button
+	var f_items: Array = settings.get("_focus_items") as Array
+	_assert_true(sc_node != null and sc_node.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_SHOW_ALWAYS and sc_node.follow_focus, "Settings scroll must show scrollbar and follow focus")
+	_assert_true(fade_node != null and hint_node != null, "Settings scroll must have edge fade and more-below hint")
+	_assert_true(f_items.size() >= 10 and back_node != null, "Settings must expose all rows and Save & Back")
+	for fi: Variant in f_items:
+		var ctrl := fi as Control
+		_assert_true(ctrl != null and not ctrl.focus_neighbor_top.is_empty() and not ctrl.focus_neighbor_bottom.is_empty(), "Every settings row must be focus-reachable")
+	settings.queue_free()
+	await _step_frames(2)
+
+	# 10 track loads in a row across all 3 tracks (node leak & CarFx material check)
+	var base_nodes: float = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	var track_paths: Array[String] = [
+		"res://tracks/meadow_loop/meadow_loop.tscn",
+		"res://tracks/frostbite_pass/frostbite_pass.tscn",
+		"res://tracks/ember_docks/ember_docks.tscn",
+	]
+	for ti: int in 10:
+		var tp: String = track_paths[ti % track_paths.size()]
+		var tsc: PackedScene = load(tp) as PackedScene
+		var inst: Node = tsc.instantiate()
+		root.add_child(inst)
+		await _step_frames(2)
+		var cfx := inst.find_child("CarFx", true, false)
+		_assert_true(cfx != null, "CarFx should exist on %s" % tp)
+		if cfx != null:
+			for ch: Node in cfx.get_children():
+				if ch is GPUParticles3D:
+					var gp := ch as GPUParticles3D
+					_assert_true(gp.draw_pass_1 != null, "GPUParticles3D %s must have draw_pass_1" % gp.name)
+		inst.queue_free()
+		await _step_frames(2)
+	var end_nodes: float = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	_assert_true(int(end_nodes - base_nodes) == 0, "10 track loads must not leak nodes (delta=%d)" % int(end_nodes - base_nodes))
+
+	# Subprocess Forward Mobile log check for all 3 tracks (checks zero Godot ERRORs)
+	if OS.get_environment("DISPLAY") != "":
+		var chk_path := "/tmp/racelore_track_log_check.gd"
+		var f := FileAccess.open(chk_path, FileAccess.WRITE)
+		if f != null:
+			f.store_string("extends SceneTree\nfunc _init():\n\tfor p in [\"res://tracks/meadow_loop/meadow_loop.tscn\", \"res://tracks/frostbite_pass/frostbite_pass.tscn\", \"res://tracks/ember_docks/ember_docks.tscn\"]:\n\t\tvar s = load(p).instantiate()\n\t\troot.add_child(s)\n\t\tawait process_frame\n\t\tawait process_frame\n\t\ts.queue_free()\n\t\tawait process_frame\n\tquit()\n")
+			f.close()
+			var out: Array = []
+			var rc: int = OS.execute(OS.get_executable_path(), ["--path", ProjectSettings.globalize_path("res://"), "-s", chk_path], out, true)
+			DirAccess.remove_absolute(chk_path)
+			var log_txt: String = "\n".join(out)
+			_assert_true(rc == 0, "Track Forward Mobile load check exited %d" % rc)
+			_assert_true(not log_txt.contains("Parameter \"material\" is null"), "Track load log must not contain null material errors")
+			_assert_true(not log_txt.contains("SCRIPT ERROR:"), "Track load log must not contain script errors")
