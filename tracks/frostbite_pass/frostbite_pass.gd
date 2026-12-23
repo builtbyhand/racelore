@@ -47,19 +47,20 @@ func _configure_alpine_sky() -> void:
 	var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env_node != null and env_node.environment != null:
 		var env := env_node.environment
-		env.ambient_light_color = Color(0.72, 0.84, 0.98)
-		env.ambient_light_energy = 0.78
+		env.ambient_light_color = Color(0.46, 0.62, 0.88)
+		env.ambient_light_energy = 0.44
+		env.tonemap_exposure = 0.74
 		env.fog_enabled = QualityManager.get_effect_detail() >= 1
 		env.set_meta("base_fog_enabled", true)
-		env.fog_light_color = Color(0.74, 0.86, 0.98)
-		env.fog_density = 0.00075
+		env.fog_light_color = Color(0.72, 0.84, 0.96)
+		env.fog_density = 0.00055
 		if env.sky == null:
 			env.sky = Sky.new()
 		env.sky.sky_material = ToonShaderHelper.create_sky_material(
-			Color(0.22, 0.46, 0.84), Color(0.72, 0.86, 0.98), Color(0.95, 0.98, 1.0),
-			Color(0.56, 0.70, 0.84), Vector3(0.35, 0.58, -0.60), 0.32, 0.0
+			Color(0.20, 0.44, 0.82), Color(0.70, 0.84, 0.97), Color(0.95, 0.98, 1.0),
+			Color(0.50, 0.64, 0.80), Vector3(0.35, 0.58, -0.60), 0.28, 0.0
 		)
-	TrackSceneryUtils.add_static_sky_probe(self, Vector3(0.0, 40.0, 0.0), Vector3(1400.0, 300.0, 1400.0), Color(0.72, 0.85, 0.98), 0.62)
+	TrackSceneryUtils.add_static_sky_probe(self, Vector3(0.0, 40.0, 0.0), Vector3(1400.0, 300.0, 1400.0), Color(0.54, 0.70, 0.92), 0.48)
 
 
 func _create_splat_material() -> ShaderMaterial:
@@ -69,10 +70,10 @@ func _create_splat_material() -> ShaderMaterial:
 	mat.set_shader_parameter("tex_1", preload("res://textures/snow.png"))
 	mat.set_shader_parameter("tex_2", preload("res://textures/ice.png"))
 	mat.set_shader_parameter("tex_3", preload("res://textures/volcanic.png"))
-	mat.set_shader_parameter("tint_0", Color(0.96, 0.98, 1.0))
-	mat.set_shader_parameter("tint_1", Color(0.76, 0.85, 0.96))
-	mat.set_shader_parameter("tint_2", Color(0.68, 0.88, 1.0))
-	mat.set_shader_parameter("tint_3", Color(0.66, 0.72, 0.82))
+	mat.set_shader_parameter("tint_0", Color(0.88, 0.93, 0.98))
+	mat.set_shader_parameter("tint_1", Color(0.64, 0.76, 0.90))
+	mat.set_shader_parameter("tint_2", Color(0.60, 0.82, 0.96))
+	mat.set_shader_parameter("tint_3", Color(0.58, 0.64, 0.74))
 	mat.set_shader_parameter("uv_scale", 0.055)
 	mat.set_shader_parameter("mapping_mode", QualityManager.get_effect_detail())
 	mat.set_shader_parameter("detail_strength", 0.22 if QualityManager.get_effect_detail() >= 2 else 0.0)

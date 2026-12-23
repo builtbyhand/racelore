@@ -94,14 +94,19 @@ func _gen_fir(name: String, seed_val: int) -> void:
 					var cf := float(c + 1) / float(card_n)
 					var pos := b_start.lerp(b_end, cf)
 					var ao := clampf(0.45 + 0.55 * cf, 0.4, 1.0)
-					var is_snow_top := (c == card_n - 1 or rng.randf() < 0.45)
-					var col := Color(0.78, 0.87, 0.95).lerp(Color(0.14, 0.34, 0.24), 0.25 if is_snow_top else 0.78) * ao
-					col.a = 1.0
-					var sz := lerpf(1.3, 0.85, frac) * rng.randf_range(0.85, 1.15)
-					_add_crossed_foliage_card(st_leaf, pos, sz, sz * 0.75, col, clampf(pos.y / trunk_h, 0.15, 1.0), rng)
-		# Crown tip
-		_add_leaf_cluster(st_leaf, rng, Vector3(0.0, trunk_h + 0.1, 0.0), 0.95, 4 if lod == 0 else 2, trunk_h,
-			Color(0.18, 0.38, 0.26), Color(0.84, 0.91, 0.98))
+					var needle_col := Color(0.07, 0.22, 0.13).lerp(Color(0.14, 0.34, 0.19), cf) * ao
+					needle_col.a = 1.0
+					var sz := lerpf(1.45, 0.90, frac) * rng.randf_range(0.88, 1.12)
+					_add_crossed_foliage_card(st_leaf, pos, sz, sz * 0.72, needle_col, clampf(pos.y / trunk_h, 0.15, 1.0), rng)
+					if c >= card_n - 2 or rng.randf() < 0.35:
+						var snow_col := Color(0.92, 0.96, 1.0) * clampf(0.75 + 0.25 * cf, 0.75, 1.0)
+						snow_col.a = 1.0
+						_add_crossed_foliage_card(st_leaf, pos + Vector3(0.0, sz * 0.22, 0.0), sz * 0.85, sz * 0.48, snow_col, clampf(pos.y / trunk_h, 0.15, 1.0), rng)
+		# Crown tip (dark needles + crisp snow cap)
+		_add_leaf_cluster(st_leaf, rng, Vector3(0.0, trunk_h - 0.1, 0.0), 0.95, 3 if lod == 0 else 2, trunk_h,
+			Color(0.08, 0.24, 0.14), Color(0.16, 0.36, 0.20))
+		_add_leaf_cluster(st_leaf, rng, Vector3(0.0, trunk_h + 0.35, 0.0), 0.72, 3 if lod == 0 else 2, trunk_h,
+			Color(0.86, 0.92, 0.98), Color(0.97, 0.99, 1.0))
 		var mesh := _finish_two_surface_mesh(st_bark, st_leaf)
 		ResourceSaver.save(mesh, "%s%s_lod%d.tres" % [OUT_DIR, name, lod])
 	var imp := _make_impostor_mesh(Color(0.24, 0.46, 0.36), Color(0.84, 0.90, 0.96), 11.0, 5.5, true)
