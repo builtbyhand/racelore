@@ -2,7 +2,7 @@ class_name MainMenu
 extends Control
 
 const PromptIcons := preload("res://ui/prompt_icons.gd")
-const PlatformShotsRunner := preload("res://tools/platform_shots.gd")
+static var _platform_shots_active: bool = false
 
 const DRIVER_PROFILE_PATHS: Array[String] = [
 	"res://drivers/nib/nib_profile.tres",
@@ -122,7 +122,7 @@ var _car_tunings: Array[CarTuning] = []
 
 func _ready() -> void:
 	var user_args := OS.get_cmdline_user_args()
-	if not UiShotsRunner.active and not PlatformShotsRunner.active:
+	if not UiShotsRunner.active and not _platform_shots_active:
 		for arg in user_args:
 			if arg == "--check-release":
 				call_deferred("_run_check_release")
@@ -174,6 +174,7 @@ func _launch_ui_shots() -> void:
 
 
 func _launch_platform_shots() -> void:
+	_platform_shots_active = true
 	var runner_script: Script = load("res://tools/platform_shots.gd") as Script
 	var runner: Node = runner_script.new()
 	get_tree().root.add_child(runner)

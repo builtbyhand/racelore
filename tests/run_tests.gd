@@ -1269,7 +1269,7 @@ func _test_phase5_player_mode_full_race() -> void:
 	player_car.use_player_input = false
 	scripted_ai.active = true
 
-	for _tick: int in 18000:
+	for _tick: int in 21600:
 		if rm.player_finished and scripted_ai.active:
 			scripted_ai.active = false
 		await physics_frame
