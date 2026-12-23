@@ -120,6 +120,9 @@ func _ready() -> void:
 	var user_args := OS.get_cmdline_user_args()
 	if not UiShotsRunner.active:
 		for arg in user_args:
+			if arg == "--check-release":
+				call_deferred("_run_check_release")
+				return
 			if arg == "--audio-report":
 				call_deferred("_run_audio_report")
 				return
@@ -143,6 +146,10 @@ func _ready() -> void:
 		var am := AudioManager.get_or_create(self)
 		if am != null:
 			am.start_music()
+
+
+func _run_check_release() -> void:
+	get_tree().change_scene_to_file("res://tools/check_release.gd")
 
 
 func _run_audio_report() -> void:
