@@ -117,6 +117,54 @@ func _run() -> void:
 		push_error("CHECK_RELEASE FAIL: scattered OS.get_name() outside platform_info.gd: %s" % str(os_hits))
 		failures += 1
 
+	# 9. Export dry validation & docs consistency
+	checks += 1
+	if ep.load("res://export_presets.cfg") == OK:
+		var preset_map: Dictionary = {}
+		for sec: String in ep.get_sections():
+			if sec.begins_with("preset.") and not sec.ends_with(".options") and ep.has_section_key(sec, "name"):
+				preset_map[str(ep.get_value(sec, "name"))] = sec
+		for req_name: String in ["Android", "Android AAB", "Windows Desktop", "Linux", "iOS"]:
+			if not preset_map.has(req_name):
+				push_error("CHECK_RELEASE FAIL: preset missing %s" % req_name)
+				failures += 1
+				continue
+			var opt_sec: String = str(preset_map[req_name]) + ".options"
+			if req_name in ["Android", "Android AAB"]:
+				if str(ep.get_value(opt_sec, "package/unique_name", "")) != "com.builtbyhand.racelore":
+					push_error("CHECK_RELEASE FAIL: wrong package name on %s" % req_name)
+					failures += 1
+				if not bool(ep.get_value(opt_sec, "architectures/arm64-v8a", false)):
+					push_error("CHECK_RELEASE FAIL: arm64-v8a disabled on %s" % req_name)
+					failures += 1
+			elif req_name == "iOS":
+				if str(ep.get_value(opt_sec, "application/bundle_identifier", "")) != "com.builtbyhand.racelore":
+					push_error("CHECK_RELEASE FAIL: wrong bundle id on iOS")
+					failures += 1
+				if not bool(ep.get_value(opt_sec, "architecture/arm64", false)):
+					push_error("CHECK_RELEASE FAIL: arm64 disabled on iOS")
+					failures += 1
+			else:
+				if str(ep.get_value(opt_sec, "binary_format/architecture", "")) != "x86_64":
+					push_error("CHECK_RELEASE FAIL: expected x86_64 on %s" % req_name)
+					failures += 1
+
+	checks += 1
+	var icon_path: String = str(ProjectSettings.get_setting("application/config/icon", ""))
+	if icon_path == "" or not FileAccess.file_exists(ProjectSettings.globalize_path(icon_path)):
+		push_error("CHECK_RELEASE FAIL: missing application icon %s" % icon_path)
+		failures += 1
+
+	checks += 1
+	var readme_txt: String = FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://README.md"))
+	for doc_file: String in ["res://CREDITS.md", "res://LICENSES.md", "res://tools/doctor.sh", "res://tools/build_android.sh", "res://tools/build_ios.sh", "res://tools/build_linux.sh", "res://tools/build_windows.sh", "res://tools/build_all.sh"]:
+		if not FileAccess.file_exists(ProjectSettings.globalize_path(doc_file)):
+			push_error("CHECK_RELEASE FAIL: missing %s" % doc_file)
+			failures += 1
+	if not readme_txt.contains("doctor.sh"):
+		push_error("CHECK_RELEASE FAIL: README.md does not mention tools/doctor.sh")
+		failures += 1
+
 	print("CHECK_RELEASE: %d checks run, %d failures, textures=%.2f MB" % [checks, failures, float(tex_bytes) / (1024.0 * 1024.0)])
 	quit(1 if failures > 0 else 0)
 

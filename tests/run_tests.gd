@@ -2313,16 +2313,50 @@ func _test_cross_platform() -> void:
 	_assert_true(PlatformInfo.get_prompt_hint("item") == "[OK] ", "Remote hint should be [OK]")
 	PlatformInfo.set_input_scheme(PlatformInfo.SCHEME_KEYBOARD)
 
-	# HUD bounds check with notch safe area
+	# Controller family detection with fake device names
+	PlatformInfo.set_simulated_joy_name("Xbox Wireless Controller")
+	_assert_true(PlatformInfo.get_controller_family() == PlatformInfo.FAMILY_XBOX, "Xbox controller name should map to xbox family")
+	PlatformInfo.set_simulated_joy_name("DualSense Wireless Controller")
+	_assert_true(PlatformInfo.get_controller_family() == PlatformInfo.FAMILY_PS, "DualSense controller name should map to playstation family")
+	PlatformInfo.set_simulated_joy_name("Generic USB Pad")
+	_assert_true(PlatformInfo.get_controller_family() == PlatformInfo.FAMILY_GENERIC, "Generic controller name should map to generic family")
+	PlatformInfo.set_simulated_joy_name("")
+
+	# Prompt icon selection per input scheme & controller family
+	var prompt_script: Script = load("res://ui/prompt_icons.gd") as Script
+	_assert_true(prompt_script != null, "ui/prompt_icons.gd should load")
+	var tex_xbox: Texture2D = prompt_script.call("get_icon", "accept", PlatformInfo.SCHEME_GAMEPAD, PlatformInfo.FAMILY_XBOX) as Texture2D
+	var tex_ps: Texture2D = prompt_script.call("get_icon", "accept", PlatformInfo.SCHEME_GAMEPAD, PlatformInfo.FAMILY_PS) as Texture2D
+	var tex_kb: Texture2D = prompt_script.call("get_icon", "ability", PlatformInfo.SCHEME_KEYBOARD, PlatformInfo.FAMILY_GENERIC) as Texture2D
+	var tex_rem: Texture2D = prompt_script.call("get_icon", "accept", PlatformInfo.SCHEME_REMOTE, PlatformInfo.FAMILY_GENERIC) as Texture2D
+	var tex_tch: Texture2D = prompt_script.call("get_icon", "ability", PlatformInfo.SCHEME_TOUCH, PlatformInfo.FAMILY_GENERIC) as Texture2D
+	for t: Texture2D in [tex_xbox, tex_ps, tex_kb, tex_rem, tex_tch]:
+		_assert_true(t != null and t.get_width() == 32 and t.get_height() == 32, "PromptIcons should generate 32x32 icon textures")
+	_assert_true(tex_xbox.get_image().get_data() != tex_ps.get_image().get_data(), "Xbox and PlayStation prompt icons must differ")
+
+	# UI layout bounds at all 10 PLATFORM_SHOT_SPECS sizes inside SubViewport
+	_assert_true(PlatformInfo.PLATFORM_SHOT_SPECS.size() == 10, "PLATFORM_SHOT_SPECS should define all 10 target sizes")
 	var hud := RaceHud.new()
 	root.add_child(hud)
 	await _step_frames(2)
-	PlatformInfo.set_safe_area_override(Vector4(48.0, 24.0, 48.0, 20.0))
-	hud.apply_safe_area()
-	var top_box: Control = hud.get("_top_box") as Control
-	var tr_panel: Control = hud.get("_tr_panel") as Control
-	_assert_true(top_box != null and top_box.position.x >= 48.0, "HUD top-left should respect safe area")
-	_assert_true(tr_panel != null and tr_panel.offset_right <= -48.0, "HUD top-right should respect safe area")
+	for spec: Dictionary in PlatformInfo.PLATFORM_SHOT_SPECS:
+		var w: int = int(spec["w"])
+		var h: int = int(spec["h"])
+		var safe_m: Vector4 = spec["safe"] as Vector4
+		var base_aspect: float = 1280.0 / 720.0
+		var cur_aspect: float = float(w) / float(maxi(1, h))
+		var lw: float = round(720.0 * cur_aspect) if cur_aspect >= base_aspect else 1280.0
+		var lh: float = 720.0 if cur_aspect >= base_aspect else round(1280.0 / cur_aspect)
+		var sx: float = lw / float(w)
+		var sy: float = lh / float(h)
+		var ls: Vector4 = Vector4(safe_m.x * sx, safe_m.y * sy, safe_m.z * sx, safe_m.w * sy)
+		PlatformInfo.set_safe_area_override(ls)
+		PlatformInfo.set_input_scheme(PlatformInfo.SCHEME_TOUCH)
+		hud.apply_safe_area()
+		var top_box: Control = hud.get("_top_box") as Control
+		var tr_panel: Control = hud.get("_tr_panel") as Control
+		_assert_true(top_box != null and top_box.position.x >= ls.x - 0.5, "HUD top-left inside safe area at %dx%d" % [w, h])
+		_assert_true(tr_panel != null and tr_panel.offset_right <= -ls.z + 0.5, "HUD top-right inside safe area at %dx%d" % [w, h])
 	PlatformInfo.clear_simulation()
 	hud.queue_free()
 	await _step_frames(2)
