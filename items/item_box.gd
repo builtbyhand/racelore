@@ -18,27 +18,37 @@ func _ready() -> void:
 	add_child(cs)
 
 	_mesh = MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.15, 1.15, 1.15)
-	_mesh.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.20, 0.88, 1.0, 0.58)
-	mat.emission_enabled = true
-	mat.emission = Color(0.20, 0.82, 1.0)
-	mat.emission_energy_multiplier = 1.4
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var sm := SphereMesh.new()
+	sm.radius = 0.78
+	sm.height = 1.56
+	sm.radial_segments = 18
+	sm.rings = 10
+	_mesh.mesh = sm
+	var bubble_shader := Shader.new()
+	bubble_shader.code = """shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, unshaded;
+void fragment() {
+	float fres = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.1);
+	vec3 irid = 0.52 + 0.48 * cos(TIME * 2.4 + fres * 5.2 + vec3(0.0, 2.094, 4.188));
+	ALBEDO = mix(vec3(0.28, 0.88, 1.0), irid, 0.75);
+	EMISSION = irid * (0.65 + fres * 1.6);
+	ALPHA = clamp(0.18 + fres * 0.74, 0.0, 0.92);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = bubble_shader
 	_mesh.material_override = mat
 	add_child(_mesh)
 
 	_inner_mesh = MeshInstance3D.new()
 	var im := BoxMesh.new()
-	im.size = Vector3(0.58, 0.58, 0.58)
+	im.size = Vector3(0.46, 0.46, 0.46)
 	_inner_mesh.mesh = im
 	var imat := StandardMaterial3D.new()
-	imat.albedo_color = Color(1.0, 0.90, 0.22, 0.35)
+	imat.albedo_color = Color(1.0, 0.90, 0.22, 0.45)
 	imat.emission_enabled = true
 	imat.emission = Color(1.0, 0.85, 0.15)
-	imat.emission_energy_multiplier = 1.2
+	imat.emission_energy_multiplier = 1.5
 	imat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_inner_mesh.material_override = imat
 	add_child(_inner_mesh)
@@ -100,11 +110,13 @@ func _on_body_entered(body: Node3D) -> void:
 		var pool: EffectPool = EffectPool.get_or_create(car)
 		if pool != null:
 			pool.play_effekseer(EffectPool.FX_PICKUP, global_position, 0.65)
+			pool.play_star_burst(global_position)
 			pool.play_sparkle_burst(global_position, Color(1.0, 0.92, 0.3))
 		AbilitySfx.play_tone(car, "item_pickup", 540.0, 920.0, 0.18)
 		if car.use_player_input:
 			var am := AudioManager.get_or_create(car)
 			if am != null:
 				am.play_pickup()
+				am.play_star_burst()
 	_respawn_timer = respawn_time
 	_set_active(false)

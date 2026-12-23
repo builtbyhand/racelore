@@ -983,3 +983,18 @@ func _on_body_entered(body: Node) -> void:
 			if lost > 0.2:
 				var restore: float = lost * (1.0 - tuning.contact_speed_loss_multiplier)
 				linear_velocity += (-global_basis.z) * restore
+	elif _prev_forward_speed - get_forward_speed() > 4.5:
+		var pool: EffectPool = EffectPool.get_or_create(self)
+		if pool != null:
+			var hit_pos: Vector3 = global_position + (-global_basis.z) * 0.9 + Vector3.UP * 0.42
+			pool.play_debris_burst(hit_pos, Color(1.0, 0.72, 0.26))
+			pool.play_sparkle_burst(hit_pos, Color(1.0, 0.88, 0.42))
+		if _driver != null:
+			_driver.trigger_bump(0.85)
+		if use_player_input:
+			var vp: Viewport = get_viewport()
+			if vp != null and vp.get_camera_3d() != null and vp.get_camera_3d().has_method("add_trauma"):
+				vp.get_camera_3d().call("add_trauma", 0.36)
+			var am: AudioManager = AudioManager.get_or_create(self)
+			if am != null:
+				am.play_impact()

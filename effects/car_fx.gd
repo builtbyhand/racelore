@@ -42,6 +42,7 @@ var _heat_distort: MeshInstance3D
 var _offroad_fx: GPUParticles3D
 var _offroad_mat: StandardMaterial3D
 var _teapot_steam: GPUParticles3D
+var _slipstream_fx: GPUParticles3D
 
 var _was_airborne: bool = false
 var _air_time: float = 0.0
@@ -53,6 +54,8 @@ var _decal_timer: float = 0.0
 var _grime_level: float = 0.0
 var _trail_timer: float = 0.0
 var _flicker_time: float = 0.0
+var _boost_sparkle_timer: float = 0.0
+var _water_splash_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -306,6 +309,24 @@ func _build_particles() -> void:
 	steam_proc.color_ramp = fade_grad
 	_teapot_steam = _add_gpu_fx("TeapotSteam", 6, 0.55, steam_mesh, steam_proc, Vector3(0.0, 1.05, -0.75))
 
+	# 7. Slipstream wind lines when drafting behind a rival
+	var slip_mat := StandardMaterial3D.new()
+	slip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	slip_mat.albedo_texture = SPARK_TEX
+	slip_mat.albedo_color = Color(0.86, 0.96, 1.0, 0.42)
+	slip_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	slip_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	slip_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	slip_mat.billboard_keep_scale = true
+	var slip_mesh := QuadMesh.new()
+	slip_mesh.size = Vector2(0.85, 0.08)
+	slip_mesh.material = slip_mat
+	var slip_proc := _make_proc(Vector3(0.0, 0.0, 1.0), 10.0, 12.0, 18.0, 0.0, 0.7, 1.2)
+	slip_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	slip_proc.emission_box_extents = Vector3(1.1, 0.45, 0.6)
+	slip_proc.color_ramp = _make_fade_grad(0.45)
+	_slipstream_fx = _add_gpu_fx("SlipstreamLines", 6, 0.28, slip_mesh, slip_proc, Vector3(0.0, 0.65, -1.2))
+
 
 func _physics_process(delta: float) -> void:
 	if car == null:
@@ -387,6 +408,9 @@ func _physics_process(delta: float) -> void:
 		_spark_flash_mat.emission = flash_col
 		_spark_flash.restart()
 		_spark_flash.emitting = true
+		var sp_pool: EffectPool = EffectPool.get_or_create(car)
+		if sp_pool != null:
+			sp_pool.play_sparkle_burst(car.global_position + car.global_basis.z * 0.9 + Vector3.UP * 0.35, flash_col)
 	_prev_drift_level = drift_lvl
 
 	var show_sparks: bool = not distant_skip and grounded >= 2 and drift_lvl > 0
@@ -451,24 +475,58 @@ func _physics_process(delta: float) -> void:
 				var trail_col := Color(1.0, 0.56, 0.16, 0.58)
 				pool.add_trail_ribbon_point(rid_base + 10, rear_c - car.global_basis.x * 0.68, car.global_basis.x, 0.24, trail_col)
 				pool.add_trail_ribbon_point(rid_base + 11, rear_c + car.global_basis.x * 0.68, car.global_basis.x, 0.24, trail_col)
+		if q_detail >= 1:
+			_boost_sparkle_timer += delta
+			if _boost_sparkle_timer >= 0.12:
+				_boost_sparkle_timer = 0.0
+				var bpool: EffectPool = EffectPool.get_or_create(car)
+				if bpool != null:
+					bpool.play_sparkle_burst(car.global_position + car.global_basis.z * 1.25 + Vector3.UP * 0.36, Color(1.0, 0.86, 0.36))
 	else:
 		_trail_timer = 0.0
+		_boost_sparkle_timer = 0.0
 		var pool: EffectPool = EffectPool.get_or_create(car)
 		if pool != null:
 			pool.break_trail_ribbon(rid_base + 10)
 			pool.break_trail_ribbon(rid_base + 11)
 
-	var offroad: bool = not distant_skip and grounded >= 2 and car.is_offroad() and absf(fwd_speed) > 4.0
+	var surf_dust: int = car.get_surface_type()
+	var theme_name: String = _get_track_theme()
+	var offroad: bool = not distant_skip and grounded >= 2 and (car.is_offroad() or surf_dust == Car.SurfaceType.ICE) and absf(fwd_speed) > 4.0
 	_offroad_fx.emitting = offroad
 	_offroad_fx.amount_ratio = lod_ratio
 	if offroad:
-		match car.get_surface_type():
-			Car.SurfaceType.DIRT:
-				_offroad_mat.albedo_color = Color(0.62, 0.44, 0.24, 0.92)
-			Car.SurfaceType.SAND:
-				_offroad_mat.albedo_color = Color(0.88, 0.78, 0.48, 0.92)
-			_:
-				_offroad_mat.albedo_color = Color(0.28, 0.78, 0.22, 0.92)
+		if theme_name == "frostbite" or surf_dust == Car.SurfaceType.ICE:
+			_offroad_mat.albedo_color = Color(0.94, 0.98, 1.0, 0.92)
+		elif theme_name == "ember":
+			_offroad_mat.albedo_color = Color(0.44, 0.41, 0.46, 0.92)
+		else:
+			match surf_dust:
+				Car.SurfaceType.DIRT:
+					_offroad_mat.albedo_color = Color(0.72, 0.52, 0.28, 0.92)
+				Car.SurfaceType.SAND:
+					_offroad_mat.albedo_color = Color(0.90, 0.80, 0.50, 0.92)
+				_:
+					_offroad_mat.albedo_color = Color(0.32, 0.78, 0.24, 0.92)
+
+	# Water spray when driving through shallow water
+	if not distant_skip and grounded >= 1 and car.global_position.y < -0.18 and absf(fwd_speed) > 4.0:
+		_water_splash_timer += delta
+		if _water_splash_timer >= 0.14:
+			_water_splash_timer = 0.0
+			var wpool: EffectPool = EffectPool.get_or_create(car)
+			if wpool != null:
+				wpool.play_water_splash(car.global_position + Vector3.UP * 0.12)
+			if car.use_player_input:
+				var am: AudioManager = AudioManager.get_or_create(car)
+				if am != null:
+					am.play_water_splash()
+	else:
+		_water_splash_timer = 0.0
+
+	if _slipstream_fx != null:
+		_slipstream_fx.emitting = not distant_skip and _is_drafting(fwd_speed)
+		_slipstream_fx.amount_ratio = lod_ratio
 
 	_teapot_steam.emitting = not distant_skip and (car.get_steam_charge_ratio() > 0.25 or (car.tuning != null and car.tuning.car_id == "teapot" and boosting))
 
@@ -534,6 +592,32 @@ func reset_fx() -> void:
 		_flame_core.visible = false
 	if _heat_distort != null:
 		_heat_distort.visible = false
+
+
+func _get_track_theme() -> String:
+	var tree := car.get_tree() if car != null else null
+	if tree != null and tree.current_scene != null:
+		var sname: String = tree.current_scene.name.to_lower()
+		if sname.contains("frost"):
+			return "frostbite"
+		if sname.contains("ember"):
+			return "ember"
+	return "meadow"
+
+
+func _is_drafting(fwd_speed: float) -> bool:
+	if fwd_speed < 12.0 or car == null or car.get_parent() == null:
+		return false
+	var fwd: Vector3 = -car.global_basis.z
+	for sib: Node in car.get_parent().get_children():
+		if sib is Car and sib != car:
+			var to_rival: Vector3 = (sib as Car).global_position - car.global_position
+			var dist_sq: float = to_rival.length_squared()
+			if dist_sq > 2.25 and dist_sq < 324.0:
+				var dir: Vector3 = to_rival / sqrt(dist_sq)
+				if fwd.dot(dir) > 0.88:
+					return true
+	return false
 
 
 func _get_drift_color(level: int) -> Color:

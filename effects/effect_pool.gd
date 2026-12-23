@@ -42,6 +42,10 @@ var _debris_cursor: int = 0
 var _sparkle_pool: Array[GPUParticles3D] = []
 var _sparkle_mats: Array[StandardMaterial3D] = []
 var _sparkle_cursor: int = 0
+var _star_pool: Array[GPUParticles3D] = []
+var _star_cursor: int = 0
+var _water_pool: Array[GPUParticles3D] = []
+var _water_cursor: int = 0
 
 var _shockwaves: Array[MeshInstance3D] = []
 var _shockwave_mats: Array[StandardMaterial3D] = []
@@ -102,6 +106,8 @@ func _ready() -> void:
 	_init_dust_pool()
 	_init_debris_pool()
 	_init_sparkle_pool()
+	_init_star_pool()
+	_init_water_pool()
 	_init_shockwave_pool()
 	_init_afterimage_pool()
 	prewarm_effects([
@@ -237,6 +243,14 @@ func clear_all() -> void:
 		if is_instance_valid(p):
 			p.emitting = false
 			p.visible = false
+	for p: GPUParticles3D in _star_pool:
+		if is_instance_valid(p):
+			p.emitting = false
+			p.visible = false
+	for p: GPUParticles3D in _water_pool:
+		if is_instance_valid(p):
+			p.emitting = false
+			p.visible = false
 	for i: int in _shockwaves.size():
 		_shockwave_timers[i] = 0.0
 		_shockwaves[i].visible = false
@@ -266,6 +280,33 @@ func play_landing_dust(world_pos: Vector3, impact_scale: float = 1.0) -> void:
 	p.amount_ratio = clampf(QualityManager.get_particle_scale() * clampf(imp * 0.85, 0.4, 1.0), 0.35, 1.0)
 	p.global_position = world_pos
 	last_landing_dust_pos = world_pos
+	p.visible = true
+	p.restart()
+	p.emitting = true
+	play_shockwave(world_pos + Vector3.UP * 0.04, Vector3.FORWARD, Color(0.88, 0.82, 0.68))
+	pool_reuses += 1
+
+
+func play_star_burst(world_pos: Vector3) -> void:
+	if _star_pool.is_empty():
+		return
+	var p: GPUParticles3D = _star_pool[_star_cursor]
+	_star_cursor = (_star_cursor + 1) % _star_pool.size()
+	p.amount_ratio = clampf(QualityManager.get_particle_scale(), 0.35, 1.0)
+	p.global_position = world_pos
+	p.visible = true
+	p.restart()
+	p.emitting = true
+	pool_reuses += 1
+
+
+func play_water_splash(world_pos: Vector3) -> void:
+	if _water_pool.is_empty():
+		return
+	var p: GPUParticles3D = _water_pool[_water_cursor]
+	_water_cursor = (_water_cursor + 1) % _water_pool.size()
+	p.amount_ratio = clampf(QualityManager.get_particle_scale(), 0.3, 1.0)
+	p.global_position = world_pos
 	p.visible = true
 	p.restart()
 	p.emitting = true
@@ -568,6 +609,87 @@ func _init_sparkle_pool() -> void:
 		add_child(gp)
 		_sparkle_pool.append(gp)
 		_sparkle_mats.append(mat)
+		pool_allocations += 1
+
+
+func _init_star_pool() -> void:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y: int in 32:
+		for x: int in 32:
+			var dx: float = absf((float(x) - 15.5) / 15.5)
+			var dy: float = absf((float(y) - 15.5) / 15.5)
+			var star_val: float = pow(dx, 0.45) + pow(dy, 0.45)
+			var a: float = clampf((1.0 - star_val) * 2.2, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 0.92, 0.25, a))
+	var star_tex := ImageTexture.create_from_image(img)
+	var proc := ParticleProcessMaterial.new()
+	proc.direction = Vector3(0.0, 1.0, 0.0)
+	proc.spread = 95.0
+	proc.initial_velocity_min = 4.5
+	proc.initial_velocity_max = 10.5
+	proc.gravity = Vector3(0.0, -7.0, 0.0)
+	proc.angular_velocity_min = -240.0
+	proc.angular_velocity_max = 240.0
+	for i: int in 4:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_texture = star_tex
+		mat.albedo_color = Color(1.0, 0.90, 0.22)
+		mat.emission_enabled = true
+		mat.emission = Color(1.0, 0.85, 0.16)
+		mat.emission_energy_multiplier = 2.6
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.billboard_keep_scale = true
+		var mesh := QuadMesh.new()
+		mesh.size = Vector2(0.58, 0.58)
+		mesh.material = mat
+		var gp := GPUParticles3D.new()
+		gp.name = "StarBurst_%d" % i
+		gp.amount = 14
+		gp.lifetime = 0.62
+		gp.one_shot = true
+		gp.explosiveness = 0.95
+		gp.emitting = false
+		gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gp.draw_pass_1 = mesh
+		gp.process_material = proc
+		add_child(gp)
+		_star_pool.append(gp)
+		pool_allocations += 1
+
+
+func _init_water_pool() -> void:
+	var proc := ParticleProcessMaterial.new()
+	proc.direction = Vector3(0.0, 1.0, 0.4)
+	proc.spread = 48.0
+	proc.initial_velocity_min = 3.5
+	proc.initial_velocity_max = 7.5
+	proc.gravity = Vector3(0.0, -13.0, 0.0)
+	for i: int in 3:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_texture = SMOKE_TEX
+		mat.albedo_color = Color(0.76, 0.94, 1.0, 0.82)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.billboard_keep_scale = true
+		var mesh := QuadMesh.new()
+		mesh.size = Vector2(0.45, 0.45)
+		mesh.material = mat
+		var gp := GPUParticles3D.new()
+		gp.name = "WaterSplash_%d" % i
+		gp.amount = 12
+		gp.lifetime = 0.42
+		gp.one_shot = true
+		gp.explosiveness = 0.85
+		gp.emitting = false
+		gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gp.draw_pass_1 = mesh
+		gp.process_material = proc
+		add_child(gp)
+		_water_pool.append(gp)
 		pool_allocations += 1
 
 
