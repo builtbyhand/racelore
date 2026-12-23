@@ -1,3 +1,48 @@
+# Phase 10 Report (Polish & Release Readiness)
+
+1. Scope and status:
+   - Completed Phase 10 polish, car/driver balance, AI difficulty (`Easy`/`Normal`/`Hard`), race options (`1/3/5` laps, `Time Trial` mode), best lap/race persistence, skippable first-run tutorial, Android lifecycle/orientation/battery-saver/auto-quality, export presets (`com.builtbyhand.racelore`, `arm64-v8a` APK + AAB, Windows `x86_64`), build scripts (`tools/build_android.sh`, `tools/build_windows.sh`), `--check-release` verification, `README.md`, `CREDITS.md`, `LICENSES.md`, and removal of unused `addons/terrain_3d`.
+   - Generated the 4 `1920x1080` `2x2` contact sheets in `screenshots/`: `sheet_final_tracks.png`, `sheet_final_ui.png`, `sheet_final_touch.png`, `sheet_final_details.png`.
+
+2. Balance table (1-lap AI pace via `tools/balance_cars.gd`, Normal difficulty):
+
+| Car | Meadow Loop | Frostbite Pass | Ember Docks |
+| :--- | :--- | :--- | :--- |
+| Buggy | `77.13s` | `75.78s` | `72.58s` |
+| Teapot | `79.52s` | `74.23s` | `71.85s` |
+| Sardine | `71.92s` | `66.67s` | `66.83s` |
+| Loaf | `76.72s` | `79.52s` | `82.48s` |
+| Comet | `78.52s` | `70.53s` | `73.42s` |
+| Beetle | `90.68s` | `75.23s` | `65.57s` |
+
+3. Measured FPS & budgets per track and preset (`tools/profile_tracks.gd` on Intel UHD TGL GT2, Forward Mobile):
+   - **Meadow Loop**: Low `240 FPS` (`463` draws, `164,496` tris) | Medium `191 FPS` (`822` draws, `272,422` tris) | High `160 FPS` (`834` draws, `333,304` tris) | Ultra `71 FPS` (`858` draws, `793,526` tris)
+   - **Frostbite Pass**: Low `252 FPS` (`424` draws, `80,908` tris) | Medium `181 FPS` (`927` draws, `194,582` tris) | High `168 FPS` (`663` draws, `224,304` tris) | Ultra `66 FPS` (`365` draws, `576,628` tris)
+   - **Ember Docks**: Low `262 FPS` (`335` draws, `64,748` tris) | Medium `221 FPS` (`418` draws, `93,830` tris) | High `201 FPS` (`266` draws, `93,872` tris) | Ultra `101 FPS` (`115` draws, `93,594` tris)
+
+4. Release check, test suite, repo size & files > 5 MB:
+   - `godot --headless --path . --script tools/check_release.gd`: `CHECK_RELEASE: 11 checks run, 0 failures, textures=0.54 MB`
+   - `godot --headless --path . --script tests/run_tests.gd`:
+     - `MEADOW LOOP BUGGY LAP TIME: 70.17 s (CP 8/8)`
+     - `Frostbite Pass FULL LAP: completed=true time=70.28s cp=8/8`
+     - `Ember Docks FULL LAP: completed=true time=61.75s cp=8/8`
+     - `PHASE10 AI DIFFICULTY 15s AVG PROGRESS: easy=353.8m hard=397.4m`
+     - `PHASE10 10-RACE NODE CHECK: base=3 end=3 delta=0`
+     - `AI_RACE 1..8: 206.37s .. 236.18s`
+     - `SUMMARY: 793 tests run, 0 failures`
+   - Repo working tree size (excluding `.git/` and `.godot/`): `~268 MB` (after removing `addons/terrain_3d`).
+   - Files > 5 MB:
+     - `tracks/frostbite_pass/baked_terrain.scn` (`9.9 MB`)
+     - `tracks/ember_docks/baked_terrain.scn` (`7.2 MB`)
+     - `tracks/meadow_loop/baked_terrain.scn` (`7.2 MB`)
+     - `addons/effekseer/bin/ios/*.a` (`6.3–76.8 MB`, iOS static libraries from EffekseerForGodot4 plugin, not included in Android/Windows builds)
+     - `screenshots/review_phase8.zip` (`10.2 MB`, git-ignored)
+
+5. Export status & Android device caveats:
+   - Android APK/AAB and Windows `.exe` exports could not complete on this machine because Godot `4.7.2.stable` export templates are not installed at `~/.local/share/godot/export_templates/4.7.2.stable/` and `export/android/java_sdk_path` / Android SDK paths are not configured in Godot Editor Settings (`tools/build_android.sh` and `tools/build_windows.sh` are ready once installed).
+   - Real Android phone/tablet/TV hardware touch, tilt, thermal throttling, and lifecycle transitions could not be verified on this Linux host (no connected ADB device).
+   - A 4-line `Parameter "material" is null.` Mobile renderer error still appears once at Frostbite/Ember startup on desktop Vulkan when loading `BakedTerrain` (`terrain_splat.gdshader`).
+
 # Visual Review 3 & Techniques Report
 
 1. Scope and status:

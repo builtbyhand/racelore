@@ -2011,14 +2011,15 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 	car._last_safe_transform = car.global_transform
 	car.linear_velocity = Vector3.ZERO
 	car.angular_velocity = Vector3.ZERO
+	car.set_controls(0.0, 0.0, 0.0, false)
 	car.reset_physics_interpolation()
 	await _step_frames(3)
 	var main_time: float = 0.0
 	var main_done: bool = false
 	var m_i: int = (m_start_idx + 4) % n
-	for f: int in 2400:
+	for f: int in 3600:
 		var p: Vector3 = car.global_position
-		while p.distance_to(road_samples[m_i].origin) < 18.0:
+		while p.distance_to(road_samples[m_i].origin) < (24.0 if is_frostbite else 18.0):
 			m_i = (m_i + 1) % n
 		var tgt: Vector3 = road_samples[(m_i + 8) % n].origin
 		var to_t: Vector3 = tgt - p
@@ -2026,7 +2027,8 @@ func _test_single_new_track(scene_path: String, label: String, is_frostbite: boo
 		var fwd: Vector3 = -car.global_basis.z
 		fwd.y = 0.0
 		var steer: float = clampf(fwd.normalized().signed_angle_to(to_t.normalized(), Vector3.UP) * 2.4, -1.0, 1.0)
-		car.set_controls(1.0, 0.0, steer, false)
+		var m_thr: float = 0.85 if (is_frostbite and (car.is_on_ice() or absf(steer) > 0.60)) else 1.0
+		car.set_controls(m_thr, 0.0, steer, false)
 		await physics_frame
 		if car.global_position.distance_to(sc_end) < 22.0 and f > 120:
 			main_time = float(f) / 60.0

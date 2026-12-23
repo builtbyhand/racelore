@@ -109,7 +109,7 @@ func _run_all() -> void:
 				{"name": "Otto", "vehicle": "Buggy / Brom", "finished": false, "finish_time": 0.0},
 				{"name": "Kip", "vehicle": "Comet / Pip", "finished": false, "finish_time": 0.0},
 			]
-			hud.show_results(sample_standings)
+			hud.show_results(sample_standings, "01:12.40", "03:12.41")
 		await _wait_frames(4)
 		_save_shot("screenshots/ui_results_%s.png" % rname)
 
