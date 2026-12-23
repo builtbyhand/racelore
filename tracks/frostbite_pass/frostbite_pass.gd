@@ -49,7 +49,10 @@ func _configure_alpine_sky() -> void:
 		var env := env_node.environment
 		env.ambient_light_color = Color(0.46, 0.62, 0.88)
 		env.ambient_light_energy = 0.44
-		env.tonemap_exposure = 0.74
+		env.tonemap_exposure = 0.76
+		env.adjustment_enabled = true
+		env.adjustment_saturation = 1.14
+		env.adjustment_contrast = 1.10
 		env.fog_enabled = QualityManager.get_effect_detail() >= 1
 		env.set_meta("base_fog_enabled", true)
 		env.fog_light_color = Color(0.72, 0.84, 0.96)
@@ -339,6 +342,14 @@ func _build_rock_tunnel_lodge_and_jump() -> void:
 			seg.add_child(lmi)
 
 	var exit_xf: Transform3D = road_samples[t_end % n]
+	var mid_xf: Transform3D = road_samples[((t_start + t_end) / 2) % n]
+	register_dark_zone(mid_xf.origin, 34.0)
+	var hare_homes: Array[Vector3] = [
+		Vector3(-258.0, 0.4, 118.0), Vector3(-242.0, 0.4, 72.0),
+		Vector3(-140.0, 0.4, 180.0), Vector3(45.0, 0.4, 160.0),
+		Vector3(110.0, 0.4, -120.0), Vector3(-90.0, 0.4, -150.0),
+	]
+	TrackSceneryUtils.spawn_ambient_critters(self, "FrostbiteHares", hare_homes, Color(0.95, 0.97, 1.0), "hop")
 	var exit_light := OmniLight3D.new()
 	exit_light.light_color = Color(0.75, 0.90, 1.0)
 	exit_light.light_energy = 4.5

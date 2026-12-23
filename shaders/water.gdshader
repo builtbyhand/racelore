@@ -44,10 +44,13 @@ void fragment() {
 	float caustic = smoothstep(0.42, 0.85, caustic_raw);
 
 	float edge = clamp(abs(UV.x - 0.5) * 2.0, 0.0, 1.0);
-	vec3 water = mix(deep_color.rgb, shallow_color.rgb, smoothstep(0.20, 0.88, edge));
-	// Thin shore foam near edge only
-	float shore_foam = smoothstep(0.84, 0.98, edge) * (0.45 + 0.55 * caustic);
-	water = mix(water, foam_color.rgb, clamp(shore_foam * 0.65, 0.0, 0.75));
+	vec3 water = mix(deep_color.rgb, shallow_color.rgb, smoothstep(0.16, 0.86, edge));
+	// Wet-sand darkening right at the bank
+	water = mix(water, shallow_color.rgb * 0.72, smoothstep(0.91, 0.99, edge) * 0.52);
+	// Animated shoreline foam waves washing up and retreating
+	float wash = sin(TIME * 2.4 - edge * 16.0 + v_world_pos.x * 0.11 + v_world_pos.z * 0.09) * 0.5 + 0.5;
+	float shore_foam = smoothstep(0.75, 0.97, edge) * (0.32 + 0.68 * wash) * (0.45 + 0.55 * caustic);
+	water = mix(water, foam_color.rgb, clamp(shore_foam * 0.78, 0.0, 0.86));
 	water += foam_color.rgb * caustic * caustics_strength * 0.35;
 
 	float ndotv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);

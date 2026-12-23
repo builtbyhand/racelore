@@ -70,6 +70,9 @@ func _configure_night_sky_and_stars() -> void:
 		var env := env_node.environment
 		env.ambient_light_color = Color(0.42, 0.38, 0.50)
 		env.ambient_light_energy = 0.88
+		env.adjustment_enabled = true
+		env.adjustment_saturation = 1.16
+		env.adjustment_contrast = 1.12
 		env.fog_enabled = QualityManager.get_effect_detail() >= 1
 		env.set_meta("base_fog_enabled", true)
 		env.fog_light_color = Color(0.24, 0.13, 0.11)
@@ -83,6 +86,56 @@ func _configure_night_sky_and_stars() -> void:
 	TrackSceneryUtils.add_static_sky_probe(self, Vector3(0.0, 40.0, 0.0), Vector3(1400.0, 300.0, 1400.0), Color(0.28, 0.32, 0.48), 0.55)
 	TrackSceneryUtils.add_god_ray_card(self, "CraneShaftA", Vector3(-160.0, 16.0, 214.0), Vector3(16.0, 20.0, -14.0), Vector2(20.0, 34.0), Color(1.0, 0.62, 0.24), 0.38)
 	TrackSceneryUtils.add_god_ray_card(self, "CraneShaftB", Vector3(20.0, 16.0, 214.0), Vector3(16.0, -20.0, -14.0), Vector2(20.0, 34.0), Color(0.24, 0.88, 0.96), 0.34)
+	# Dark covered dock warehouse gantry tunnel with neon cyan/orange lights & exit glow
+	var rn: int = road_samples.size()
+	if rn > 40:
+		var t_s: int = int(0.34 * float(rn))
+		var t_e: int = int(0.38 * float(rn))
+		var steel_mat := ToonShaderHelper.create_toon_material(Color(0.22, 0.25, 0.32), 0.35, 0.55, preload("res://textures/metal_plate.png"))
+		var neon_mat := StandardMaterial3D.new()
+		neon_mat.albedo_color = Color(0.18, 0.92, 1.0)
+		neon_mat.emission_enabled = true
+		neon_mat.emission = Color(0.18, 0.92, 1.0)
+		neon_mat.emission_energy_multiplier = 3.0
+		for idx: int in range(t_s, t_e, 2):
+			var seg := Node3D.new()
+			seg.transform = road_samples[idx % rn]
+			add_child(seg)
+			for side_s: float in [-1.0, 1.0]:
+				var wall := MeshInstance3D.new()
+				var wbox := BoxMesh.new()
+				wbox.size = Vector3(1.4, 6.8, 4.6)
+				wall.mesh = wbox
+				wall.material_override = steel_mat
+				wall.position = Vector3(side_s * 8.8, 3.4, 0.0)
+				wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				seg.add_child(wall)
+			var roof := MeshInstance3D.new()
+			var rbox := BoxMesh.new()
+			rbox.size = Vector3(19.0, 1.2, 4.8)
+			roof.mesh = rbox
+			roof.material_override = steel_mat
+			roof.position = Vector3(0.0, 7.0, 0.0)
+			roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			seg.add_child(roof)
+			if (idx - t_s) % 4 == 0:
+				var strip := MeshInstance3D.new()
+				var sbox := BoxMesh.new()
+				sbox.size = Vector3(4.2, 0.25, 0.45)
+				strip.mesh = sbox
+				strip.material_override = neon_mat
+				strip.position = Vector3(0.0, 6.1, 0.0)
+				seg.add_child(strip)
+		var mid_pos: Vector3 = road_samples[int(0.36 * float(rn)) % rn].origin
+		register_dark_zone(mid_pos, 26.0)
+		var exit_xf: Transform3D = road_samples[t_e % rn]
+		TrackSceneryUtils.add_god_ray_card(self, "EmberTunnelExit", exit_xf.origin + Vector3(0.0, 4.6, 0.0), Vector3(14.0, 20.0, -16.0), Vector2(18.0, 28.0), Color(0.24, 0.92, 1.0), 0.40)
+	var crab_homes: Array[Vector3] = [
+		Vector3(-252.0, 0.35, 138.0), Vector3(-240.0, 0.35, 165.0),
+		Vector3(-120.0, 0.35, 184.0), Vector3(10.0, 0.35, 182.0),
+		Vector3(140.0, 0.35, 155.0), Vector3(185.0, 0.35, 45.0),
+	]
+	TrackSceneryUtils.spawn_ambient_critters(self, "EmberCrabs", crab_homes, Color(0.95, 0.38, 0.16), "scuttle")
 
 
 func _create_splat_material() -> ShaderMaterial:

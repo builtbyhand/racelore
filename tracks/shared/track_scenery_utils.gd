@@ -351,3 +351,53 @@ static func add_static_sky_probe(parent: Node3D, pos: Vector3, size: Vector3, am
 	probe.cull_mask = 0
 	parent.add_child(probe)
 	return probe
+
+
+static func spawn_ambient_critters(parent: Node3D, node_name: String, homes: Array[Vector3], col: Color, mode: String = "hop") -> MultiMeshInstance3D:
+	if homes.is_empty():
+		return null
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if mode == "scuttle":
+		# Stylized low-poly crab: wide body + 2 raised claws
+		_add_critter_box(st, Vector3.ZERO, Vector3(0.55, 0.24, 0.42), col)
+		_add_critter_box(st, Vector3(-0.34, 0.14, -0.22), Vector3(0.18, 0.16, 0.22), col.lightened(0.12))
+		_add_critter_box(st, Vector3(0.34, 0.14, -0.22), Vector3(0.18, 0.16, 0.22), col.lightened(0.12))
+	else:
+		# Stylized low-poly rabbit / snow hare: body + head + 2 long ears
+		_add_critter_box(st, Vector3(0.0, 0.18, 0.0), Vector3(0.34, 0.30, 0.48), col)
+		_add_critter_box(st, Vector3(0.0, 0.38, -0.22), Vector3(0.24, 0.22, 0.24), col)
+		_add_critter_box(st, Vector3(-0.07, 0.62, -0.22), Vector3(0.07, 0.28, 0.07), col.lightened(0.08))
+		_add_critter_box(st, Vector3(0.07, 0.62, -0.22), Vector3(0.07, 0.28, 0.07), col.lightened(0.08))
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = homes.size()
+	for i: int in homes.size():
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, homes[i]))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.material_override = ToonShaderHelper.make_vertex_color_toon_material()
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 90.0
+	mmi.add_to_group("animated_critters")
+	mmi.set_meta("critter_homes", PackedVector3Array(homes))
+	mmi.set_meta("critter_mode", mode)
+	parent.add_child(mmi)
+	return mmi
+
+
+static func _add_critter_box(st: SurfaceTool, center: Vector3, size: Vector3, col: Color) -> void:
+	var bm := BoxMesh.new()
+	bm.size = size
+	var mdt := MeshDataTool.new()
+	mdt.create_from_surface(bm, 0)
+	var lin_col: Color = col.srgb_to_linear()
+	for fi: int in mdt.get_face_count():
+		for vi: int in 3:
+			var v_idx: int = mdt.get_face_vertex(fi, vi)
+			st.set_color(lin_col)
+			st.add_vertex(mdt.get_vertex(v_idx) + center)

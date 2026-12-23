@@ -42,6 +42,7 @@ var _hud_label: Label = null
 var _show_debug_fps: bool = false
 var _ready_for_play: bool = false
 var _anim_time: float = 0.0
+var _dark_zones: Array[Dictionary] = []
 
 
 func _load_cars_and_drivers() -> void:
@@ -245,6 +246,10 @@ func _notification(what: int) -> void:
 				_pause_menu.open_pause()
 
 
+func register_dark_zone(pos: Vector3, radius: float) -> void:
+	_dark_zones.append({"pos": pos, "radius_sq": radius * radius})
+
+
 func _update_shared_animations(delta: float) -> void:
 	_anim_time += delta
 	if GameSettings.auto_quality and _ready_for_play and DisplayServer.get_name() != "headless" and not get_tree().paused:
@@ -281,6 +286,39 @@ func _update_shared_animations(delta: float) -> void:
 					var bpos := center + Vector3(cos(ang) * rad, sin(_anim_time * 1.6 + float(bi)) * 2.5, sin(ang) * rad)
 					var xf := Transform3D(Basis(Vector3.UP, -ang), bpos)
 					mm.set_instance_transform(bi, xf)
+	for cn: Node in get_tree().get_nodes_in_group("animated_critters"):
+		if cn is MultiMeshInstance3D:
+			var mmi := cn as MultiMeshInstance3D
+			var mm := mmi.multimesh
+			var homes: PackedVector3Array = mmi.get_meta("critter_homes", PackedVector3Array()) as PackedVector3Array
+			var cmode: String = str(mmi.get_meta("critter_mode", "hop"))
+			if mm != null and homes.size() == mm.instance_count:
+				for ci: int in mm.instance_count:
+					var hpos: Vector3 = homes[ci]
+					var phase: float = _anim_time * (2.6 if cmode == "scuttle" else 3.2) + float(ci) * 1.4
+					var cpos: Vector3 = hpos
+					var yaw: float = sin(phase * 0.35) * 1.8
+					if cmode == "scuttle":
+						cpos += Vector3(sin(phase) * 1.2, 0.0, cos(phase * 0.5) * 0.45)
+					else:
+						var hop: float = maxf(0.0, sin(phase)) * 0.42
+						cpos += Vector3(sin(phase * 0.4) * 0.85, hop, cos(phase * 0.4) * 0.85)
+					mm.set_instance_transform(ci, Transform3D(Basis(Vector3.UP, yaw), cpos))
+	if not _dark_zones.is_empty():
+		var cars_to_check: Array[Car] = []
+		if _race_manager != null:
+			cars_to_check = _race_manager._cars
+		elif _car != null:
+			cars_to_check.append(_car)
+		for c: Car in cars_to_check:
+			if c == null or not is_instance_valid(c):
+				continue
+			var in_dark: bool = false
+			for dz: Dictionary in _dark_zones:
+				if c.global_position.distance_squared_to(dz["pos"] as Vector3) <= float(dz["radius_sq"]):
+					in_dark = true
+					break
+			c.set_dark_zone(in_dark)
 
 
 func _configure_shot_camera(mode: String, cam: Camera3D) -> void:

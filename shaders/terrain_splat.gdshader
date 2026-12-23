@@ -87,7 +87,8 @@ void fragment() {
 
 	if (detail_strength > 0.01 && near_fade > 0.01) {
 		float d = (texture(tex_0, uv * 1.65).r - 0.5) * detail_strength * near_fade;
-		NORMAL = normalize(NORMAL + vec3(d * 0.18, 0.0, d * 0.18));
+		float r_det = (c2.r - 0.5) * w.b * 0.38 * near_fade;
+		NORMAL = normalize(NORMAL + vec3(d * 0.18 + r_det, 0.0, d * 0.18 - r_det));
 	}
 
 	ALBEDO = col;

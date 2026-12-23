@@ -551,13 +551,69 @@ func _configure_shot_camera(mode: String, cam: Camera3D) -> void:
 func _configure_meadow_sky_and_life() -> void:
 	var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env_node != null and env_node.environment != null:
-		env_node.environment.set_meta("base_fog_enabled", true)
-		if env_node.environment.sky == null:
-			env_node.environment.sky = Sky.new()
-		env_node.environment.sky.sky_material = ToonShaderHelper.create_sky_material(
+		var env := env_node.environment
+		env.set_meta("base_fog_enabled", true)
+		env.tonemap_exposure = 1.04
+		env.adjustment_enabled = true
+		env.adjustment_saturation = 1.18
+		env.adjustment_contrast = 1.08
+		if env.sky == null:
+			env.sky = Sky.new()
+		env.sky.sky_material = ToonShaderHelper.create_sky_material(
 			Color(0.18, 0.48, 0.92), Color(0.66, 0.84, 0.98), Color(1.0, 0.90, 0.68),
 			Color(0.26, 0.48, 0.20), Vector3(0.42, 0.62, -0.55), 0.35, 0.0
 		)
+	# Moody forest canopy tunnel with warm lantern accent lights
+	var rn: int = road_samples.size()
+	if rn > 40:
+		var t_s: int = int(0.56 * float(rn))
+		var t_e: int = int(0.60 * float(rn))
+		var wood_mat := ToonShaderHelper.create_toon_material(Color(0.42, 0.28, 0.16), 0.0, 0.82, preload("res://textures/wood.png"))
+		var lantern_mat := StandardMaterial3D.new()
+		lantern_mat.albedo_color = Color(1.0, 0.82, 0.36)
+		lantern_mat.emission_enabled = true
+		lantern_mat.emission = Color(1.0, 0.72, 0.24)
+		lantern_mat.emission_energy_multiplier = 2.8
+		for idx: int in range(t_s, t_e, 2):
+			var seg := Node3D.new()
+			seg.transform = road_samples[idx % rn]
+			add_child(seg)
+			for side_s: float in [-1.0, 1.0]:
+				var post := MeshInstance3D.new()
+				var pbox := BoxMesh.new()
+				pbox.size = Vector3(1.2, 6.2, 4.4)
+				post.mesh = pbox
+				post.material_override = wood_mat
+				post.position = Vector3(side_s * 8.4, 3.1, 0.0)
+				post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				seg.add_child(post)
+			var roof := MeshInstance3D.new()
+			var rbox := BoxMesh.new()
+			rbox.size = Vector3(18.0, 1.2, 4.6)
+			roof.mesh = rbox
+			roof.material_override = wood_mat
+			roof.position = Vector3(0.0, 6.4, 0.0)
+			roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			seg.add_child(roof)
+			if (idx - t_s) % 4 == 0:
+				var lan := MeshInstance3D.new()
+				var lsph := SphereMesh.new()
+				lsph.radius = 0.35
+				lsph.height = 0.7
+				lan.mesh = lsph
+				lan.material_override = lantern_mat
+				lan.position = Vector3(0.0, 5.5, 0.0)
+				seg.add_child(lan)
+		var mid_pos: Vector3 = road_samples[int(0.58 * float(rn)) % rn].origin
+		register_dark_zone(mid_pos, 26.0)
+		var exit_xf: Transform3D = road_samples[t_e % rn]
+		TrackSceneryUtils.add_god_ray_card(self, "MeadowTunnelExit", exit_xf.origin + Vector3(0.0, 4.2, 0.0), Vector3(14.0, 22.0, -18.0), Vector2(18.0, 28.0), Color(1.0, 0.92, 0.68), 0.38)
+	var rabbit_homes: Array[Vector3] = [
+		Vector3(-254.0, 0.4, 148.0), Vector3(-248.0, 0.4, 132.0),
+		Vector3(38.0, 0.4, 188.0), Vector3(52.0, 0.4, 198.0),
+		Vector3(128.0, 0.4, 92.0), Vector3(-110.0, 0.4, -140.0),
+	]
+	TrackSceneryUtils.spawn_ambient_critters(self, "MeadowRabbits", rabbit_homes, Color(0.86, 0.74, 0.58), "hop")
 	TrackSceneryUtils.add_static_sky_probe(self, Vector3(0.0, 40.0, 0.0), Vector3(1400.0, 300.0, 1400.0), Color(0.75, 0.88, 1.0), 0.55)
 	TrackSceneryUtils.add_god_ray_card(self, "SunShaftStart", Vector3(-255.0, 26.0, 28.0), Vector3(12.0, 35.0, -22.0), Vector2(34.0, 56.0), Color(1.0, 0.93, 0.72), 0.36)
 	TrackSceneryUtils.add_god_ray_card(self, "SunShaftPond", Vector3(110.0, 24.0, 105.0), Vector3(10.0, -25.0, -18.0), Vector2(38.0, 58.0), Color(1.0, 0.95, 0.76), 0.32)
