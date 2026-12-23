@@ -33,11 +33,11 @@ func load_baked(parent: Node3D) -> void:
 			var mi := child as MeshInstance3D
 			var mat := mi.get_active_material(0) as ShaderMaterial
 			if mat != null and mat.shader == ToonShaderHelper.TOON_SHADER:
-				mat.set_shader_parameter("albedo_color", Color(1.10, 1.15, 1.02))
+				mat.set_shader_parameter("albedo_color", Color(1.06, 1.12, 0.98))
 				mat.set_shader_parameter("use_albedo_tex", true)
 				mat.set_shader_parameter("albedo_tex", grass_tex)
 				mat.set_shader_parameter("use_world_uv", true)
-				mat.set_shader_parameter("uv_scale", Vector2(0.18, 0.18))
+				mat.set_shader_parameter("uv_scale", Vector2(0.06, 0.06))
 
 	var col_shape: CollisionShape3D = terrain.get_node_or_null("TerrainCollision/CollisionShape3D") as CollisionShape3D
 	if col_shape != null and col_shape.shape is HeightMapShape3D:
