@@ -94,4 +94,45 @@ godot --headless --path . -- --audio-report
 
 # Build all available targets
 ./tools/build_all.sh
+
+# Release dry run (version check, release check, quick tests, .deb + NSIS)
+./tools/ci_dry_run.sh
+```
+
+---
+
+## 7. Release Automation (`v0.0.1`)
+
+### Workflow Jobs (`.github/workflows/release.yml`)
+
+| Job | Runner | Required | Output Asset |
+| :--- | :--- | :--- | :--- |
+| `build-linux` | `ubuntu-22.04` | Yes | `racelore-v0.0.1-linux-amd64.deb` |
+| `build-windows` | `ubuntu-22.04` | Yes | `racelore-v0.0.1-windows-x86_64-setup.exe` |
+| `build-android` | `ubuntu-22.04` | Yes | `racelore-v0.0.1-android.apk` |
+| `build-ios` | `macos-15` | Yes | `racelore-v0.0.1-ios-unsigned.ipa` |
+| `build-macos` | `macos-15` | Optional (`continue-on-error: true`) | `racelore-v0.0.1-macos.dmg` |
+| `release` | `ubuntu-22.04` | Publishes on `v*` tag (skipped on `dry_run`) | GitHub Pre-Release |
+
+### Validated Locally
+
+- `./tools/version.sh --check`: verified `0.0.1` across `project.godot`, all 6 presets in `export_presets.cfg`, `packaging/linux/control`, and `packaging/windows/racelore.nsi`.
+- `actionlint` (`v1.7.7`): `0` findings on `.github/workflows/release.yml` (all actions pinned to full 40-char commit SHAs, official Godot `4.7.2-stable` SHA-512 checksums embedded).
+- `./tools/ci_dry_run.sh`: verified `dpkg-deb` package build (`packaging/linux/build_deb.sh`) and `makensis -WX` installer build (`packaging/windows/racelore.nsi`) with stub binaries (Godot `4.7.2` export templates are not installed locally).
+
+### Only Validated on GitHub Runners (Likely Failure Points)
+
+- **iOS (`build-ios`)**: `xcodebuild` with `CODE_SIGNING_ALLOWED=NO` / `CODE_SIGN_IDENTITY=""` and embedding `libeffekseer.xcframework` / `libgodot-cpp.xcframework` into `Racelore.app`.
+- **Android (`build-android`)**: Android SDK `build-tools;35.0.1`, `platforms;android-35`, `ndk;28.1.13356709`, Java 17, and `export_credentials.cfg` keystore wiring in headless Godot `4.7.2`.
+- **Godot Template Extraction**: Template directory layout in `Godot_v4.7.2-stable_export_templates.tpz` (`templates/` -> `~/.local/share/godot/export_templates/4.7.2.stable`).
+- **Windows (`build-windows`)**: Wine silent-install smoke test is omitted on CI because `wine` is not preinstalled on `ubuntu-22.04` without extra multiarch setup.
+- **macOS (`build-macos`)**: Universal `.app` export + `libeffekseer.framework` loading + `hdiutil` `.dmg` creation (marked optional so it cannot block the release).
+
+### Commands to Cut the Release
+
+```bash
+./tools/version.sh --check
+./tools/ci_dry_run.sh
+git tag v0.0.1
+git push origin v0.0.1
 ```
