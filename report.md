@@ -343,6 +343,43 @@
    - `screenshots/ember_start.png`, `screenshots/ember_driving.png`, `screenshots/ember_lava.png`, `screenshots/ember_docks.png`, `screenshots/ember_jump.png`, `screenshots/ember_overview.png`
    - `screenshots/meadow_overview.png`, `screenshots/ui_track_select_1080p.png`.
 
+---
+
+## Visual & Feel Pass (Camera, HUD, World, FX, Cars, Audio)
+
+1. **Camera (`cars/chase_camera.gd`, `cars/chase_camera_tuning.gd`, `cars/default_camera_tuning.tres`)**:
+   - Low, close chase camera: `distance = 4.1 m`, `height = 1.95 m`, `look_ahead_distance = 4.2 m`, `look_ahead_height = 1.15 m`.
+   - Cornering yaw lag (`drift_rotation_stiffness = 3.8`, `corner_look_ahead = 1.6`), speed/boost FOV (`base_fov = 65.0`, `max_fov = 78.0`, `boost_fov_bonus = 4.0`, `boost_pullback = 1.05`), terrain slope pitch/roll (`slope_pitch_factor = 0.35`, `slope_roll_factor = 0.22`), decaying trauma shake (`shake_max_offset = 0.22`, `shake_max_roll = 0.025`, gated by `GameSettings.camera_shake`).
+   - Added start intro sweep (`start_intro_sweep`), finish orbit with 1.1 s slow-motion (`start_finish_orbit`), and `Close` / `Normal` / `Far` camera presets in `GameSettings` and Settings menu.
+
+2. **HUD, Touch Pedals & Results (`race/race_hud.gd`, `ui/touch_controls.gd`, `ui/ui_theme.gd`)**:
+   - Glossy beveled panels and bouncy button press tweens (`UiTheme`).
+   - Big outlined position numeral + `/ 8` with pop-in animation on rank changes, top race progress bar with real driver portraits, floating rival rank tags, squash-and-stretch `"3 2 1 GO!"`, event banners (`PERFECT START!`, `BIG AIR!`, `DRIFT MASTER!`, `BOOST CHAIN!`), and non-blocking achievement toasts.
+   - Added `"pedals"` touch layout option (`stick` / `tilt` / `pedals`) with Brake & Gas pedal pads, plus redesigned Results screen (track thumbnail, rating word, ranked rows with driver portraits, best lap/race highlight, and `Continue` / `Restart Race` focus).
+
+3. **Environment Art Direction (`shaders/water.gdshader`, `shaders/terrain_splat.gdshader`, `tracks/`)**:
+   - Animated shoreline foam waves washing up and retreating with wet-sand darkening (`water.gdshader`) and stronger triplanar rock relief (`terrain_splat.gdshader`).
+   - Per-track color grading (`WorldEnvironment` saturation/contrast), dark tunnel/canopy sections with glowing car headlights (`BaseTrack.register_dark_zone` + `Car.set_dark_zone`), and pooled `MultiMeshInstance3D` ambient critters (`TrackSceneryUtils.spawn_ambient_critters`: Meadow rabbits, Frostbite snow hares, Ember dock crabs).
+
+4. **Effects, Cars, Drivers & Audio (`items/item_box.gd`, `effects/`, `cars/car.gd`, `drivers/driver.gd`, `audio/audio_manager.gd`)**:
+   - Iridescent Fresnel bubble `ItemBox` with gold 4-point star burst (`EffectPool.play_star_burst`).
+   - Surface-dependent wheel dust (tan dirt/sand, Frostbite snow powder, Ember grey ash), shallow water spray (`EffectPool.play_water_splash`), drift level-up shimmer, impact-scaled landing dust ring, wall-hit sparks/debris + trauma punch, boost sparkle trail + `High`/`Ultra`-only `BoostEdgeBlur` (`shaders/boost_edge_blur.gdshader`), and slipstream drafting wind lines.
+   - Three car paint variants (`Classic`, `Turbo`, `Midnight`) with racing stripes (`shaders/toon.gdshader`), wheel speed-blur rings, stronger landing squash, and driver grid idle sway / bump bob / corner look-ahead / wind-flapping ears & scarves.
+   - Added `ui_pop`, `pos_change`, `banner_swish`, `star_burst`, `water_splash`, and `crowd_cheer` synthesized SFX (verified < 1.0 peak, 0 clipping via `--audio-report`).
+
+5. **Mobile Renderer Profiling (`tools/profile_tracks.gd`, Intel UHD Graphics TGL GT2)**:
+   - **Meadow Loop**: Low `146 FPS` (484 draws, 144,438 tris) | Medium `115 FPS` (828 draws, 263,046 tris) | High `163 FPS` (843 draws, 339,858 tris) | Ultra `78 FPS` (674 draws, 550,432 tris)
+   - **Frostbite Pass**: Low `173 FPS` (342 draws, 76,296 tris) | Medium `141 FPS` (424 draws, 134,812 tris) | High `182 FPS` (325 draws, 163,216 tris) | Ultra `88 FPS` (188 draws, 286,324 tris)
+   - **Ember Docks**: Low `159 FPS` (432 draws, 76,220 tris) | Medium `161 FPS` (187 draws, 58,360 tris) | High `200 FPS` (183 draws, 60,110 tris) | Ultra `88 FPS` (134 draws, 109,202 tris)
+
+6. **Verification & Android Caveats**:
+   - `godot --headless --path . --script tools/check_release.gd`: `CHECK_RELEASE: 11 checks run, 0 failures, textures=0.54 MB`.
+   - `godot --headless --path . --script tests/run_tests.gd`: `SUMMARY: 827 tests run, 0 failures`.
+   - **Not verified without a real Android device**: physical touch/tilt feel, notch safe-area insets on hardware, thermal throttling over multi-race sessions, and Android TV D-pad ergonomics.
+
+7. **Contact Sheets (`screenshots/`)**:
+   - `screenshots/sheet_ref_camera.png`, `screenshots/sheet_ref_hud.png`, `screenshots/sheet_ref_world.png`, `screenshots/sheet_ref_fx.png`, `screenshots/sheet_ref_cars.png`.
+
 # Phase 9 Review 2 & Visual Upgrade Report
 
 1. **Part A: Track Fixes**:
@@ -434,3 +471,40 @@
    - `screenshots/frostbite_start.png`, `screenshots/frostbite_driving.png`, `screenshots/frostbite_ice.png`, `screenshots/frostbite_tunnel.png`, `screenshots/frostbite_jump.png`, `screenshots/frostbite_overview.png`
    - `screenshots/ember_start.png`, `screenshots/ember_driving.png`, `screenshots/ember_lava.png`, `screenshots/ember_docks.png`, `screenshots/ember_jump.png`, `screenshots/ember_overview.png`
    - `screenshots/meadow_overview.png`, `screenshots/ui_track_select_1080p.png`.
+
+---
+
+## Visual & Feel Pass (Camera, HUD, World, FX, Cars, Audio)
+
+1. **Camera (`cars/chase_camera.gd`, `cars/chase_camera_tuning.gd`, `cars/default_camera_tuning.tres`)**:
+   - Low, close chase camera: `distance = 4.1 m`, `height = 1.95 m`, `look_ahead_distance = 4.2 m`, `look_ahead_height = 1.15 m`.
+   - Cornering yaw lag (`drift_rotation_stiffness = 3.8`, `corner_look_ahead = 1.6`), speed/boost FOV (`base_fov = 65.0`, `max_fov = 78.0`, `boost_fov_bonus = 4.0`, `boost_pullback = 1.05`), terrain slope pitch/roll (`slope_pitch_factor = 0.35`, `slope_roll_factor = 0.22`), decaying trauma shake (`shake_max_offset = 0.22`, `shake_max_roll = 0.025`, gated by `GameSettings.camera_shake`).
+   - Added start intro sweep (`start_intro_sweep`), finish orbit with 1.1 s slow-motion (`start_finish_orbit`), and `Close` / `Normal` / `Far` camera presets in `GameSettings` and Settings menu.
+
+2. **HUD, Touch Pedals & Results (`race/race_hud.gd`, `ui/touch_controls.gd`, `ui/ui_theme.gd`)**:
+   - Glossy beveled panels and bouncy button press tweens (`UiTheme`).
+   - Big outlined position numeral + `/ 8` with pop-in animation on rank changes, top race progress bar with real driver portraits, floating rival rank tags, squash-and-stretch `"3 2 1 GO!"`, event banners (`PERFECT START!`, `BIG AIR!`, `DRIFT MASTER!`, `BOOST CHAIN!`), and non-blocking achievement toasts.
+   - Added `"pedals"` touch layout option (`stick` / `tilt` / `pedals`) with Brake & Gas pedal pads, plus redesigned Results screen (track thumbnail, rating word, ranked rows with driver portraits, best lap/race highlight, and `Continue` / `Restart Race` focus).
+
+3. **Environment Art Direction (`shaders/water.gdshader`, `shaders/terrain_splat.gdshader`, `tracks/`)**:
+   - Animated shoreline foam waves washing up and retreating with wet-sand darkening (`water.gdshader`) and stronger triplanar rock relief (`terrain_splat.gdshader`).
+   - Per-track color grading (`WorldEnvironment` saturation/contrast), dark tunnel/canopy sections with glowing car headlights (`BaseTrack.register_dark_zone` + `Car.set_dark_zone`), and pooled `MultiMeshInstance3D` ambient critters (`TrackSceneryUtils.spawn_ambient_critters`: Meadow rabbits, Frostbite snow hares, Ember dock crabs).
+
+4. **Effects, Cars, Drivers & Audio (`items/item_box.gd`, `effects/`, `cars/car.gd`, `drivers/driver.gd`, `audio/audio_manager.gd`)**:
+   - Iridescent Fresnel bubble `ItemBox` with gold 4-point star burst (`EffectPool.play_star_burst`).
+   - Surface-dependent wheel dust (tan dirt/sand, Frostbite snow powder, Ember grey ash), shallow water spray (`EffectPool.play_water_splash`), drift level-up shimmer, impact-scaled landing dust ring, wall-hit sparks/debris + trauma punch, boost sparkle trail + `High`/`Ultra`-only `BoostEdgeBlur` (`shaders/boost_edge_blur.gdshader`), and slipstream drafting wind lines.
+   - Three car paint variants (`Classic`, `Turbo`, `Midnight`) with racing stripes (`shaders/toon.gdshader`), wheel speed-blur rings, stronger landing squash, and driver grid idle sway / bump bob / corner look-ahead / wind-flapping ears & scarves.
+   - Added `ui_pop`, `pos_change`, `banner_swish`, `star_burst`, `water_splash`, and `crowd_cheer` synthesized SFX (verified < 1.0 peak, 0 clipping via `--audio-report`).
+
+5. **Mobile Renderer Profiling (`tools/profile_tracks.gd`, Intel UHD Graphics TGL GT2)**:
+   - **Meadow Loop**: Low `146 FPS` (484 draws, 144,438 tris) | Medium `115 FPS` (828 draws, 263,046 tris) | High `163 FPS` (843 draws, 339,858 tris) | Ultra `78 FPS` (674 draws, 550,432 tris)
+   - **Frostbite Pass**: Low `173 FPS` (342 draws, 76,296 tris) | Medium `141 FPS` (424 draws, 134,812 tris) | High `182 FPS` (325 draws, 163,216 tris) | Ultra `88 FPS` (188 draws, 286,324 tris)
+   - **Ember Docks**: Low `159 FPS` (432 draws, 76,220 tris) | Medium `161 FPS` (187 draws, 58,360 tris) | High `200 FPS` (183 draws, 60,110 tris) | Ultra `88 FPS` (134 draws, 109,202 tris)
+
+6. **Verification & Android Caveats**:
+   - `godot --headless --path . --script tools/check_release.gd`: `CHECK_RELEASE: 11 checks run, 0 failures, textures=0.54 MB`.
+   - `godot --headless --path . --script tests/run_tests.gd`: `SUMMARY: 827 tests run, 0 failures`.
+   - **Not verified without a real Android device**: physical touch/tilt feel, notch safe-area insets on hardware, thermal throttling over multi-race sessions, and Android TV D-pad ergonomics.
+
+7. **Contact Sheets (`screenshots/`)**:
+   - `screenshots/sheet_ref_camera.png`, `screenshots/sheet_ref_hud.png`, `screenshots/sheet_ref_world.png`, `screenshots/sheet_ref_fx.png`, `screenshots/sheet_ref_cars.png`.

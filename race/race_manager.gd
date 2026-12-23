@@ -255,10 +255,10 @@ func _physics_process(delta: float) -> void:
 					_hud.show_event_banner("BIG AIR!", Color(1.0, 0.85, 0.25), 1.6)
 					_hud.show_toast("Sky High", "Big Air Jump!")
 				_player_air_time = 0.0
-			if pcar2.get_drift_boost_level() >= 3 and not _drift_master_shown:
+			if pcar2.get_drift_level() >= 3 and not _drift_master_shown:
 				_drift_master_shown = true
 				_hud.show_event_banner("DRIFT MASTER!", Color(0.95, 0.45, 1.0), 1.6)
-			elif pcar2.get_drift_boost_level() == 0:
+			elif pcar2.get_drift_level() == 0:
 				_drift_master_shown = false
 
 

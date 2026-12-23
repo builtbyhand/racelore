@@ -46,6 +46,16 @@ func _run_all() -> void:
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
 		quit(1 if _failures > 0 else 0)
 		return
+	if only_test == "visual_feel":
+		await _test_visual_feel_pass()
+		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
+		quit(1 if _failures > 0 else 0)
+		return
+	if only_test == "soak":
+		await _test_five_minute_stability()
+		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
+		quit(1 if _failures > 0 else 0)
+		return
 	if only_test == "ai_race":
 		await _test_phase5_eight_ai_three_lap_race()
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -77,6 +87,7 @@ func _run_all() -> void:
 	await _test_phase8_ui_settings_and_audio()
 	await _test_phase9_new_tracks()
 	await _test_phase10_polish_and_balance()
+	await _test_visual_feel_pass()
 	await _test_phase5_eight_ai_three_lap_race()
 	await _test_five_minute_stability()
 
@@ -682,6 +693,7 @@ func _test_five_minute_stability() -> void:
 	var stable: bool = true
 	var fail_reason: String = ""
 	var last_check_pos: Vector3 = car.global_position
+	var reverse_frames: int = 0
 
 	for frame: int in total_frames:
 		var pos_now: Vector3 = car.global_position
@@ -715,6 +727,9 @@ func _test_five_minute_stability() -> void:
 					steer_cmd = sin(float(frame) * 0.05) * 0.6
 
 		if frame > 60 and car.get_forward_speed() < 2.0:
+			reverse_frames = 35
+		if reverse_frames > 0:
+			reverse_frames -= 1
 			car.set_controls(0.0, 1.0, 1.0, false)
 		else:
 			car.set_controls(1.0, 0.0, steer_cmd, drift_cmd, hop_cmd)
@@ -2173,3 +2188,51 @@ func _test_phase10_polish_and_balance() -> void:
 	var end_nodes: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	print("PHASE10 10-RACE NODE CHECK: base=%d end=%d delta=%d" % [base_nodes, end_nodes, end_nodes - base_nodes])
 	_assert_true((end_nodes - base_nodes) <= 25, "10 races in a row must not leak nodes")
+
+
+func _test_visual_feel_pass() -> void:
+	print("[TEST] visual & feel pass")
+	var cam_tuning := load("res://cars/default_camera_tuning.tres") as ChaseCameraTuning
+	_assert_true(cam_tuning != null, "Default camera tuning should load")
+	if cam_tuning != null:
+		_assert_true(absf(cam_tuning.distance - 4.1) < 0.05, "Camera distance should be ~4.1m")
+		_assert_true(absf(cam_tuning.height - 1.95) < 0.05, "Camera height should be ~1.95m")
+		_assert_true(absf(cam_tuning.base_fov - 65.0) < 0.5, "Camera base FOV should be 65")
+
+	GameSettings.camera_preset = 0
+	_assert_true(GameSettings.CAMERA_PRESET_NAMES[GameSettings.camera_preset] == "Close", "Camera preset 0 should be Close")
+	GameSettings.camera_preset = 1
+	GameSettings.car_paint_variant = 2
+	_assert_true(GameSettings.PAINT_VARIANT_NAMES[GameSettings.car_paint_variant] == "Midnight", "Paint variant 2 should be Midnight")
+	GameSettings.car_paint_variant = 0
+
+	var area: Node3D = TEST_AREA_SCENE.instantiate() as Node3D
+	root.add_child(area)
+	await _step_frames(3)
+	var car: Car = area.get_node_or_null("Car") as Car
+	_assert_true(car != null, "TestArea should have Car")
+	if car != null:
+		car.set_paint_variant(1)
+		car.set_dark_zone(true)
+		car.set_dark_zone(false)
+		var pool := EffectPool.get_or_create(car)
+		_assert_true(pool != null, "EffectPool should initialize")
+		if pool != null:
+			var before_reuses: int = pool.pool_reuses
+			pool.play_star_burst(car.global_position)
+			pool.play_water_splash(car.global_position)
+			_assert_true(pool.pool_reuses >= before_reuses + 2, "Star burst and water splash should reuse pooled nodes")
+	var am := AudioManager.get_or_create(area)
+	_assert_true(am != null, "AudioManager should initialize")
+	if am != null:
+		var all_stats: Array[Dictionary] = am.get_all_sound_stats()
+		var stat_by_name: Dictionary = {}
+		for st: Dictionary in all_stats:
+			stat_by_name[str(st.get("name", ""))] = st
+		for sname: String in ["ui_pop", "pos_change", "banner_swish", "star_burst", "water_splash", "crowd_cheer"]:
+			var wav: AudioStreamWAV = am.get_named_stream(sname)
+			_assert_true(wav != null and wav.data.size() > 0, "AudioManager should have %s sound" % sname)
+			if stat_by_name.has(sname):
+				_assert_true(float((stat_by_name[sname] as Dictionary).get("peak", 1.0)) < 1.0, "AudioManager %s must not clip" % sname)
+	area.queue_free()
+	await _step_frames(3)

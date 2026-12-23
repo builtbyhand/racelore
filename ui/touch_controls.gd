@@ -158,8 +158,10 @@ func apply_layout(margins: Vector4) -> void:
 	var bottom_pad: float = 22.0 + margins.w - y_off
 
 	var steer_anchor_x: float = left_pad if not swapped else -right_pad - stick_sz
-	var act_w: float = btn_sz * 2.0 + gap
-	var act_h: float = (btn_sz * 2.55 + gap) if is_pedals else (btn_sz * 2.0 + gap + (btn_sz + gap if not GameSettings.auto_accelerate else 0.0))
+	var top_sz: float = btn_sz * 0.84
+	var top_gap: float = gap * 0.55
+	var act_w: float = (top_sz * 3.0 + top_gap * 2.0) if is_pedals else (btn_sz * 2.0 + gap)
+	var act_h: float = (top_sz + gap + btn_sz * 1.48) if is_pedals else (btn_sz * 2.0 + gap + (btn_sz + gap if not GameSettings.auto_accelerate else 0.0))
 	var act_anchor_x: float = (-right_pad - act_w) if not swapped else left_pad
 
 	_left_area.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if swapped else Control.PRESET_BOTTOM_LEFT)
@@ -175,15 +177,16 @@ func apply_layout(margins: Vector4) -> void:
 	_right_area.offset_bottom = -bottom_pad
 
 	if is_pedals:
-		var pedal_w: float = btn_sz * 0.92
+		var pedal_w: float = (act_w - gap) * 0.5
 		var pedal_h: float = btn_sz * 1.48
-		var top_sz: float = btn_sz * 0.88
-		_btn_ability.size = Vector2(top_sz, top_sz)
-		_btn_item.size = Vector2(top_sz, top_sz)
-		_btn_drift.size = Vector2(top_sz, top_sz)
+		for b: Button in [_btn_ability, _btn_item, _btn_drift]:
+			b.custom_minimum_size = Vector2(top_sz, top_sz)
+			b.size = Vector2(top_sz, top_sz)
 		_btn_ability.position = Vector2(0.0, 0.0)
-		_btn_item.position = Vector2(top_sz + gap * 0.6, 0.0)
-		_btn_drift.position = Vector2((top_sz + gap * 0.6) * 2.0, 0.0)
+		_btn_item.position = Vector2(top_sz + top_gap, 0.0)
+		_btn_drift.position = Vector2((top_sz + top_gap) * 2.0, 0.0)
+		_btn_brake.custom_minimum_size = Vector2(pedal_w, pedal_h)
+		_btn_gas.custom_minimum_size = Vector2(pedal_w, pedal_h)
 		_btn_brake.size = Vector2(pedal_w, pedal_h)
 		_btn_gas.size = Vector2(pedal_w, pedal_h)
 		_btn_brake.position = Vector2(0.0, top_sz + gap)
