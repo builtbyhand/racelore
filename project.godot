@@ -14,7 +14,7 @@ config/name="Racelore"
 run/main_scene="res://ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/show_image=false
-config/icon=""
+config/icon="res://icon.png"
 
 [display]
 

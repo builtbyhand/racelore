@@ -8,6 +8,7 @@ export_credentials.cfg
 /android/
 
 # exported builds and packages
+/build/
 /builds/
 *.apk
 *.aab
