@@ -189,8 +189,8 @@ func _build_particles() -> void:
 	cone_mat.set_shader_parameter("noise_tex", FIRE_NOISE_TEX)
 	var cone_mesh := CylinderMesh.new()
 	cone_mesh.top_radius = 0.02
-	cone_mesh.bottom_radius = 0.32
-	cone_mesh.height = 1.65
+	cone_mesh.bottom_radius = 0.24
+	cone_mesh.height = 1.25
 	cone_mesh.radial_segments = 12
 	_flame_cone = MeshInstance3D.new()
 	_flame_cone.name = "BoostFlameOuter"
@@ -212,8 +212,8 @@ func _build_particles() -> void:
 	soft_mat.set_shader_parameter("hdr_energy", 2.4)
 	var soft_mesh := CylinderMesh.new()
 	soft_mesh.top_radius = 0.04
-	soft_mesh.bottom_radius = 0.48
-	soft_mesh.height = 1.95
+	soft_mesh.bottom_radius = 0.34
+	soft_mesh.height = 1.45
 	soft_mesh.radial_segments = 12
 	_flame_soft = MeshInstance3D.new()
 	_flame_soft.name = "BoostFlameSoftEdge"
@@ -286,9 +286,9 @@ func _build_particles() -> void:
 	_offroad_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	_offroad_mat.billboard_keep_scale = true
 	var off_mesh := QuadMesh.new()
-	off_mesh.size = Vector2(0.52, 0.52)
+	off_mesh.size = Vector2(0.32, 0.32)
 	off_mesh.material = _offroad_mat
-	var off_proc := _make_proc(Vector3(0.0, 0.75, 1.0), 48.0, 3.4, 6.8, -12.0, 0.65, 1.25)
+	var off_proc := _make_proc(Vector3(0.0, 0.65, 1.0), 42.0, 2.8, 5.4, -12.0, 0.55, 0.95)
 	off_proc.angular_velocity_min = -180.0
 	off_proc.angular_velocity_max = 180.0
 	off_proc.color_ramp = fade_grad
@@ -440,7 +440,7 @@ func _physics_process(delta: float) -> void:
 	_flame_core.visible = boosting
 	_flame_particles.emitting = boosting and not distant_skip
 	_flame_particles.amount_ratio = lod_ratio
-	_heat_distort.visible = boosting and not distant_skip and q_detail >= 2
+	_heat_distort.visible = false
 	if boosting:
 		_flicker_time += delta * 42.0
 		var flick: float = 0.90 + 0.24 * sin(_flicker_time)
@@ -494,20 +494,20 @@ func _physics_process(delta: float) -> void:
 	var theme_name: String = _get_track_theme()
 	var offroad: bool = not distant_skip and grounded >= 2 and (car.is_offroad() or surf_dust == Car.SurfaceType.ICE) and absf(fwd_speed) > 4.0
 	_offroad_fx.emitting = offroad
-	_offroad_fx.amount_ratio = lod_ratio
+	_offroad_fx.amount_ratio = lod_ratio * clampf(0.28 + lateral_speed * 0.12, 0.25, 1.0)
 	if offroad:
 		if theme_name == "frostbite" or surf_dust == Car.SurfaceType.ICE:
-			_offroad_mat.albedo_color = Color(0.94, 0.98, 1.0, 0.92)
+			_offroad_mat.albedo_color = Color(0.94, 0.98, 1.0, 0.52)
 		elif theme_name == "ember":
-			_offroad_mat.albedo_color = Color(0.44, 0.41, 0.46, 0.92)
+			_offroad_mat.albedo_color = Color(0.44, 0.41, 0.46, 0.52)
 		else:
 			match surf_dust:
 				Car.SurfaceType.DIRT:
-					_offroad_mat.albedo_color = Color(0.72, 0.52, 0.28, 0.92)
+					_offroad_mat.albedo_color = Color(0.72, 0.52, 0.28, 0.52)
 				Car.SurfaceType.SAND:
-					_offroad_mat.albedo_color = Color(0.90, 0.80, 0.50, 0.92)
+					_offroad_mat.albedo_color = Color(0.90, 0.80, 0.50, 0.52)
 				_:
-					_offroad_mat.albedo_color = Color(0.32, 0.78, 0.24, 0.92)
+					_offroad_mat.albedo_color = Color(0.32, 0.78, 0.24, 0.48)
 
 	# Water spray when driving through shallow water
 	if not distant_skip and grounded >= 1 and car.global_position.y < -0.18 and absf(fwd_speed) > 4.0:

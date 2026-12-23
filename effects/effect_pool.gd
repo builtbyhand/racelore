@@ -474,29 +474,29 @@ func get_total_pooled_nodes() -> int:
 
 func _init_dust_pool() -> void:
 	var mesh := QuadMesh.new()
-	mesh.size = Vector2(1.9, 1.9)
+	mesh.size = Vector2(0.95, 0.95)
 	var mat := ShaderMaterial.new()
 	mat.shader = SMOKE_SHADER
 	mat.set_shader_parameter("smoke_tex", SMOKE_TEX)
-	mat.set_shader_parameter("tint_color", Color(0.95, 0.90, 0.78, 0.98))
-	mat.set_shader_parameter("shadow_tint", Color(0.62, 0.54, 0.40, 1.0))
+	mat.set_shader_parameter("tint_color", Color(0.95, 0.90, 0.78, 0.58))
+	mat.set_shader_parameter("shadow_tint", Color(0.62, 0.54, 0.40, 0.65))
 	mesh.material = mat
 
 	var proc := ParticleProcessMaterial.new()
 	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	proc.emission_sphere_radius = 0.55
-	proc.direction = Vector3(0.0, 0.30, 0.0)
-	proc.spread = 88.0
-	proc.initial_velocity_min = 4.5
-	proc.initial_velocity_max = 8.5
-	proc.gravity = Vector3(0.0, -3.5, 0.0)
+	proc.emission_sphere_radius = 0.42
+	proc.direction = Vector3(0.0, 0.25, 0.0)
+	proc.spread = 82.0
+	proc.initial_velocity_min = 3.2
+	proc.initial_velocity_max = 6.0
+	proc.gravity = Vector3(0.0, -4.5, 0.0)
 	proc.turbulence_enabled = true
-	proc.turbulence_noise_strength = 1.4
+	proc.turbulence_noise_strength = 1.0
 	var sc := CurveTexture.new()
 	var c := Curve.new()
-	c.add_point(Vector2(0.0, 0.55))
-	c.add_point(Vector2(0.45, 1.35))
-	c.add_point(Vector2(1.0, 1.75))
+	c.add_point(Vector2(0.0, 0.45))
+	c.add_point(Vector2(0.45, 0.85))
+	c.add_point(Vector2(1.0, 1.05))
 	sc.curve = c
 	proc.scale_curve = sc
 	var grad := GradientTexture1D.new()
