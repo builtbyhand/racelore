@@ -213,24 +213,10 @@ jobs:
               -dname "CN=builtbyhand,O=Racelore,C=US"
           fi
           mkdir -p ~/.config/godot
-          python3 - "${ANDROID_HOME}" "${JAVA_HOME}" "${KS_FILE}" "${ALIAS}" "${STOREPASS}" "${KEYPASS}" <<'PY'
-import pathlib, sys
-sdk, java, ks, alias, spass, kpass = sys.argv[1:7]
-pathlib.Path.home().joinpath(".config/godot/editor_settings-4.7.tres").write_text(
-    '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
-    f'export/android/android_sdk_path = "{sdk}"\n'
-    f'export/android/java_sdk_path = "{java}"\n'
-    f'export/android/debug_keystore = "{ks}"\n'
-    f'export/android/debug_keystore_user = "{alias}"\n'
-    f'export/android/debug_keystore_pass = "{spass}"\n'
-)
-pathlib.Path("export_credentials.cfg").write_text(
-    '[preset.0.options]\n\n'
-    f'keystore/release="{ks}"\n'
-    f'keystore/release_user="{alias}"\n'
-    f'keystore/release_password="{kpass}"\n'
-)
-PY
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "%s"\nexport/android/debug_keystore_pass = "%s"\n' \
+            "${ANDROID_HOME}" "${JAVA_HOME}" "${KS_FILE}" "${ALIAS}" "${STOREPASS}" > ~/.config/godot/editor_settings-4.7.tres
+          printf '[preset.0.options]\n\nkeystore/release="%s"\nkeystore/release_user="%s"\nkeystore/release_password="%s"\n' \
+            "${KS_FILE}" "${ALIAS}" "${KEYPASS}" > export_credentials.cfg
           mkdir -p build
           godot --headless --path . --export-release "Android" "build/racelore-v${VER}-android.apk"
           rm -f "${KS_FILE}" export_credentials.cfg
