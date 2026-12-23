@@ -155,6 +155,12 @@ func restart_race() -> void:
 		if rs.ai != null:
 			rs.ai.snap_to_nearest_sample()
 			rs.ai.set_current_lap(1)
+
+	var cam: ChaseCamera = _track.get_node_or_null("ChaseCamera") as ChaseCamera
+	if cam != null:
+		cam.snap_to_target()
+		if state == RaceState.COUNTDOWN and DisplayServer.get_name() != "headless" and not all_ai_mode:
+			cam.start_intro_sweep(config.countdown_seconds)
 			rs.ai.active = (not rs.is_player and state == RaceState.RACING)
 
 		var ab: AbilityController = rs.car.get_node_or_null("AbilityController") as AbilityController
@@ -391,6 +397,9 @@ func _finish_race_for_player() -> void:
 		pr.ai.active = true
 	if _hud != null:
 		_show_hud_results()
+	var cam: ChaseCamera = _track.get_node_or_null("ChaseCamera") as ChaseCamera
+	if cam != null and DisplayServer.get_name() != "headless" and not all_ai_mode:
+		cam.start_finish_orbit()
 	var am: AudioManager = AudioManager.get_or_create(self)
 	if am != null:
 		am.play_finish()

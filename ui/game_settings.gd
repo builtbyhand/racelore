@@ -4,9 +4,11 @@ extends RefCounted
 const SETTINGS_PATH: String = "user://racelore_settings.cfg"
 
 const DIFFICULTY_NAMES: Array[String] = ["Easy", "Normal", "Hard"]
+const CAMERA_PRESET_NAMES: Array[String] = ["Close", "Normal", "Far"]
 
 static var _loaded: bool = false
 static var quality_preset: String = "High"
+static var camera_preset: int = 1
 static var camera_shake: bool = true
 static var steering_sensitivity: float = 1.0
 static var control_layout: String = "stick"
@@ -47,6 +49,7 @@ static func load_from(path: String = SETTINGS_PATH) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) == OK:
 		quality_preset = str(cfg.get_value("video", "quality_preset", quality_preset))
+		camera_preset = clampi(int(cfg.get_value("video", "camera_preset", 1)), 0, 2)
 		camera_shake = bool(cfg.get_value("video", "camera_shake", true))
 		battery_saver_30fps = bool(cfg.get_value("video", "battery_saver_30fps", false))
 		auto_quality = bool(cfg.get_value("video", "auto_quality", true))
@@ -106,6 +109,7 @@ static func run_first_launch_device_check() -> String:
 static func save_to(path: String = SETTINGS_PATH) -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("video", "quality_preset", quality_preset)
+	cfg.set_value("video", "camera_preset", camera_preset)
 	cfg.set_value("video", "camera_shake", camera_shake)
 	cfg.set_value("video", "battery_saver_30fps", battery_saver_30fps)
 	cfg.set_value("video", "auto_quality", auto_quality)

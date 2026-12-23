@@ -5,6 +5,7 @@ signal closed
 
 var _margin: MarginContainer
 var _quality_btn: Button
+var _cam_preset_btn: Button
 var _diff_btn: Button
 var _battery_btn: Button
 var _auto_qual_btn: Button
@@ -79,6 +80,10 @@ func _build_ui() -> void:
 			var idx: int = names.find(GameSettings.quality_preset)
 			GameSettings.quality_preset = names[(idx + 1) % names.size()]
 			_refresh_labels()
+	)
+	_cam_preset_btn = _add_cycle_row(grid, "Camera Distance", func() -> void:
+		GameSettings.camera_preset = (GameSettings.camera_preset + 1) % 3
+		_refresh_labels()
 	)
 	_diff_btn = _add_cycle_row(grid, "AI Difficulty", func() -> void:
 		GameSettings.ai_difficulty = (GameSettings.ai_difficulty + 1) % 3
@@ -196,6 +201,7 @@ func _add_slider_row(grid: GridContainer, title_str: String, min_v: float, max_v
 
 func _refresh_labels() -> void:
 	_quality_btn.text = GameSettings.quality_preset
+	_cam_preset_btn.text = GameSettings.CAMERA_PRESET_NAMES[clampi(GameSettings.camera_preset, 0, 2)]
 	_diff_btn.text = GameSettings.DIFFICULTY_NAMES[clampi(GameSettings.ai_difficulty, 0, 2)]
 	_battery_btn.text = "ON (30 FPS)" if GameSettings.battery_saver_30fps else "OFF (60 FPS)"
 	_auto_qual_btn.text = "ON" if GameSettings.auto_quality else "OFF"
