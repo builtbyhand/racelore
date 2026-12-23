@@ -24,6 +24,10 @@ var race_time: float = 0.0
 var all_ai_mode: bool = false
 var skip_countdown: bool = false
 var player_finished: bool = false
+var difficulty: int = 1
+var time_trial: bool = false
+var total_laps: int = 3
+var best_lap_time: float = -1.0
 
 var _track: Node3D = null
 var _track_data: TrackRaceData = null
@@ -36,6 +40,7 @@ var _go_banner_timer: float = 0.0
 var _last_countdown_num: int = -1
 var _was_player_boosting: bool = false
 var _start_boost_primed: bool = false
+var _lap_start_time: float = 0.0
 
 
 func setup(track: Node3D, player_car: Car, p_all_ai: bool = false, p_skip_countdown: bool = false, show_hud: bool = true) -> void:
@@ -44,6 +49,9 @@ func setup(track: Node3D, player_car: Car, p_all_ai: bool = false, p_skip_countd
 	skip_countdown = p_skip_countdown
 	if config == null:
 		config = DEFAULT_CONFIG
+	difficulty = GameSettings.ai_difficulty
+	time_trial = GameSettings.time_trial_mode and not all_ai_mode
+	total_laps = GameSettings.race_laps if not all_ai_mode else config.total_laps
 	_track_data = track.get_race_data()
 
 	_spawn_racers(player_car)
@@ -64,7 +72,8 @@ func _spawn_racers(player_car: Car) -> void:
 	_cars.clear()
 	_racers.clear()
 
-	for i: int in RACER_ROSTER.size():
+	var racer_count: int = 1 if time_trial else RACER_ROSTER.size()
+	for i: int in racer_count:
 		var entry: Array = RACER_ROSTER[i]
 		var tuning: CarTuning = load(entry[0] as String) as CarTuning
 		var profile: DriverProfile = load(entry[1] as String) as DriverProfile
@@ -110,11 +119,14 @@ func _spawn_racers(player_car: Car) -> void:
 		ai.name = "AiDriver_%d" % rs.index
 		add_child(ai)
 		ai.setup(rs.car, rs.index, _track_data.road_samples, _track_data.shortcut_samples, _cars)
+		ai.set_difficulty(difficulty)
 		rs.ai = ai
 
 
 func restart_race() -> void:
 	race_time = 0.0
+	_lap_start_time = 0.0
+	best_lap_time = -1.0
 	_go_banner_timer = 0.0
 	_start_boost_primed = false
 	player_finished = false
@@ -132,7 +144,7 @@ func restart_race() -> void:
 		rs.finish_time = 0.0
 		rs.road_sample_idx = _track_data.start_sample_idx
 
-		var grid_xf: Transform3D = _track_data.grid_transforms[rs.grid_slot]
+		var grid_xf: Transform3D = _track_data.grid_transforms[0 if time_trial else rs.grid_slot]
 		rs.car.global_transform = grid_xf
 		rs.car.linear_velocity = Vector3.ZERO
 		rs.car.angular_velocity = Vector3.ZERO
@@ -180,7 +192,7 @@ func _physics_process(delta: float) -> void:
 				if am != null:
 					am.play_countdown(false)
 			_hud.set_countdown(str(maxi(count_num, 1)), true)
-			_hud.update_race_hud(_racers[0].position, _racers.size(), 1, config.total_laps, 0.0, 0, false)
+			_hud.update_race_hud(_racers[0].position, _racers.size(), 1, total_laps, 0.0, 0, false)
 		if _countdown_timer <= 0.0:
 			_begin_race()
 		return
@@ -199,7 +211,7 @@ func _physics_process(delta: float) -> void:
 		var kmh: int = roundi(absf(pr.car.get_forward_speed()) * 3.6)
 		var wrong_way: bool = false if player_finished else _is_car_wrong_way(pr.car)
 		var display_time: float = pr.finish_time if pr.finished else race_time
-		_hud.update_race_hud(pr.position, _racers.size(), pr.lap, config.total_laps, display_time, kmh, wrong_way)
+		_hud.update_race_hud(pr.position, _racers.size(), pr.lap, total_laps, display_time, kmh, wrong_way)
 		var ab: AbilityController = pr.car.get_node_or_null("AbilityController") as AbilityController
 		var it: ItemController = pr.car.get_node_or_null("ItemController") as ItemController
 		var ab_name: String = ab.data.display_name if (ab != null and ab.data != null) else "Ability"
@@ -255,7 +267,16 @@ func _update_checkpoints_and_laps() -> void:
 		else:
 			var local_p: Vector3 = start_inv * pos
 			if local_p.z <= 0.0 and local_p.z >= -config.finish_line_depth and absf(local_p.x) < config.finish_line_half_width:
-				if rs.lap >= config.total_laps:
+				if rs.is_player:
+					var lap_dur: float = race_time - _lap_start_time
+					_lap_start_time = race_time
+					if lap_dur > 5.0:
+						if best_lap_time <= 0.0 or lap_dur < best_lap_time:
+							best_lap_time = lap_dur
+						var tid: String = str(_track.get("layout_data").track_id) if (_track != null and _track.get("layout_data") != null) else "meadow"
+						var cid: String = rs.car.tuning.car_id if (rs.car != null and rs.car.tuning != null) else "buggy"
+						GameSettings.record_lap_time(tid, cid, lap_dur)
+				if rs.lap >= total_laps:
 					rs.finished = true
 					rs.finish_time = race_time
 					if rs.is_player:
@@ -284,16 +305,17 @@ func _update_standings_and_rubber_banding() -> void:
 			it.total_racers = _racers.size()
 
 	var ref_progress: float = _racers[0].progress if not all_ai_mode else sorted[0].progress
+	var diff_mult: float = 0.88 if difficulty == 0 else (1.0 if difficulty == 1 else 1.06)
 	for rs: RacerState in _racers:
 		if rs.ai == null or not rs.ai.active:
 			continue
 		var delta_prog: float = rs.progress - ref_progress
 		if delta_prog > config.rubber_band_ahead_dist:
-			rs.ai.rubber_band_throttle = config.rubber_band_slow_throttle
+			rs.ai.rubber_band_throttle = config.rubber_band_slow_throttle * diff_mult
 		elif delta_prog < config.rubber_band_behind_dist:
-			rs.ai.rubber_band_throttle = config.rubber_band_fast_throttle
+			rs.ai.rubber_band_throttle = config.rubber_band_fast_throttle * diff_mult
 		else:
-			rs.ai.rubber_band_throttle = config.rubber_band_normal_throttle
+			rs.ai.rubber_band_throttle = config.rubber_band_normal_throttle * diff_mult
 
 
 func _compute_road_progress(rs: RacerState) -> float:
@@ -358,6 +380,10 @@ func _compute_road_progress(rs: RacerState) -> float:
 func _finish_race_for_player() -> void:
 	player_finished = true
 	var pr: RacerState = _racers[0]
+	var tid: String = str(_track.get("layout_data").track_id) if (_track != null and _track.get("layout_data") != null) else "meadow"
+	var cid: String = pr.car.tuning.car_id if (pr.car != null and pr.car.tuning != null) else "buggy"
+	GameSettings.record_race_time(tid, cid, pr.finish_time)
+	GameSettings.save_to()
 	pr.car.use_player_input = false
 	if pr.ai != null:
 		pr.ai.snap_to_nearest_sample()

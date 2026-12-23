@@ -8,6 +8,7 @@ var shortcut_samples: Array[Transform3D] = []
 var other_cars: Array[Car] = []
 var active: bool = false
 var rubber_band_throttle: float = 1.0
+var difficulty: int = 1
 
 var _closest_idx: int = 0
 var _base_lane: float = 0.0
@@ -22,7 +23,19 @@ var _stuck_timer: float = 0.0
 var _reverse_timer: float = 0.0
 var _item_hold_timer: float = 0.0
 var _ai_action_cd: float = 0.0
+var _mistake_timer: float = 0.0
+var _mistake_steer: float = 0.0
 var _rng := RandomNumberGenerator.new()
+
+
+func set_difficulty(diff: int) -> void:
+	difficulty = clampi(diff, 0, 2)
+	if difficulty == 0:
+		_shortcut_chance = 0.12
+	elif difficulty == 1:
+		_shortcut_chance = 0.28 + 0.06 * float(racer_index % 4)
+	else:
+		_shortcut_chance = 0.50 + 0.08 * float(racer_index % 3)
 
 
 func setup(p_car: Car, p_index: int, p_road: Array[Transform3D], p_shortcut: Array[Transform3D], p_others: Array[Car]) -> void:
@@ -141,13 +154,21 @@ func _physics_process(delta: float) -> void:
 	if to_target.length_squared() > 0.01 and fwd.length_squared() > 0.01:
 		var fwd_n: Vector3 = fwd.normalized()
 		var angle: float = fwd_n.signed_angle_to(to_target.normalized(), Vector3.UP)
-		steer_cmd = clampf(angle * 2.5, -1.0, 1.0)
+		steer_cmd = clampf(angle * (2.1 if difficulty == 0 else 2.5), -1.0, 1.0)
+		if difficulty == 0 and not on_jump_zone:
+			_mistake_timer -= delta
+			if _mistake_timer <= 0.0:
+				_mistake_timer = _rng.randf_range(2.2, 4.0)
+				_mistake_steer = _rng.randf_range(-0.22, 0.22) if _rng.randf() < 0.45 else 0.0
+			steer_cmd = clampf(steer_cmd + _mistake_steer * 0.4, -1.0, 1.0)
 		if not on_jump_zone and not _on_shortcut and speed > 21.0 and to_ahead.length_squared() > 0.01:
 			var curve_ang: float = absf(fwd_n.signed_angle_to(to_ahead.normalized(), Vector3.UP))
-			if curve_ang > 0.44 and absf(steer_cmd) > 0.48:
+			var drift_thresh: float = 0.56 if difficulty == 0 else (0.44 if difficulty == 1 else 0.38)
+			if curve_ang > drift_thresh and absf(steer_cmd) > 0.48:
 				drift_cmd = true
 
-	var throttle: float = 1.0 if on_jump_zone else rubber_band_throttle
+	var diff_scale: float = 0.78 if difficulty == 0 else (0.94 if difficulty == 1 else 1.04)
+	var throttle: float = 1.0 if on_jump_zone else clampf(rubber_band_throttle * diff_scale, 0.65, 1.08)
 	car.set_controls(throttle, 0.0, steer_cmd, drift_cmd)
 	_update_abilities_and_items(pos, fwd, steer_cmd, speed, on_jump_zone, delta)
 
@@ -207,8 +228,8 @@ func _update_abilities_and_items(pos: Vector3, fwd: Vector3, steer_cmd: float, s
 				use_ab = _has_rival_with_item_ahead(pos, fwd_n, ab.data.range_distance)
 			"tansy_shield":
 				use_ab = _has_rival_near(pos, 20.0)
-		if use_ab and ab.try_activate():
-			_ai_action_cd = 1.0
+		if use_ab and (difficulty > 0 or _rng.randf() < 0.55) and ab.try_activate():
+			_ai_action_cd = 2.6 if difficulty == 0 else (1.2 if difficulty == 1 else 0.7)
 			return
 
 	var it: ItemController = car.get_node_or_null("ItemController") as ItemController
@@ -228,7 +249,7 @@ func _update_abilities_and_items(pos: Vector3, fwd: Vector3, steer_cmd: float, s
 			use_it = _has_rival_in_cone(pos, -fwd_n, 18.0, 0.40) or _item_hold_timer > 4.5
 	if use_it and it.try_use_item():
 		_item_hold_timer = 0.0
-		_ai_action_cd = 0.8
+		_ai_action_cd = 2.2 if difficulty == 0 else (1.0 if difficulty == 1 else 0.6)
 
 
 func _has_rival_near(pos: Vector3, radius: float) -> bool:
