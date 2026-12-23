@@ -41,6 +41,9 @@ godot --headless --path . --script tools/check_release.gd
 ### Build Commands
 
 ```bash
+# Check installed SDKs, Java 17, adb, and export templates
+./tools/doctor.sh
+
 # Build every target supported on the current machine (skips unavailable ones cleanly)
 ./tools/build_all.sh
 
