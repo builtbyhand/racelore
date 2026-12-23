@@ -32,6 +32,9 @@ var _master_slider: HSlider
 var _music_slider: HSlider
 var _sfx_slider: HSlider
 var _back_btn: Button
+var _more_hint_lbl: Label
+var _fade_rect: TextureRect
+var _focus_items: Array[Control] = []
 
 
 func _ready() -> void:
@@ -76,16 +79,77 @@ func _build_ui() -> void:
 	root_box.add_child(title)
 
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(690.0, 420.0)
+	_scroll.custom_minimum_size = Vector2(690.0, 400.0)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_box.add_child(_scroll)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	_scroll.follow_focus = true
+
+	var scroll_wrap := Control.new()
+	scroll_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_wrap.custom_minimum_size = Vector2(690.0, 400.0)
+	scroll_wrap.clip_contents = true
+	root_box.add_child(scroll_wrap)
+
+	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll_wrap.add_child(_scroll)
+
+	var vbar := _scroll.get_v_scroll_bar()
+	if vbar != null:
+		vbar.custom_minimum_size = Vector2(12.0, 0.0)
+		var track_sb := StyleBoxFlat.new()
+		track_sb.bg_color = Color(0.10, 0.16, 0.26, 0.85)
+		track_sb.set_corner_radius_all(6)
+		var grab_sb := StyleBoxFlat.new()
+		grab_sb.bg_color = Color(0.42, 0.76, 1.0, 0.92)
+		grab_sb.set_corner_radius_all(6)
+		vbar.add_theme_stylebox_override("scroll", track_sb)
+		vbar.add_theme_stylebox_override("grabber", grab_sb)
+		vbar.add_theme_stylebox_override("grabber_highlight", grab_sb)
+		vbar.add_theme_stylebox_override("grabber_pressed", grab_sb)
+		vbar.value_changed.connect(func(_v: float) -> void: _update_scroll_hints())
+
+	var scroll_pad := MarginContainer.new()
+	scroll_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_pad.add_theme_constant_override("margin_right", 18)
+	scroll_pad.add_theme_constant_override("margin_bottom", 28)
+	_scroll.add_child(scroll_pad)
 
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 20)
 	grid.add_theme_constant_override("v_separation", 12)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(grid)
+	scroll_pad.add_child(grid)
+
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.05, 0.09, 0.17, 0.0))
+	grad.set_color(1, Color(0.05, 0.09, 0.17, 0.94))
+	var gtex := GradientTexture2D.new()
+	gtex.gradient = grad
+	gtex.width = 8
+	gtex.height = 48
+	gtex.fill_from = Vector2(0.0, 0.0)
+	gtex.fill_to = Vector2(0.0, 1.0)
+	_fade_rect = TextureRect.new()
+	_fade_rect.texture = gtex
+	_fade_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fade_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_rect.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_fade_rect.offset_top = -44.0
+	_fade_rect.offset_right = -14.0
+	scroll_wrap.add_child(_fade_rect)
+
+	_more_hint_lbl = UiTheme.make_label("v  More settings below  v", 15, Color(1.0, 0.90, 0.35))
+	_more_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_more_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_more_hint_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_more_hint_lbl.offset_top = -24.0
+	_more_hint_lbl.offset_bottom = -2.0
+	_more_hint_lbl.offset_right = -14.0
+	scroll_wrap.add_child(_more_hint_lbl)
 
 	_quality_btn = _add_cycle_row(grid, "Quality Preset", func() -> void:
 		var names: Array[String] = QualityManager.get_preset_names()
@@ -179,7 +243,9 @@ func _build_ui() -> void:
 	root_box.add_child(_back_btn)
 
 	_refresh_labels()
+	_wire_focus_chain()
 	_build_controls_overlay()
+	call_deferred("_update_scroll_hints")
 
 
 func _add_cycle_row(grid: GridContainer, title_str: String, on_press: Callable) -> Button:
@@ -199,6 +265,7 @@ func _add_cycle_row(grid: GridContainer, title_str: String, on_press: Callable) 
 		if am != null:
 			am.play_ui_focus()
 	)
+	_focus_items.append(btn)
 	grid.add_child(btn)
 	return btn
 
@@ -217,9 +284,11 @@ func _add_slider_row(grid: GridContainer, title_str: String, min_v: float, max_v
 	slider.max_value = max_v
 	slider.step = step_v
 	slider.value = cur_v
-	slider.custom_minimum_size = Vector2(180.0, 36.0)
+	slider.custom_minimum_size = Vector2(180.0, 48.0)
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.focus_mode = Control.FOCUS_ALL
 	slider.value_changed.connect(on_change)
+	_focus_items.append(slider)
 	hbox.add_child(slider)
 
 	var val_lbl := UiTheme.make_label("%.2f" % cur_v, 18, Color(0.85, 0.95, 1.0))
@@ -258,7 +327,39 @@ func _fit_to_viewport() -> void:
 	var pw: float = minf(760.0, avail_w)
 	var ph: float = minf(640.0, avail_h)
 	_panel.custom_minimum_size = Vector2(pw, ph)
-	_scroll.custom_minimum_size = Vector2(maxf(400.0, pw - 50.0), maxf(220.0, ph - 140.0))
+	var sw: float = maxf(400.0, pw - 50.0)
+	var sh: float = maxf(220.0, ph - 140.0)
+	var wrap := _scroll.get_parent() as Control
+	if wrap != null:
+		wrap.custom_minimum_size = Vector2(sw, sh)
+	_scroll.custom_minimum_size = Vector2(sw, sh)
+	call_deferred("_update_scroll_hints")
+
+
+func _wire_focus_chain() -> void:
+	var chain: Array[Control] = []
+	for c: Control in _focus_items:
+		if is_instance_valid(c):
+			chain.append(c)
+	if is_instance_valid(_back_btn):
+		chain.append(_back_btn)
+	for i: int in chain.size():
+		var cur: Control = chain[i]
+		var prev: Control = chain[(i - 1 + chain.size()) % chain.size()]
+		var nxt: Control = chain[(i + 1) % chain.size()]
+		cur.focus_neighbor_top = cur.get_path_to(prev)
+		cur.focus_neighbor_bottom = cur.get_path_to(nxt)
+
+
+func _update_scroll_hints() -> void:
+	if _scroll == null or _fade_rect == null or _more_hint_lbl == null:
+		return
+	var vbar := _scroll.get_v_scroll_bar()
+	var has_more: bool = false
+	if vbar != null and vbar.max_value > vbar.page + 4.0:
+		has_more = (_scroll.scroll_vertical + vbar.page) < (vbar.max_value - 6.0)
+	_fade_rect.visible = has_more
+	_more_hint_lbl.visible = has_more
 
 
 func _build_controls_overlay() -> void:
@@ -398,7 +499,9 @@ func open_menu() -> void:
 	_music_slider.value = GameSettings.music_volume
 	_sfx_slider.value = GameSettings.sfx_volume
 	_refresh_labels()
+	_wire_focus_chain()
 	_build_controls_overlay()
+	call_deferred("_update_scroll_hints")
 	UiTheme.apply_safe_margins(_margin, 24)
 	visible = true
 	_quality_btn.grab_focus()

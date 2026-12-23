@@ -1,4 +1,5 @@
 extends Node
+const PromptIcons := preload("res://ui/prompt_icons.gd")
 ## Renders every screen at all 10 true resolutions inside a SubViewport, burns
 ## resolution/aspect/safe-area into the top-left, saves raw PNGs in
 ## screenshots/platform_shots/, and builds aspect-preserving 1920x1080 sheets.
@@ -24,6 +25,40 @@ func _run() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.own_world_3d = true
 	add_child(vp)
+
+	if "--settings-shots" in OS.get_cmdline_user_args():
+		var menu_sc_s: PackedScene = load("res://ui/main_menu.tscn") as PackedScene
+		var menu_s: MainMenu = menu_sc_s.instantiate() as MainMenu
+		vp.add_child(menu_s)
+		await _wait_frames(8)
+		var target_res: Array[String] = ["1024x768", "1920x1080", "2400x1080", "2796x1290"]
+		for spec: Dictionary in PlatformInfo.PLATFORM_SHOT_SPECS:
+			var w: int = int(spec["w"])
+			var h: int = int(spec["h"])
+			if not (("%dx%d" % [w, h]) in target_res):
+				continue
+			var safe_m: Vector4 = spec["safe"] as Vector4
+			var aspect_s: String = str(spec["aspect"])
+			var form: String = str(spec["form"])
+			_apply_vp_scale(vp, w, h, safe_m)
+			PlatformInfo.set_simulated_platform("android" if form != "desktop" else "linux", form)
+			menu_s.show_screen_for_capture(MainMenu.Screen.SETTINGS)
+			await _wait_frames(6)
+			var img_s: Image = _grab_with_stamp(vp, w, h, aspect_s, safe_m, "settings")
+			img_s.save_png(ProjectSettings.globalize_path("%s/settings_%dx%d.png" % [OUT_DIR, w, h]))
+		menu_s.queue_free()
+		vp.queue_free()
+		await _wait_frames(3)
+		PromptIcons.clear_cache()
+		_build_letterbox_grid("res://screenshots/sheet_final_settings.png", 2, 2, [
+			["settings_1024x768.png", "Settings 1024x768 (4:3)"],
+			["settings_1920x1080.png", "Settings 1920x1080 (16:9)"],
+			["settings_2400x1080.png", "Settings 2400x1080 (Notch)"],
+			["settings_2796x1290.png", "Settings 2796x1290 (Island)"],
+		])
+		print("SETTINGS_SHOTS_SAVED")
+		get_tree().quit(0)
+		return
 
 	# 1. Capture Menu screens (title, track_select, settings) across all 10 specs
 	var menu_sc: PackedScene = load("res://ui/main_menu.tscn") as PackedScene
@@ -198,14 +233,18 @@ func _grab_with_stamp(vp: SubViewport, w: int, h: int, aspect_s: String, safe_m:
 
 
 func _build_letterbox_sheet(out_path: String, items: Array) -> void:
+	_build_letterbox_grid(out_path, 3, 2, items)
+
+
+func _build_letterbox_grid(out_path: String, cols: int, rows: int, items: Array) -> void:
 	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.06, 0.08, 0.13, 1.0))
-	var tile_w: int = 640
-	var tile_h: int = 540
+	var tile_w: int = 1920 / cols
+	var tile_h: int = 1080 / rows
 	var pad: int = 12
-	for idx: int in mini(items.size(), 6):
-		var col_i: int = idx % 3
-		var row_i: int = idx / 3
+	for idx: int in mini(items.size(), cols * rows):
+		var col_i: int = idx % cols
+		var row_i: int = idx / cols
 		var tx: int = col_i * tile_w
 		var ty: int = row_i * tile_h
 		# Visible tile border

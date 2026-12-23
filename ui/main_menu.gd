@@ -133,7 +133,7 @@ func _ready() -> void:
 			if arg == "--ui-shots":
 				call_deferred("_launch_ui_shots")
 				return
-			if arg == "--platform-shots":
+			if arg == "--platform-shots" or arg == "--settings-shots":
 				call_deferred("_launch_platform_shots")
 				return
 			if arg in ["--fx-sheets", "--profile-mobile", "--profile-fps", "--drive", "--no-race"] or arg.begins_with("--cam=") or arg.begins_with("--shot=") or arg.begins_with("--race-shot="):
