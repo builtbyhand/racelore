@@ -79,7 +79,7 @@ static func apply_preset(root: Node, preset_name: String) -> QualityPreset:
 		return null
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility" and preset_name in ["High", "Ultra"]:
 		preset = get_preset("Medium")
-		_active_preset = preset
+	_active_preset = preset
 
 	if root != null and root.get_viewport() != null:
 		var vp: Viewport = root.get_viewport()

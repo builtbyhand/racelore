@@ -393,8 +393,10 @@ static func spawn_ambient_critters(parent: Node3D, node_name: String, homes: Arr
 static func _add_critter_box(st: SurfaceTool, center: Vector3, size: Vector3, col: Color) -> void:
 	var bm := BoxMesh.new()
 	bm.size = size
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bm.get_mesh_arrays())
 	var mdt := MeshDataTool.new()
-	mdt.create_from_surface(bm, 0)
+	mdt.create_from_surface(am, 0)
 	var lin_col: Color = col.srgb_to_linear()
 	for fi: int in mdt.get_face_count():
 		for vi: int in 3:

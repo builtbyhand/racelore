@@ -344,11 +344,11 @@ func _build_rock_tunnel_lodge_and_jump() -> void:
 	var exit_xf: Transform3D = road_samples[t_end % n]
 	var mid_xf: Transform3D = road_samples[((t_start + t_end) / 2) % n]
 	register_dark_zone(mid_xf.origin, 34.0)
-	var hare_homes: Array[Vector3] = [
-		Vector3(-258.0, 0.4, 118.0), Vector3(-242.0, 0.4, 72.0),
-		Vector3(-140.0, 0.4, 180.0), Vector3(45.0, 0.4, 160.0),
-		Vector3(110.0, 0.4, -120.0), Vector3(-90.0, 0.4, -150.0),
-	]
+	var hare_homes: Array[Vector3] = []
+	if n > 20:
+		for frac: float in [0.05, 0.14, 0.44, 0.62, 0.78, 0.90]:
+			var xf_h: Transform3D = road_samples[int(frac * float(n)) % n]
+			hare_homes.append(xf_h.origin + xf_h.basis.x * 11.5)
 	TrackSceneryUtils.spawn_ambient_critters(self, "FrostbiteHares", hare_homes, Color(0.95, 0.97, 1.0), "hop")
 	var exit_light := OmniLight3D.new()
 	exit_light.light_color = Color(0.75, 0.90, 1.0)

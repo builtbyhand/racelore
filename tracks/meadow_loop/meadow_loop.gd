@@ -608,11 +608,11 @@ func _configure_meadow_sky_and_life() -> void:
 		register_dark_zone(mid_pos, 26.0)
 		var exit_xf: Transform3D = road_samples[t_e % rn]
 		TrackSceneryUtils.add_god_ray_card(self, "MeadowTunnelExit", exit_xf.origin + Vector3(0.0, 4.2, 0.0), Vector3(14.0, 22.0, -18.0), Vector2(18.0, 28.0), Color(1.0, 0.92, 0.68), 0.38)
-	var rabbit_homes: Array[Vector3] = [
-		Vector3(-254.0, 0.4, 148.0), Vector3(-248.0, 0.4, 132.0),
-		Vector3(38.0, 0.4, 188.0), Vector3(52.0, 0.4, 198.0),
-		Vector3(128.0, 0.4, 92.0), Vector3(-110.0, 0.4, -140.0),
-	]
+	var rabbit_homes: Array[Vector3] = []
+	if rn > 20:
+		for frac: float in [0.04, 0.08, 0.24, 0.48, 0.72, 0.88]:
+			var xf_r: Transform3D = road_samples[int(frac * float(rn)) % rn]
+			rabbit_homes.append(xf_r.origin + xf_r.basis.x * 11.5)
 	TrackSceneryUtils.spawn_ambient_critters(self, "MeadowRabbits", rabbit_homes, Color(0.86, 0.74, 0.58), "hop")
 	TrackSceneryUtils.add_static_sky_probe(self, Vector3(0.0, 40.0, 0.0), Vector3(1400.0, 300.0, 1400.0), Color(0.75, 0.88, 1.0), 0.55)
 	TrackSceneryUtils.add_god_ray_card(self, "SunShaftStart", Vector3(-255.0, 26.0, 28.0), Vector3(12.0, 35.0, -22.0), Vector2(34.0, 56.0), Color(1.0, 0.93, 0.72), 0.36)

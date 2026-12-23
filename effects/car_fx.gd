@@ -453,7 +453,6 @@ func _physics_process(delta: float) -> void:
 		var pool: EffectPool = EffectPool.get_or_create(car)
 		if pool != null and not distant_skip:
 			var ign_pos: Vector3 = car.global_position + car.global_basis.z * 1.25 + Vector3.UP * 0.38
-			pool.play_shockwave(ign_pos, -car.global_basis.z, Color(1.0, 0.58, 0.16))
 			pool.play_sparkle_burst(ign_pos, Color(1.0, 0.78, 0.28))
 		if car.use_player_input:
 			_add_cam_trauma(0.24)
@@ -719,6 +718,8 @@ func _add_gpu_fx(fx_name: String, amount: int, lifetime: float, mesh: Mesh, proc
 	gp.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	gp.visibility_range_end = 85.0
 	gp.draw_pass_1 = mesh
+	if mesh is PrimitiveMesh and (mesh as PrimitiveMesh).material != null:
+		gp.material_override = (mesh as PrimitiveMesh).material
 	gp.process_material = proc
 	gp.position = pos
 	add_child(gp)

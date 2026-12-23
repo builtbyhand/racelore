@@ -34,6 +34,7 @@ func _ready() -> void:
 
 	_refl_cam = Camera3D.new()
 	_refl_cam.name = "PlanarReflCam"
+	_refl_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_refl_cam.cull_mask = 1
 	_sub_vp.add_child(_refl_cam)
 

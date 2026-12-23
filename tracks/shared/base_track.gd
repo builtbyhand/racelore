@@ -288,6 +288,8 @@ func _update_shared_animations(delta: float) -> void:
 	for bn: Node in get_tree().get_nodes_in_group("animated_birds"):
 		if bn is MultiMeshInstance3D:
 			var mmi := bn as MultiMeshInstance3D
+			if mmi.physics_interpolation_mode != Node.PHYSICS_INTERPOLATION_MODE_OFF:
+				mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			var mm := mmi.multimesh
 			var center: Vector3 = mmi.get_meta("bird_center", Vector3.ZERO) as Vector3
 			if mm != null:
@@ -300,6 +302,8 @@ func _update_shared_animations(delta: float) -> void:
 	for cn: Node in get_tree().get_nodes_in_group("animated_critters"):
 		if cn is MultiMeshInstance3D:
 			var mmi := cn as MultiMeshInstance3D
+			if mmi.physics_interpolation_mode != Node.PHYSICS_INTERPOLATION_MODE_OFF:
+				mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			var mm := mmi.multimesh
 			var homes: PackedVector3Array = mmi.get_meta("critter_homes", PackedVector3Array()) as PackedVector3Array
 			var cmode: String = str(mmi.get_meta("critter_mode", "hop"))
