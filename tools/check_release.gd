@@ -79,8 +79,65 @@ func _run() -> void:
 		failures += 1
 	hud.free()
 
+	# 6. Export presets present for Android, Windows, Linux, iOS
+	checks += 1
+	var ep := ConfigFile.new()
+	if ep.load("res://export_presets.cfg") != OK:
+		push_error("CHECK_RELEASE FAIL: missing export_presets.cfg")
+		failures += 1
+	else:
+		var found_names: Array[String] = []
+		for sec: String in ep.get_sections():
+			if ep.has_section_key(sec, "name"):
+				found_names.append(str(ep.get_value(sec, "name")))
+		for req_p: String in ["Android", "Android AAB", "Windows Desktop", "Linux", "iOS"]:
+			if not (req_p in found_names):
+				push_error("CHECK_RELEASE FAIL: missing export preset %s" % req_p)
+				failures += 1
+
+	# 7. Required Effekseer GDExtension platform binaries present
+	var req_bins: Array[String] = [
+		"res://addons/effekseer/bin/linux/libeffekseer.x86_64.so",
+		"res://addons/effekseer/bin/windows/libeffekseer.x86_64.dll",
+		"res://addons/effekseer/bin/android/libeffekseer.arm64.so",
+		"res://addons/effekseer/bin/ios/libeffekseer.xcframework/ios-arm64/libeffekseer.a",
+		"res://addons/effekseer/bin/ios/libgodot-cpp.xcframework/ios-arm64/libgodot-cpp.a",
+	]
+	for bpath: String in req_bins:
+		checks += 1
+		if not FileAccess.file_exists(ProjectSettings.globalize_path(bpath)):
+			push_error("CHECK_RELEASE FAIL: missing GDExtension binary %s" % bpath)
+			failures += 1
+
+	# 8. No scattered OS.get_name() in game code outside platform/platform_info.gd
+	checks += 1
+	var os_hits: Array[String] = []
+	_scan_os_calls(ProjectSettings.globalize_path("res://"), os_hits)
+	if not os_hits.is_empty():
+		push_error("CHECK_RELEASE FAIL: scattered OS.get_name() outside platform_info.gd: %s" % str(os_hits))
+		failures += 1
+
 	print("CHECK_RELEASE: %d checks run, %d failures, textures=%.2f MB" % [checks, failures, float(tex_bytes) / (1024.0 * 1024.0)])
 	quit(1 if failures > 0 else 0)
+
+
+func _scan_os_calls(dir_path: String, out_hits: Array[String]) -> void:
+	var da := DirAccess.open(dir_path)
+	if da == null:
+		return
+	da.list_dir_begin()
+	var fn := da.get_next()
+	while fn != "":
+		if not fn.begins_with("."):
+			var full := dir_path.path_join(fn)
+			if da.current_is_dir():
+				if not (fn in ["addons", "tests", "tools", "platform", "build", "screenshots"]):
+					_scan_os_calls(full, out_hits)
+			elif fn.ends_with(".gd"):
+				var txt := FileAccess.get_file_as_string(full)
+				if txt.contains("OS.get_name("):
+					out_hits.append(full)
+		fn = da.get_next()
 
 
 func _dir_bytes(path: String) -> int:

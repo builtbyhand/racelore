@@ -56,6 +56,11 @@ func _run_all() -> void:
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
 		quit(1 if _failures > 0 else 0)
 		return
+	if only_test == "platform":
+		await _test_cross_platform()
+		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
+		quit(1 if _failures > 0 else 0)
+		return
 	if only_test == "ai_race":
 		await _test_phase5_eight_ai_three_lap_race()
 		print("SUMMARY: %d tests run, %d failures" % [_tests_run, _failures])
@@ -88,6 +93,7 @@ func _run_all() -> void:
 	await _test_phase9_new_tracks()
 	await _test_phase10_polish_and_balance()
 	await _test_visual_feel_pass()
+	await _test_cross_platform()
 	await _test_phase5_eight_ai_three_lap_race()
 	await _test_five_minute_stability()
 
@@ -2269,3 +2275,54 @@ func _test_visual_feel_pass() -> void:
 		_assert_true(not bool(rm.call("_is_car_wrong_way", pcar)), "WRONG WAY must not trigger while airborne")
 	m_inst.queue_free()
 	await _step_frames(4)
+
+
+func _test_cross_platform() -> void:
+	print("[TEST] cross-platform layer, safe areas, input switching & UI bounds")
+	for plat: String in ["android", "ios", "linux", "windows"]:
+		for ff: String in ["phone", "tablet", "desktop", "tv"]:
+			PlatformInfo.set_simulated_platform(plat, ff)
+			_assert_true(PlatformInfo.get_platform_id() == plat, "Simulated platform should be %s" % plat)
+			_assert_true(PlatformInfo.get_form_factor() == ff, "Simulated form factor should be %s" % ff)
+			_assert_true(PlatformInfo.is_mobile() == (plat == "android" or plat == "ios"), "is_mobile mismatch for %s" % plat)
+	PlatformInfo.clear_simulation()
+
+	# Safe area math across all 9 target resolutions
+	var test_sizes: Array[Vector2] = [
+		Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1080),
+		Vector2(3840, 2160), Vector2(1024, 768), Vector2(2732, 2048),
+		Vector2(2400, 1080), Vector2(2796, 1290), Vector2(1080, 2340),
+	]
+	for sz: Vector2 in test_sizes:
+		PlatformInfo.set_simulated_platform("android", "tv")
+		var tv_m: Vector4 = PlatformInfo.get_safe_area_margins(sz)
+		_assert_true(tv_m.x > 0.0 and tv_m.y > 0.0, "TV overscan margins should be positive at %s" % str(sz))
+		PlatformInfo.clear_simulation()
+		_assert_true(PlatformInfo.get_min_touch_target_px(sz) >= 48.0, "Min touch target must be >= 48px at %s" % str(sz))
+
+	# Input scheme switching + prompt hints
+	var pi := PlatformInfo.get_or_create(root)
+	_assert_true(pi != null, "PlatformInfo should attach to root")
+	PlatformInfo.set_input_scheme(PlatformInfo.SCHEME_TOUCH)
+	_assert_true(PlatformInfo.get_prompt_hint("ability") == "", "Touch mode should hide keyboard/gamepad key hints")
+	PlatformInfo.set_input_scheme(PlatformInfo.SCHEME_KEYBOARD)
+	_assert_true(PlatformInfo.get_prompt_hint("ability") == "[Q] ", "Keyboard hint should be [Q]")
+	PlatformInfo.set_input_scheme(PlatformInfo.SCHEME_GAMEPAD)
+	_assert_true(PlatformInfo.get_prompt_hint("ability") == "[Y] ", "Gamepad hint should be [Y]")
+	PlatformInfo.set_input_scheme(PlatformInfo.SCHEME_REMOTE)
+	_assert_true(PlatformInfo.get_prompt_hint("item") == "[OK] ", "Remote hint should be [OK]")
+	PlatformInfo.set_input_scheme(PlatformInfo.SCHEME_KEYBOARD)
+
+	# HUD bounds check with notch safe area
+	var hud := RaceHud.new()
+	root.add_child(hud)
+	await _step_frames(2)
+	PlatformInfo.set_safe_area_override(Vector4(48.0, 24.0, 48.0, 20.0))
+	hud.apply_safe_area()
+	var top_box: Control = hud.get("_top_box") as Control
+	var tr_panel: Control = hud.get("_tr_panel") as Control
+	_assert_true(top_box != null and top_box.position.x >= 48.0, "HUD top-left should respect safe area")
+	_assert_true(tr_panel != null and tr_panel.offset_right <= -48.0, "HUD top-right should respect safe area")
+	PlatformInfo.clear_simulation()
+	hud.queue_free()
+	await _step_frames(2)
