@@ -1,6 +1,9 @@
 class_name BaseTrack
 extends Node3D
 
+const PromptIcons := preload("res://ui/prompt_icons.gd")
+const FxTextures := preload("res://effects/fx_textures.gd")
+
 const CAR_TUNING_PATHS: Array[String] = [
 	"res://cars/buggy/buggy_tuning.tres",
 	"res://cars/teapot/teapot_tuning.tres",
@@ -521,3 +524,8 @@ func get_race_data() -> TrackRaceData:
 	var jcenter: Vector3 = layout_data.jump_zone_center if layout_data != null else Vector3.ZERO
 	var jrad: float = layout_data.jump_zone_radius if layout_data != null else 34.0
 	return TrackRoadBuilder.build_track_race_data(road_samples, shortcut_samples, checkpoint_positions, jcenter, jrad)
+
+
+func _exit_tree() -> void:
+	PromptIcons.clear_cache()
+	FxTextures.clear_cache()

@@ -32,6 +32,13 @@ static func get_or_create(host: Node) -> DecalPool:
 	return p
 
 
+func _exit_tree() -> void:
+	if _instance == self:
+		_instance = null
+	_pool.clear()
+	_atlas_quads.clear()
+
+
 func _ready() -> void:
 	_ensure_atlas_slices()
 	var max_n: int = 96

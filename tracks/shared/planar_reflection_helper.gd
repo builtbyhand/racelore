@@ -83,3 +83,16 @@ func _is_water_visible(cam: Camera3D) -> bool:
 		if cam.is_position_in_frustum(p):
 			return true
 	return false
+
+
+func _exit_tree() -> void:
+	for m: ShaderMaterial in _target_mats:
+		if m != null:
+			m.set_shader_parameter("use_planar_refl", false)
+			m.set_shader_parameter("planar_refl_tex", null)
+	_target_mats.clear()
+	if _sub_vp != null and is_instance_valid(_sub_vp):
+		_sub_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_sub_vp.queue_free()
+	_sub_vp = null
+	_refl_cam = null

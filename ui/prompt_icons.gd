@@ -4,6 +4,10 @@ extends RefCounted
 static var _cache: Dictionary = {}
 
 
+static func clear_cache() -> void:
+	_cache.clear()
+
+
 static func get_icon(action: String, scheme_override: String = "", family_override: String = "") -> Texture2D:
 	var scheme: String = scheme_override if not scheme_override.is_empty() else PlatformInfo.get_input_scheme()
 	var fam: String = family_override if not family_override.is_empty() else PlatformInfo.get_controller_family()
