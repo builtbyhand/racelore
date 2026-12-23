@@ -102,7 +102,9 @@ func _build_ui() -> void:
 		_refresh_labels()
 	)
 	_layout_btn = _add_cycle_row(grid, "Control Layout", func() -> void:
-		GameSettings.control_layout = "tilt" if GameSettings.control_layout == "stick" else "stick"
+		var layouts: Array[String] = ["stick", "tilt", "pedals"]
+		var li: int = layouts.find(GameSettings.control_layout)
+		GameSettings.control_layout = layouts[(li + 1) % layouts.size()]
 		_refresh_labels()
 	)
 	_auto_accel_btn = _add_cycle_row(grid, "Auto-Accelerate", func() -> void:
@@ -206,7 +208,7 @@ func _refresh_labels() -> void:
 	_battery_btn.text = "ON (30 FPS)" if GameSettings.battery_saver_30fps else "OFF (60 FPS)"
 	_auto_qual_btn.text = "ON" if GameSettings.auto_quality else "OFF"
 	_shake_btn.text = "ON" if GameSettings.camera_shake else "OFF"
-	_layout_btn.text = "Tilt Steering" if GameSettings.control_layout == "tilt" else "Virtual Stick"
+	_layout_btn.text = "Tilt Steering" if GameSettings.control_layout == "tilt" else ("Pedals" if GameSettings.control_layout == "pedals" else "Virtual Stick")
 	_auto_accel_btn.text = "ON" if GameSettings.auto_accelerate else "OFF"
 	_swap_btn.text = "Swapped" if GameSettings.swap_touch_sides else "Default"
 	_sens_val.text = "%.1fx" % GameSettings.steering_sensitivity

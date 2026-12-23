@@ -134,10 +134,11 @@ func apply_layout(margins: Vector4) -> void:
 	var y_off: float = GameSettings.touch_offset_y
 	var swapped: bool = GameSettings.swap_touch_sides
 	var is_tilt: bool = GameSettings.control_layout == "tilt"
+	var is_pedals: bool = GameSettings.control_layout == "pedals"
 
 	_stick_pad.visible = not is_tilt
 	_tilt_label.visible = is_tilt
-	_btn_gas.visible = not GameSettings.auto_accelerate
+	_btn_gas.visible = is_pedals or not GameSettings.auto_accelerate
 
 	var stick_sz: float = 180.0 * sc
 	_stick_pad.size = Vector2(stick_sz, stick_sz)
@@ -158,7 +159,7 @@ func apply_layout(margins: Vector4) -> void:
 
 	var steer_anchor_x: float = left_pad if not swapped else -right_pad - stick_sz
 	var act_w: float = btn_sz * 2.0 + gap
-	var act_h: float = btn_sz * 2.0 + gap + (btn_sz + gap if not GameSettings.auto_accelerate else 0.0)
+	var act_h: float = (btn_sz * 2.55 + gap) if is_pedals else (btn_sz * 2.0 + gap + (btn_sz + gap if not GameSettings.auto_accelerate else 0.0))
 	var act_anchor_x: float = (-right_pad - act_w) if not swapped else left_pad
 
 	_left_area.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if swapped else Control.PRESET_BOTTOM_LEFT)
@@ -173,14 +174,29 @@ func apply_layout(margins: Vector4) -> void:
 	_right_area.offset_top = -bottom_pad - act_h
 	_right_area.offset_bottom = -bottom_pad
 
-	# Grid on right_area: top row = Ability, Item; bottom row = Brake, Drift; optional Gas above Drift
-	var base_y: float = (btn_sz + gap) if not GameSettings.auto_accelerate else 0.0
-	if not GameSettings.auto_accelerate:
-		_btn_gas.position = Vector2(btn_sz + gap, 0.0)
-	_btn_ability.position = Vector2(0.0, base_y)
-	_btn_item.position = Vector2(btn_sz + gap, base_y)
-	_btn_brake.position = Vector2(0.0, base_y + btn_sz + gap)
-	_btn_drift.position = Vector2(btn_sz + gap, base_y + btn_sz + gap)
+	if is_pedals:
+		var pedal_w: float = btn_sz * 0.92
+		var pedal_h: float = btn_sz * 1.48
+		var top_sz: float = btn_sz * 0.88
+		_btn_ability.size = Vector2(top_sz, top_sz)
+		_btn_item.size = Vector2(top_sz, top_sz)
+		_btn_drift.size = Vector2(top_sz, top_sz)
+		_btn_ability.position = Vector2(0.0, 0.0)
+		_btn_item.position = Vector2(top_sz + gap * 0.6, 0.0)
+		_btn_drift.position = Vector2((top_sz + gap * 0.6) * 2.0, 0.0)
+		_btn_brake.size = Vector2(pedal_w, pedal_h)
+		_btn_gas.size = Vector2(pedal_w, pedal_h)
+		_btn_brake.position = Vector2(0.0, top_sz + gap)
+		_btn_gas.position = Vector2(pedal_w + gap, top_sz + gap)
+	else:
+		# Grid on right_area: top row = Ability, Item; bottom row = Brake, Drift; optional Gas above Drift
+		var base_y: float = (btn_sz + gap) if not GameSettings.auto_accelerate else 0.0
+		if not GameSettings.auto_accelerate:
+			_btn_gas.position = Vector2(btn_sz + gap, 0.0)
+		_btn_ability.position = Vector2(0.0, base_y)
+		_btn_item.position = Vector2(btn_sz + gap, base_y)
+		_btn_brake.position = Vector2(0.0, base_y + btn_sz + gap)
+		_btn_drift.position = Vector2(btn_sz + gap, base_y + btn_sz + gap)
 	_stick_pad.queue_redraw()
 
 

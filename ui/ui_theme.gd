@@ -2,12 +2,16 @@ class_name UiTheme
 extends RefCounted
 
 
-static func make_panel_style(bg: Color = Color(0.08, 0.12, 0.20, 0.90), border: Color = Color(0.38, 0.72, 0.98, 0.85)) -> StyleBoxFlat:
+static func make_panel_style(bg: Color = Color(0.08, 0.12, 0.20, 0.92), border: Color = Color(0.42, 0.78, 1.0, 0.90)) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(16)
+	sb.border_width_top = 4
+	sb.set_corner_radius_all(18)
+	sb.shadow_color = Color(0.0, 0.02, 0.06, 0.45)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(0, 3)
 	sb.content_margin_left = 18
 	sb.content_margin_right = 18
 	sb.content_margin_top = 14
@@ -21,13 +25,18 @@ static func style_button(btn: Button, accent: Color = Color(0.20, 0.56, 0.92), m
 	btn.focus_mode = Control.FOCUS_ALL
 
 	var norm := StyleBoxFlat.new()
-	norm.bg_color = Color(accent.r * 0.55, accent.g * 0.55, accent.b * 0.55, 0.92)
-	norm.border_color = accent
+	norm.bg_color = Color(accent.r * 0.58, accent.g * 0.58, accent.b * 0.58, 0.94)
+	norm.border_color = accent.lightened(0.25)
 	norm.set_border_width_all(2)
-	norm.set_corner_radius_all(12)
+	norm.border_width_top = 4
+	norm.border_width_bottom = 4
+	norm.set_corner_radius_all(14)
+	norm.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	norm.shadow_size = 4
+	norm.shadow_offset = Vector2(0, 2)
 
 	var hov := norm.duplicate() as StyleBoxFlat
-	hov.bg_color = Color(accent.r * 0.80, accent.g * 0.80, accent.b * 0.80, 0.96)
+	hov.bg_color = Color(accent.r * 0.82, accent.g * 0.82, accent.b * 0.82, 0.98)
 
 	var foc := hov.duplicate() as StyleBoxFlat
 	foc.border_color = Color(1.0, 0.88, 0.22, 1.0)
@@ -40,6 +49,19 @@ static func style_button(btn: Button, accent: Color = Color(0.20, 0.56, 0.92), m
 	btn.add_theme_stylebox_override("hover", hov)
 	btn.add_theme_stylebox_override("focus", foc)
 	btn.add_theme_stylebox_override("pressed", prs)
+
+	if not btn.has_meta("bouncy_wired"):
+		btn.set_meta("bouncy_wired", true)
+		btn.button_down.connect(func() -> void:
+			btn.pivot_offset = btn.size * 0.5
+			btn.scale = Vector2(0.93, 0.93)
+		)
+		btn.button_up.connect(func() -> void:
+			if btn.is_inside_tree():
+				btn.pivot_offset = btn.size * 0.5
+				var tw := btn.create_tween()
+				tw.tween_property(btn, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		)
 
 
 static func make_label(text_str: String, font_sz: int = 22, col: Color = Color.WHITE) -> Label:

@@ -41,6 +41,10 @@ var _last_countdown_num: int = -1
 var _was_player_boosting: bool = false
 var _start_boost_primed: bool = false
 var _lap_start_time: float = 0.0
+var _player_air_time: float = 0.0
+var _player_boost_chain: int = 0
+var _player_boost_chain_cd: float = 0.0
+var _drift_master_shown: bool = false
 
 
 func setup(track: Node3D, player_car: Car, p_all_ai: bool = false, p_skip_countdown: bool = false, show_hud: bool = true) -> void:
@@ -63,7 +67,9 @@ func setup(track: Node3D, player_car: Car, p_all_ai: bool = false, p_skip_countd
 		add_child(_hud)
 		_hud.set_touch_car(player_car)
 		if track.has_method("get_road_samples"):
-			_hud.setup_minimap(track.call("get_road_samples") as Array[Transform3D], _racers)
+			_hud.setup_minimap(track.call("get_road_samples") as Array[Transform3D], _racers, _track_data.track_length, total_laps)
+		var tid: String = str(track.get("layout_data").track_id) if (track.get("layout_data") != null) else "meadow"
+		_hud.set_track_id(tid)
 
 	restart_race()
 
@@ -232,7 +238,27 @@ func _physics_process(delta: float) -> void:
 			am.update_car_audio(pcar.get_forward_speed(), max_spd, pcar.is_drifting() and pcar.get_grounded_count() >= 2, pcar.is_boosting(), not player_finished, pcar.is_offroad())
 			if pcar.is_boosting() and not _was_player_boosting:
 				am.play_boost()
+				_player_boost_chain = (_player_boost_chain + 1) if _player_boost_chain_cd > 0.0 else 1
+				_player_boost_chain_cd = 4.0
+				if _player_boost_chain >= 2:
+					_hud.show_event_banner("BOOST CHAIN x%d!" % _player_boost_chain, Color(0.32, 0.92, 1.0), 1.6)
 			_was_player_boosting = pcar.is_boosting()
+		if _player_boost_chain_cd > 0.0:
+			_player_boost_chain_cd -= delta
+		if not player_finished:
+			var pcar2: Car = pr.car
+			if pcar2.get_grounded_count() == 0:
+				_player_air_time += delta
+			else:
+				if _player_air_time >= 0.72:
+					_hud.show_event_banner("BIG AIR!", Color(1.0, 0.85, 0.25), 1.6)
+					_hud.show_toast("Sky High", "Big Air Jump!")
+				_player_air_time = 0.0
+			if pcar2.get_drift_boost_level() >= 3 and not _drift_master_shown:
+				_drift_master_shown = true
+				_hud.show_event_banner("DRIFT MASTER!", Color(0.95, 0.45, 1.0), 1.6)
+			elif pcar2.get_drift_boost_level() == 0:
+				_drift_master_shown = false
 
 
 func _begin_race() -> void:
@@ -242,6 +268,7 @@ func _begin_race() -> void:
 	var am: AudioManager = AudioManager.get_or_create(self)
 	if am != null:
 		am.play_countdown(true)
+		am.play_crowd_cheer()
 	if _hud != null:
 		_hud.set_countdown("GO!", true)
 	for rs: RacerState in _racers:
@@ -250,6 +277,9 @@ func _begin_race() -> void:
 			rs.ai.active = true
 	if _start_boost_primed and not all_ai_mode:
 		_cars[0].apply_boost(config.start_boost_duration, config.start_boost_bonus)
+		if _hud != null:
+			_hud.show_event_banner("PERFECT START!", Color(1.0, 0.90, 0.22), 1.8)
+			_hud.show_toast("Quick Reflexes", "Perfect Grid Boost!")
 
 
 func _update_checkpoints_and_laps() -> void:
@@ -399,6 +429,7 @@ func _finish_race_for_player() -> void:
 	var am: AudioManager = AudioManager.get_or_create(self)
 	if am != null:
 		am.play_finish()
+		am.play_crowd_cheer()
 
 
 func _is_car_wrong_way(c: Car) -> bool:
