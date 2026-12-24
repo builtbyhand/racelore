@@ -288,11 +288,16 @@ func _build_title_screen() -> Control:
 	root.add_child(center)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 18)
+	vbox.add_theme_constant_override("separation", 12)
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(vbox)
 
-	var title := UiTheme.make_label("RACELORE", 88, Color(1.0, 0.88, 0.26))
+	var logo_script: Script = load("res://ui/racelore_logo.gd") as Script
+	if logo_script != null:
+		var logo: Control = logo_script.new() as Control
+		vbox.add_child(logo)
+
+	var title := UiTheme.make_label("RACELORE", 80, Color(1.0, 0.88, 0.26))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
 
