@@ -21,7 +21,6 @@ func _run() -> void:
 		"res://tracks/frostbite_pass/frostbite_pass.tscn",
 		"res://tracks/ember_docks/ember_docks.tscn",
 		"res://cars/car.tscn",
-		"res://icon.png",
 	]
 	for p: String in paths:
 		checks += 1
@@ -148,12 +147,6 @@ func _run() -> void:
 				if str(ep.get_value(opt_sec, "binary_format/architecture", "")) != "x86_64":
 					push_error("CHECK_RELEASE FAIL: expected x86_64 on %s" % req_name)
 					failures += 1
-
-	checks += 1
-	var icon_path: String = str(ProjectSettings.get_setting("application/config/icon", ""))
-	if icon_path == "" or not FileAccess.file_exists(ProjectSettings.globalize_path(icon_path)):
-		push_error("CHECK_RELEASE FAIL: missing application icon %s" % icon_path)
-		failures += 1
 
 	checks += 1
 	var readme_txt: String = FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://README.md"))

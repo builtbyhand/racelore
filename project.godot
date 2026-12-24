@@ -15,7 +15,6 @@ config/version="0.0.1"
 run/main_scene="res://ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/show_image=false
-config/icon="res://icon.png"
 
 [display]
 

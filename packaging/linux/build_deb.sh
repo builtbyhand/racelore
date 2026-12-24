@@ -19,8 +19,13 @@ mkdir -p \
   "$STAGE_DIR/DEBIAN" \
   "$STAGE_DIR/opt/racelore" \
   "$STAGE_DIR/usr/bin" \
-  "$STAGE_DIR/usr/share/applications" \
-  "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps"
+  "$STAGE_DIR/usr/share/applications"
+
+if [[ -f "icon.png" ]]; then
+  mkdir -p "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps"
+  cp "icon.png" "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps/racelore.png"
+  chmod 0644 "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps/racelore.png"
+fi
 
 cp "$BIN_PATH" "$STAGE_DIR/opt/racelore/racelore.x86_64"
 chmod 0755 "$STAGE_DIR/opt/racelore/racelore.x86_64"
@@ -56,15 +61,11 @@ cat > "$STAGE_DIR/usr/share/applications/racelore.desktop" <<'EOF'
 Name=Racelore
 Comment=Cartoon 3D kart racer
 Exec=racelore
-Icon=racelore
 Terminal=false
 Type=Application
 Categories=Game;ArcadeGame;
 EOF
 chmod 0644 "$STAGE_DIR/usr/share/applications/racelore.desktop"
-
-cp "icon.png" "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps/racelore.png"
-chmod 0644 "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps/racelore.png"
 
 sed "s/^Version: .*/Version: ${VERSION}/" packaging/linux/control > "$STAGE_DIR/DEBIAN/control"
 INSTALLED_KB="$(du -sk "$STAGE_DIR/opt" "$STAGE_DIR/usr" | awk '{sum+=$1} END {print sum}')"
