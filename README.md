@@ -121,7 +121,7 @@ godot --path .
 godot --headless --path . --script tools/check_release.gd
 godot --headless --path . --script tests/run_tests.gd -- --quick
 
-# Build Android APK/AAB or Windows executable (requires export templates)
+# Build Android APK or Windows executable (requires export templates)
 ./tools/build_android.sh
 ./tools/build_windows.sh
 ```

@@ -89,7 +89,7 @@ func _run() -> void:
 		for sec: String in ep.get_sections():
 			if ep.has_section_key(sec, "name"):
 				found_names.append(str(ep.get_value(sec, "name")))
-		for req_p: String in ["Android", "Android AAB", "Windows Desktop", "Linux", "iOS"]:
+		for req_p: String in ["Android", "Windows Desktop", "Linux", "iOS"]:
 			if not (req_p in found_names):
 				push_error("CHECK_RELEASE FAIL: missing export preset %s" % req_p)
 				failures += 1
@@ -123,13 +123,13 @@ func _run() -> void:
 		for sec: String in ep.get_sections():
 			if sec.begins_with("preset.") and not sec.ends_with(".options") and ep.has_section_key(sec, "name"):
 				preset_map[str(ep.get_value(sec, "name"))] = sec
-		for req_name: String in ["Android", "Android AAB", "Windows Desktop", "Linux", "iOS"]:
+		for req_name: String in ["Android", "Windows Desktop", "Linux", "iOS"]:
 			if not preset_map.has(req_name):
 				push_error("CHECK_RELEASE FAIL: preset missing %s" % req_name)
 				failures += 1
 				continue
 			var opt_sec: String = str(preset_map[req_name]) + ".options"
-			if req_name in ["Android", "Android AAB"]:
+			if req_name == "Android":
 				if str(ep.get_value(opt_sec, "package/unique_name", "")) != "com.builtbyhand.racelore":
 					push_error("CHECK_RELEASE FAIL: wrong package name on %s" % req_name)
 					failures += 1

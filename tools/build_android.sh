@@ -13,10 +13,7 @@ if ! command -v java >/dev/null 2>&1; then
 fi
 
 mkdir -p build
-echo "[1/2] Exporting Android debug APK (arm64-v8a)..."
+echo "Exporting Android debug APK (arm64-v8a)..."
 godot --headless --path . --export-debug "Android" build/racelore-debug.apk
 
-echo "[2/2] Exporting Android release AAB (arm64-v8a)..."
-godot --headless --path . --export-release "Android AAB" build/racelore-release.aab
-
-echo "Done: build/racelore-debug.apk and build/racelore-release.aab"
+echo "Done: build/racelore-debug.apk"
