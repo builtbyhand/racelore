@@ -15,7 +15,6 @@ Dry validation run on Linux host (`x86_64`, Godot `4.7.2.stable.official.ed1daf0
 | **Linux (`x86_64`)** | Yes (`Linux`) | Yes (`libeffekseer.x86_64.so`) | Godot CLI present | **Skipped** — missing Godot 4.7.2 export templates (`~/.local/share/godot/export_templates/4.7.2.stable`) |
 | **Windows (`x86_64`)** | Yes (`Windows Desktop`) | Yes (`libeffekseer.x86_64.dll`) | Godot CLI present | **Skipped** — missing Godot 4.7.2 export templates |
 | **Android APK (`arm64-v8a`)** | Yes (`Android`, `com.builtbyhand.racelore`) | Yes (`libeffekseer.arm64.so`) | Android SDK + `adb` present | **Skipped** — missing export templates; JDK is `25.0.5` (Android export requires **Java 17**) |
-| **Android AAB (`arm64-v8a`)** | Yes (`Android AAB`, `com.builtbyhand.racelore`) | Yes (`libeffekseer.arm64.so`) | Android SDK + `adb` present | **Skipped** — missing export templates; requires **Java 17** |
 | **iOS (`arm64`)** | Yes (`iOS`, `com.builtbyhand.racelore`, min iOS 15) | Yes (`libeffekseer.xcframework`, `libgodot-cpp.xcframework`) | N/A on Linux | **Skipped** — requires macOS + Xcode |
 
 - `./tools/build_all.sh` result: `built=0 skipped=4 failed=0` (never faked).
@@ -52,7 +51,7 @@ Each scene (`MainMenu`, `MeadowLoop`, `FrostbitePass`, `EmberDocks`) was soaked 
 
 ## 4. Unverified Without Physical Hardware
 
-- Real Android phone/tablet/Android TV APK/AAB install, touch latency, notch/cutout alignment, hardware tilt accelerometer, vibration haptics, and thermal throttling over multi-race sessions.
+- Real Android phone/tablet/Android TV APK install, touch latency, notch/cutout alignment, hardware tilt accelerometer, vibration haptics, and thermal throttling over multi-race sessions.
 - Real iOS device build (requires macOS + Xcode), Core Haptics, and Dynamic Island physical cutout testing.
 - Real Windows `x86_64` binary smoke test (requires Godot 4.7.2 export templates).
 - Physical Xbox / PlayStation / generic USB & Bluetooth gamepad hot-plug and TV remote D-pad hardware testing (family detection tested with simulated device names).
@@ -116,9 +115,9 @@ godot --headless --path . -- --audio-report
 
 ### Validated Locally
 
-- `./tools/version.sh --check`: verified `0.0.1` across `project.godot`, all 6 presets in `export_presets.cfg`, `packaging/linux/control`, and `packaging/windows/racelore.nsi`.
-- `actionlint` (`v1.7.7`): `0` findings on `.github/workflows/release.yml` (all actions pinned to full 40-char commit SHAs, official Godot `4.7.2-stable` SHA-512 checksums embedded).
-- `./tools/ci_dry_run.sh`: verified `dpkg-deb` package build (`packaging/linux/build_deb.sh`) and `makensis -WX` installer build (`packaging/windows/racelore.nsi`) with stub binaries (Godot `4.7.2` export templates are not installed locally).
+- `./tools/version.sh --check`: verified `0.0.1` across `project.godot`, all 5 presets in `export_presets.cfg`, `packaging/linux/control`, and `packaging/windows/racelore.nsi`.
+- `actionlint` (`v1.7.7`): `0` findings on `.github/workflows/release.yml` (all actions pinned to full 40-char commit SHAs including `actions/setup-java` v5, official Godot `4.7.2-stable` SHA-512 checksums embedded).
+- `./tools/ci_dry_run.sh`: passed `version.sh --check`, `check_release.gd` (`19 checks run, 0 failures`), `tests/run_tests.gd -- --quick` (`1085 tests run, 0 failures`), `dpkg-deb` package build (`packaging/linux/build_deb.sh`), and `makensis -WX` installer build (`packaging/windows/racelore.nsi`) with stub binaries.
 
 ### Only Validated on GitHub Runners (Likely Failure Points)
 
