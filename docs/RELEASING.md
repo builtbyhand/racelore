@@ -24,6 +24,24 @@
    ```
    Pushing a `v*` tag triggers `.github/workflows/release.yml` and publishes a GitHub Pre-Release using `docs/release/v0.0.1.md`.
 
+## Dry Run & Single-Platform Re-Runs
+
+In GitHub Actions, run the **Release** workflow manually (`workflow_dispatch`):
+
+- **`dry_run`** (default `true`): builds and uploads workflow artifacts only; skips the `release` publish job.
+- **`run_checks`** (default `false`): runs `tools/check_release.gd` on each enabled runner (never runs on tag pushes).
+- **`linux` / `windows` / `android` / `ios` / `macos`** (all default `true`): toggle individual platforms on or off to re-test a single target without paying for unrelated runners.
+
+## App Icons
+
+Platform icons live under `assets/icon/` (`icon_1024.png`, `icon_512.png`, `icon_256.png`, `android_192.png`, `android_foreground_432.png`, `android_background_432.png`, and `racelore.ico`) and are generated from `docs/logo.png` via:
+
+```bash
+./tools/make_icons.sh
+```
+
+Both `packaging/linux/build_deb.sh` and `packaging/windows/racelore.nsi` fail immediately if their required icon files are missing.
+
 ## If a Release Failed (Delete and Re-push a Tag)
 
 If you need to fix something after tagging and re-run the release from scratch:
@@ -36,7 +54,9 @@ git tag v0.0.1
 git push origin v0.0.1
 ```
 
-For transient runner failures without code changes, you can also open the failed run in **Actions** and click **Re-run failed jobs** (`gh release upload` uses `--clobber`).
+## Re-running a Failed Job
+
+Open the failed workflow run in the **Actions** tab and click **Re-run failed jobs** (top right of the run page). GitHub re-runs only the failed jobs and any downstream jobs that depend on them (such as `release`), and `gh release upload --clobber` safely replaces existing assets on a tag release. Every job also uploads `*-logs` artifacts (`if: always()`) and prints the last 150 lines of failed logs directly in the job output.
 
 ## Runner Cost Note (Private Repositories)
 
