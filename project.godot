@@ -14,6 +14,8 @@ config/name="Racelore"
 config/version="0.0.1"
 run/main_scene="res://ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
+config/icon="res://assets/icon/icon_1024.png"
+config/windows_native_icon="res://assets/icon/racelore.ico"
 boot_splash/show_image=false
 
 [display]

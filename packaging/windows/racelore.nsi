@@ -9,6 +9,11 @@
   !define OUTPUT_FILE "..\..\build\racelore-v0.0.1-windows-x86_64-setup.exe"
 !endif
 
+!define APP_ICON "..\..\assets\icon\racelore.ico"
+!if ! /FileExists "${APP_ICON}"
+  !error "Missing Windows icon: ${APP_ICON} (run ./tools/make_icons.sh)"
+!endif
+
 !include "MUI2.nsh"
 
 Name "${APP_NAME} ${APP_VERSION}"
@@ -19,6 +24,8 @@ RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 Unicode true
 
+!define MUI_ICON "${APP_ICON}"
+!define MUI_UNICON "${APP_ICON}"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Launch ${APP_NAME}"

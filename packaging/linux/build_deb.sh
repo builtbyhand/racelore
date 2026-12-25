@@ -21,11 +21,14 @@ mkdir -p \
   "$STAGE_DIR/usr/bin" \
   "$STAGE_DIR/usr/share/applications"
 
-if [[ -f "icon.png" ]]; then
-  mkdir -p "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps"
-  cp "icon.png" "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps/racelore.png"
-  chmod 0644 "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps/racelore.png"
+ICON_SRC="assets/icon/icon_256.png"
+if [[ ! -f "$ICON_SRC" ]]; then
+  echo "ERROR: Linux icon not found at $ICON_SRC (run ./tools/make_icons.sh)" >&2
+  exit 1
 fi
+mkdir -p "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps"
+cp "$ICON_SRC" "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps/racelore.png"
+chmod 0644 "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps/racelore.png"
 
 cp "$BIN_PATH" "$STAGE_DIR/opt/racelore/racelore.x86_64"
 chmod 0755 "$STAGE_DIR/opt/racelore/racelore.x86_64"
@@ -61,6 +64,7 @@ cat > "$STAGE_DIR/usr/share/applications/racelore.desktop" <<'EOF'
 Name=Racelore
 Comment=Cartoon 3D kart racer
 Exec=racelore
+Icon=racelore
 Terminal=false
 Type=Application
 Categories=Game;ArcadeGame;
