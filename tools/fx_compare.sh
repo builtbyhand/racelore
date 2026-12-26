@@ -34,7 +34,10 @@ case "$FX_NUM" in
   5)
     VIEWS=(car_close car_drift meadow_river)
     ;;
-  6|7|8)
+  6)
+    VIEWS=(meadow_ridge frost_tunnel ember_yard)
+    ;;
+  7|8)
     VIEWS=(meadow_river frost_lake ember_pier car_drift)
     ;;
   *)

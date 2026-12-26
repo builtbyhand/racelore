@@ -197,3 +197,12 @@ git push origin v0.0.1
   - `frames.sh car_close --seconds 3 --fps 20 --fx=1,2,3,4,5`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.1998`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/car_close.png`: `0.013` mean RGB delta; `check_release`: `19 checks run, 0 failures`.
   - Preset metrics (`car_close`, `--fx=1,2,3,4,5`): Low `101,190` tris / `98` draws; Medium `137,072` tris / `116` draws; High `179,664` tris / `138` draws; Ultra `205,014` tris / `147` draws.
+
+### Effect 6: Crepuscular Rays & Terrain Shadows
+- **Offline shadow maps (`tools/build_shadow_maps.py`)**: Baked `256x256` shadow-height maps (`assets/terrain/<track>_shadow.png`, `11–21 KB`) per track with settlement areas (`meadow` village, `frostbite` lodge, `ember` container yard & warehouses) kept lit and sun azimuths aligned to the track gaps (`meadow` `-48°`/`10.5°`, `frostbite` `-156°`/`9.5°`, `ember` `41°`/`6.5°`).
+- **Runtime (`render/crepuscular_rays.gd`, `shaders/fx6_shafts.gdshader`, `shaders/toon.gdshader`, `shaders/fx3_terrain_splat.gdshader`, `shaders/water.gdshader`)**: Single `FxSwitches.on(6)` entry point in `BaseTrack._finalize_track_ready()`. Samples world-space terrain shade across ground, trees, water, buildings, and cars (cars kept brighter with `shadow_min_lit = 0.74`). High/Ultra run a `28`-step depth-raymarched volumetric shaft pass up to `1500 m` with ground mist exponential falloff and edge-aware neighbor depth guard; Medium uses additive `Fx6ShaftCard_*` quads (no depth-texture read); Low disables shafts.
+- **Verification**:
+  - `fx_compare.sh 6` (`meadow_ridge`, `frost_tunnel`, `ember_yard`) and early-morning `meadow_ridge` (`--t=0.2`): `screenshots/fx_sheets/fx6.png` shows ridge shadows and warm morning / cool mountain / dusk harbour crepuscular beams.
+  - `frames.sh meadow_ridge --seconds 3 --fps 20 --fx=1,2,3,4,5,6`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.1753`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/meadow_ridge.png`: `0.344` mean abs delta; `check_release`: `19 checks run, 0 failures`.
+  - Preset metrics (`meadow_ridge`, `--fx=1,2,3,4,5,6`): Low `122,304` tris / `97` draws; Medium `145,624` tris / `118` draws; High `200,492` tris / `161` draws; Ultra `214,466` tris / `201` draws.
