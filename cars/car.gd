@@ -438,6 +438,26 @@ func get_vortex_tips_world() -> Array[Vector3]:
 	return [xf * tuning.vortex_tip_left, xf * tuning.vortex_tip_right]
 
 
+func get_exhaust_points_world() -> Array[Vector3]:
+	var xf: Transform3D = _body_pivot.global_transform if _body_pivot != null else global_transform
+	var out: Array[Vector3] = []
+	if tuning == null or tuning.exhaust_points.is_empty():
+		out.append(xf * Vector3(-0.24, 0.32, 1.24))
+		out.append(xf * Vector3(0.24, 0.32, 1.24))
+		return out
+	for pt: Vector3 in tuning.exhaust_points:
+		out.append(xf * pt)
+	return out
+
+
+func get_exhaust_radius() -> float:
+	return tuning.exhaust_radius if tuning != null else 0.11
+
+
+func get_boost_speed_bonus() -> float:
+	return _boost_speed_bonus
+
+
 func get_steam_charge_ratio() -> float:
 	if tuning.steam_charge_time <= 0.0:
 		return 0.0

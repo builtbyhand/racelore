@@ -20,6 +20,8 @@ extends Resource
 @export var steering_column_pitch_deg: float = 60.0
 @export var vortex_tip_left: Vector3 = Vector3(-0.56, 0.72, 1.18)
 @export var vortex_tip_right: Vector3 = Vector3(0.56, 0.72, 1.18)
+@export var exhaust_points: Array[Vector3] = [Vector3(-0.24, 0.32, 1.24), Vector3(0.24, 0.32, 1.24)]
+@export var exhaust_radius: float = 0.11
 
 @export_group("Suspension")
 @export var rest_length: float = 0.55
