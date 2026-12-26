@@ -1,6 +1,8 @@
 class_name MeadowLoopTerrain
 extends RefCounted
 
+const ErodedTerrainLoader := preload("res://render/eroded_terrain_loader.gd")
+
 const BAKED_TERRAIN_PATH: String = "res://tracks/meadow_loop/baked_terrain.scn"
 const TOTAL_SIZE: int = 512
 const SPACING: float = 2.8
@@ -27,6 +29,7 @@ func load_baked(parent: Node3D) -> void:
 	terrain = packed.instantiate() as Node3D
 	terrain.name = "BakedTerrain"
 	parent.add_child(terrain)
+	ErodedTerrainLoader.apply_if_enabled(terrain, "meadow", false)
 	var grass_tex := preload("res://textures/grass.png")
 	for child: Node in terrain.get_children():
 		if child is MeshInstance3D:

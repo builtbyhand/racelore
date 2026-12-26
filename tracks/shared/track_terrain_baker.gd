@@ -1,6 +1,8 @@
 class_name TrackTerrainBaker
 extends RefCounted
 
+const ErodedTerrainLoader := preload("res://render/eroded_terrain_loader.gd")
+
 const TOTAL_SIZE: int = 512
 const SPACING: float = 2.8
 const ORIGIN_XZ: float = -float(TOTAL_SIZE) * 0.5 * SPACING
@@ -34,6 +36,8 @@ func load_baked(parent: Node3D, baked_path: String, custom_mat: ShaderMaterial =
 				if mi.mesh != null and mi.mesh.get_surface_count() > 0:
 					mi.mesh.surface_set_material(0, custom_mat)
 	parent.add_child(terrain)
+	var track_id: String = "frostbite" if baked_path.contains("frostbite") else ("ember" if baked_path.contains("ember") else "meadow")
+	ErodedTerrainLoader.apply_if_enabled(terrain, track_id, true)
 	var col_shape: CollisionShape3D = terrain.get_node_or_null("TerrainCollision/CollisionShape3D") as CollisionShape3D
 	if col_shape != null and col_shape.shape is HeightMapShape3D:
 		_heights = (col_shape.shape as HeightMapShape3D).map_data
