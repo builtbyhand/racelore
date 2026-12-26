@@ -42,7 +42,8 @@ func _run() -> void:
 	var track: Node = packed.instantiate()
 	track.set_meta("no_race", true)
 	root.add_child(track)
-	await process_frame
+	while not bool(track.get("_ready_for_play")):
+		await process_frame
 	await process_frame
 
 	if track.has_method("switch_car"):

@@ -172,3 +172,12 @@ git push origin v0.0.1
   - `frames.sh ember_harbor --seconds 3 --fps 20 --fx=1,2`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.1464`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/ember_harbor.png`: `0.00014` mean RGB delta; `gl_compatibility` `check_release`: `0` failures.
   - Preset metrics (`meadow_valley`, `--fx=1,2`): Low `137,970` tris / `137` draws; Medium `164,054` tris / `144` draws; High `187,032` tris / `155` draws; Ultra `203,724` tris / `166` draws.
+
+### Effect 3: 5-Layer Height-Blended Triplanar Splatting, Forests & Streams
+- **Offline textures & data (`tools/build_ground_textures.py`, `tools/build_fx3_data.py`)**: Generated 15 tileable `512x512` RGBA8 ground+bump textures (`assets/textures/ground/<track>_0..4.png`, `3.4 MB` total), precomputed tree placements (`1,400–2,000` trees per track, `27–38 KB`), and unbroken downhill stream polylines (`185–506 B`) from the Effect 1 flow map.
+- **Runtime (`shaders/fx3_terrain_splat.gdshader`, `render/terrain_splat_plus.gd`)**: Single `FxSwitches.on(3)` entry point in `BaseTrack._finalize_track_ready()`. Uses a `Texture2DArray` + `flow_tex`, macro 5x anti-tiling blend, height-based bump blending, quality-gated cliff mapping (Low top-down, Medium biplanar, High/Ultra triplanar), `TrackSceneryUtils.add_tree_multimesh_chunked` fractal forests with LOD2 impostors, and a flowing narrow stream ribbon. Also fixed `tools/look.gd` to wait for `_ready_for_play` before capture.
+- **Verification**:
+  - `fx_compare.sh 3` (`meadow_valley`, `frost_pass`, `ember_yard`): `screenshots/fx_sheets/fx3.png` shows 5-layer ground splatting, dense trackside forests, and clear roads.
+  - `frames.sh meadow_valley --seconds 3 --fps 20 --fx=1,2,3`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.1749`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/meadow_valley.png`: `0.0081` mean RGB delta; `check_release`: `19 checks run, 0 failures`.
+  - Preset metrics (`meadow_valley`, `--fx=1,2,3`): Low `140,684` tris / `144` draws; Medium `177,036` tris / `165` draws; High `250,766` tris / `203` draws; Ultra `274,822` tris / `247` draws.
