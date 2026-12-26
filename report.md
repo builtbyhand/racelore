@@ -206,3 +206,12 @@ git push origin v0.0.1
   - `frames.sh meadow_ridge --seconds 3 --fps 20 --fx=1,2,3,4,5,6`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.1753`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/meadow_ridge.png`: `0.344` mean abs delta; `check_release`: `19 checks run, 0 failures`.
   - Preset metrics (`meadow_ridge`, `--fx=1,2,3,4,5,6`): Low `122,304` tris / `97` draws; Medium `145,624` tris / `118` draws; High `200,492` tris / `161` draws; Ultra `214,466` tris / `201` draws.
+
+### Effect 7: Wingtip-Vortex Ribbons & Over-Car Air/Dust Sheet
+- **Car tip markers (`cars/car_tuning.gd`, `cars/*/*_tuning.tres`, `cars/car.gd`)**: Added `vortex_tip_left` / `vortex_tip_right` per car at the rear roll-cage/spoiler corners and `get_vortex_tips_world()` transformed through `_body_pivot` so tips follow suspension, body lean, and squash.
+- **Pooled ribbons & shader (`render/vortex_ribbons.gd`, `shaders/fx7_vortex.gdshader`, `tracks/shared/base_track.gd`)**: Single `FxSwitches.on(7)` entry point in `BaseTrack._finalize_track_ready()`. Tracks `170`-step tip ring buffers per car (cleared on `was_reset` or `>6 m` teleport so ribbons never streak on reset/respawn/restart), renders player + nearest 4 cars into one pooled `ImmediateMesh` (`0.15 m` -> `1.0 m` width with curl/drift, `0.10` straight thread -> `1.0` solid white at `6 g`, sun forward-scatter glow, `shadow_tex` shade dimming, near-camera fade), plus a brief torn white over-car sheet on `>5 g` drifts and big landings. Gated by quality preset (off on Low, reduced stride/cars on Medium, full on High/Ultra).
+- **Verification**:
+  - `fx_compare.sh 7` (`car_drift`, `jump_meadow`): `screenshots/fx_sheets/fx7.png` shows twin curling ribbons from the rear tips and over-car air/dust sheet during drift/jump with zero `surface_end` errors.
+  - `frames.sh car_drift --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.0442`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/car_close.png`: `3.08` mean abs delta; `check_release`: `19 checks run, 0 failures`.
+  - Preset metrics (`car_drift`, `--fx=1,2,3,4,5,6,7`): Low `91,432` tris / `96` draws; Medium `127,442` tris / `115` draws; High `162,688` tris / `143` draws; Ultra `199,030` tris / `149` draws.
