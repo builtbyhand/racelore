@@ -21,6 +21,11 @@ uniform float refl_strength : hint_range(0.0, 0.85) = 0.45;
 uniform bool use_shore_tex = false;
 uniform sampler2D shore_tex : filter_linear, repeat_disable;
 
+uniform float ibl_enabled = 0.0;
+uniform sampler2D ibl_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec3 sun_dir = vec3(0.45, 0.45, 0.75);
+uniform vec3 sun_color : source_color = vec3(1.0, 0.94, 0.84);
+
 varying vec3 v_world_pos;
 
 void vertex() {
@@ -81,5 +86,22 @@ void fragment() {
 	ALPHA = mix(deep_color.a, shallow_color.a, edge);
 	ROUGHNESS = 0.14;
 	METALLIC = 0.16;
-	EMISSION = biolum_color.rgb * bio + foam_color.rgb * (caustic * caustics_strength * 0.12);
+	vec3 emit_w = biolum_color.rgb * bio + foam_color.rgb * (caustic * caustics_strength * 0.12);
+	if (ibl_enabled > 0.5) {
+		float rx = sin(v_world_pos.x * 1.1 + TIME * 2.3) * 0.045 + cos(v_world_pos.z * 1.7 - TIME * 1.9) * 0.035;
+		float rz = cos(v_world_pos.z * 1.3 + TIME * 2.1) * 0.045 + sin(v_world_pos.x * 1.5 + TIME * 1.7) * 0.035;
+		vec3 wn = normalize(vec3(rx, 1.0, rz));
+		vec3 cam_w = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+		vec3 vdir = normalize(cam_w - v_world_pos);
+		vec3 rdir = reflect(-vdir, wn);
+		vec2 ruv = vec2(atan(rdir.z, rdir.x) / (2.0 * PI) + 0.5, clamp(asin(clamp(rdir.y, -1.0, 1.0)) / PI + 0.5, 0.02, 0.98));
+		vec3 env_refl = textureLod(ibl_tex, ruv, 0.6).rgb;
+		float wf = 0.12 + 0.88 * pow(1.0 - clamp(dot(wn, vdir), 0.0, 1.0), 3.2);
+		water = mix(water, env_refl, clamp(wf * 0.62, 0.0, 0.72));
+		vec3 hvec = normalize(normalize(sun_dir) + vdir);
+		float sun_path = pow(max(dot(wn, hvec), 0.0), 140.0) * 1.85;
+		emit_w += sun_color * sun_path;
+		ALBEDO = water;
+	}
+	EMISSION = emit_w;
 }

@@ -35,8 +35,14 @@ uniform bool alpha_cutout = false;
 uniform float alpha_scissor : hint_range(0.0, 1.0) = 0.45;
 uniform float wind_sway : hint_range(0.0, 1.0) = 0.0;
 
+uniform float ibl_enabled = 0.0;
+uniform sampler2D ibl_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float ibl_strength = 0.72;
+uniform int pbr_part_type = 0; // 0=paint, 1=chrome, 2=glass, 3=rubber, 4=fabric, 5=seam
+
 varying vec3 v_world_pos;
 varying vec3 v_local_pos;
+varying vec3 v_world_nrm;
 varying float v_inst_hash;
 
 float _hash_v(vec2 p) {
@@ -55,6 +61,7 @@ void vertex() {
 	}
 	v_world_pos = wp.xyz;
 	v_local_pos = VERTEX;
+	v_world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
@@ -101,11 +108,55 @@ void fragment() {
 	}
 
 	float ao_fac = 1.0 - ao_strength * clamp(0.5 - NORMAL.y * 0.5, 0.0, 1.0);
+	vec3 emit_out = emission_color.rgb * emission_strength;
+
+	if (ibl_enabled > 0.5) {
+		vec3 wn = normalize(v_world_nrm);
+		vec3 dnx = dFdx(wn);
+		vec3 dny = dFdy(wn);
+		float curv = length(dnx) + length(dny);
+		// Specular anti-aliasing: widen roughness where surface bends faster than a pixel
+		r_val = clamp(sqrt(r_val * r_val + min(0.45, (dot(dnx, dnx) + dot(dny, dny)) * 0.75)), 0.06, 0.96);
+
+		if (pbr_part_type == 0) {
+			// Paint: faint dark streaks running back + bare metal on worn high-curvature edges
+			float streak = sin(v_local_pos.x * 38.0 + v_local_pos.y * 14.0) * 0.5 + 0.5;
+			base_col *= 1.0 - streak * smoothstep(0.0, 0.8, v_local_pos.z) * 0.07;
+			float worn = smoothstep(0.18, 0.55, curv);
+			base_col = mix(base_col, vec3(0.72, 0.74, 0.78), worn * 0.45);
+			m_val = mix(m_val, 0.88, worn * 0.55);
+			r_val = mix(r_val, 0.28, worn * 0.45);
+		} else if (pbr_part_type == 1) {
+			// Chrome bumpers & exhausts with heat-staining near rear exhaust
+			float heat = smoothstep(0.65, 1.15, v_local_pos.z);
+			vec3 heat_tint = mix(vec3(0.88, 0.90, 0.94), vec3(0.52, 0.44, 0.78), heat * 0.65);
+			base_col *= heat_tint;
+		} else if (pbr_part_type == 2) {
+			// Dark glass / windscreen
+			base_col = mix(base_col, vec3(0.08, 0.12, 0.16), 0.78);
+		}
+
+		vec3 cam_w = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+		vec3 view_dir = normalize(cam_w - v_world_pos);
+		vec3 refl_dir = reflect(-view_dir, wn);
+		vec2 refl_uv = vec2(atan(refl_dir.z, refl_dir.x) / (2.0 * PI) + 0.5, clamp(asin(clamp(refl_dir.y, -1.0, 1.0)) / PI + 0.5, 0.02, 0.98));
+		vec3 ibl_refl = textureLod(ibl_tex, refl_uv, r_val * 5.0).rgb;
+
+		vec2 amb_uv = vec2(0.5, clamp(asin(clamp(wn.y, -1.0, 1.0)) / PI + 0.5, 0.02, 0.98));
+		vec3 ibl_amb = textureLod(ibl_tex, amb_uv, 5.0).rgb;
+
+		float ndotv = clamp(dot(wn, view_dir), 0.0, 1.0);
+		vec3 f0 = mix(vec3(0.06), base_col, m_val);
+		vec3 fres = f0 + (vec3(1.0) - f0) * pow(1.0 - ndotv, 3.0) * (1.0 - r_val * 0.65);
+		float refl_weight = (pbr_part_type >= 3) ? 0.06 : ibl_strength * 1.35;
+		emit_out += ibl_refl * fres * refl_weight + base_col * ibl_amb * 0.14;
+	}
+
 	ALBEDO = base_col * ao_fac;
 	ROUGHNESS = r_val;
 	METALLIC = m_val;
 	SPECULAR = mix(0.35, 0.85, clearcoat_strength);
-	EMISSION = emission_color.rgb * emission_strength;
+	EMISSION = emit_out;
 }
 
 void light() {
