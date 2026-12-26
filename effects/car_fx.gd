@@ -428,9 +428,16 @@ func _physics_process(delta: float) -> void:
 	_exhaust.emitting = not distant_skip and not boosting and absf(fwd_speed) > 3.0
 	_exhaust.amount_ratio = lod_ratio
 
-	_flame_cone.visible = boosting
-	_flame_soft.visible = boosting
-	_flame_core.visible = boosting
+	var fx8_on: bool = false
+	var ml := Engine.get_main_loop() as SceneTree
+	if ml != null:
+		var fxs := ml.root.get_node_or_null("FxSwitches")
+		if fxs != null and fxs.call("on", 8):
+			fx8_on = true
+	var show_old_cones: bool = boosting and not fx8_on
+	_flame_cone.visible = show_old_cones
+	_flame_soft.visible = show_old_cones
+	_flame_core.visible = show_old_cones
 	_flame_particles.emitting = boosting and not distant_skip
 	_flame_particles.amount_ratio = lod_ratio
 	_heat_distort.visible = false
