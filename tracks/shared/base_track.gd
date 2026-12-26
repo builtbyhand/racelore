@@ -12,6 +12,7 @@ const VortexRibbons := preload("res://render/vortex_ribbons.gd")
 const AfterburnerFlames := preload("res://render/afterburner_flames.gd")
 const TransonicAndSpray := preload("res://render/transonic_and_spray.gd")
 const WfcSettlements := preload("res://render/wfc_settlements.gd")
+const InteriorWindows := preload("res://render/interior_windows.gd")
 
 const CAR_TUNING_PATHS: Array[String] = [
 	"res://cars/buggy/buggy_tuning.tres",
@@ -120,6 +121,7 @@ func _finalize_track_ready(track_id: String, warm_color: Color) -> void:
 	GeometryClipmap.attach_if_enabled(self, track_id)
 	TerrainSplatPlus.apply_if_enabled(self, track_id)
 	WfcSettlements.apply_if_enabled(self, track_id)
+	InteriorWindows.apply_if_enabled(self, track_id)
 	AtmosphereSky.apply_if_enabled(self, track_id)
 	IblLighting.apply_if_enabled(self, track_id)
 	CrepuscularRays.apply_if_enabled(self, track_id)

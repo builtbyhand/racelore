@@ -145,6 +145,7 @@ func _build_chunk(
 	var lamp_xfs: Array[Transform3D] = []
 	var car_xfs: Array[Transform3D] = []
 	var stall_xfs: Array[Transform3D] = []
+	var win_boxes: Array[Dictionary] = []
 	var has_solid: bool = false
 	var has_win: bool = false
 
@@ -221,13 +222,25 @@ func _build_chunk(
 					var is_lit: bool = rng.randf() < 0.33
 					var wc: Color = Color(0.98, 0.86, 0.42) if is_lit else Color(0.08, 0.12, 0.16)
 					if side == 0:
-						_add_box(st_win, Vector3(wx, wy_f, wz - bd * 0.5 - 0.04), Vector3(bw * 0.62, 1.5, 0.08), wc)
+						var wp0 := Vector3(wx, wy_f, wz - bd * 0.5 - 0.04)
+						var ws0 := Vector3(bw * 0.62, 1.5, 0.08)
+						_add_box(st_win, wp0, ws0, wc)
+						win_boxes.append({"p": wp0, "s": ws0, "side": 0, "role": role, "seed": gx * 131 + gy * 17 + f_i * 7 + side})
 					elif side == 2:
-						_add_box(st_win, Vector3(wx, wy_f, wz + bd * 0.5 + 0.04), Vector3(bw * 0.62, 1.5, 0.08), wc)
+						var wp2 := Vector3(wx, wy_f, wz + bd * 0.5 + 0.04)
+						var ws2 := Vector3(bw * 0.62, 1.5, 0.08)
+						_add_box(st_win, wp2, ws2, wc)
+						win_boxes.append({"p": wp2, "s": ws2, "side": 2, "role": role, "seed": gx * 131 + gy * 17 + f_i * 7 + side})
 					elif side == 1:
-						_add_box(st_win, Vector3(wx + bw * 0.5 + 0.04, wy_f, wz), Vector3(0.08, 1.5, bd * 0.62), wc)
+						var wp1 := Vector3(wx + bw * 0.5 + 0.04, wy_f, wz)
+						var ws1 := Vector3(0.08, 1.5, bd * 0.62)
+						_add_box(st_win, wp1, ws1, wc)
+						win_boxes.append({"p": wp1, "s": ws1, "side": 1, "role": role, "seed": gx * 131 + gy * 17 + f_i * 7 + side})
 					else:
-						_add_box(st_win, Vector3(wx - bw * 0.5 - 0.04, wy_f, wz), Vector3(0.08, 1.5, bd * 0.62), wc)
+						var wp3 := Vector3(wx - bw * 0.5 - 0.04, wy_f, wz)
+						var ws3 := Vector3(0.08, 1.5, bd * 0.62)
+						_add_box(st_win, wp3, ws3, wc)
+						win_boxes.append({"p": wp3, "s": ws3, "side": 3, "role": role, "seed": gx * 131 + gy * 17 + f_i * 7 + side})
 
 		# Architectural details gated by preset
 		if detail >= 1:
@@ -280,6 +293,7 @@ func _build_chunk(
 		mi_win.material_override = win_mat
 		mi_win.visibility_range_end = vis_range
 		mi_win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi_win.set_meta("win_boxes", win_boxes)
 		add_child(mi_win)
 
 	_spawn_prop_multimesh("WfcTrees_%d" % ci, _make_tree_mesh(pal["tree"]), tree_xfs, vis_range)
