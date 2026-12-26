@@ -181,3 +181,11 @@ git push origin v0.0.1
   - `frames.sh meadow_valley --seconds 3 --fps 20 --fx=1,2,3`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.1749`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/meadow_valley.png`: `0.0081` mean RGB delta; `check_release`: `19 checks run, 0 failures`.
   - Preset metrics (`meadow_valley`, `--fx=1,2,3`): Low `140,684` tris / `144` draws; Medium `177,036` tris / `165` draws; High `250,766` tris / `203` draws; Ultra `274,822` tris / `247` draws.
+
+### Effect 4: Rayleigh Sky, Aerial Perspective & Cirrus Streaks
+- **Atmosphere & sky (`render/atmosphere_profile.gd`, `render/atmosphere_sky.gd`, `shaders/fx4_sky.gdshader`)**: Single `FxSwitches.on(4)` entry point in `BaseTrack._finalize_track_ready()`. Precomputes a `64x32` Rayleigh + Mie scattering equirectangular LUT at track load (recomputed if sun direction changes), replaces ball clouds (`SkyClouds`) with procedural high cirrus streak clouds, sets `DirectionalLight3D` sun color by elevation, applies depth-based aerial perspective (`fog_sky_affect = 0.0`, `fog_depth_begin = 90–110 m` so cars stay readable) + low ground mist + ACES tonemapping. Per-track profiles: Meadow (warm morning, exposure `1.05`), Frostbite (cold blue haze, exposure `0.98`), Ember (smoky dusk with red horizon glow, exposure `2.05`).
+- **Verification**:
+  - `fx_compare.sh 4` (`meadow_valley`, `frost_pass`, `ember_harbor`): `screenshots/fx_sheets/fx4.png` shows distinct Rayleigh skies, cirrus streaks, paler/bluer distant hills, and smoky dusk Ember.
+  - `frames.sh meadow_valley --seconds 3 --fps 20 --fx=1,2,3,4`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.1229`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/frost_pass.png`: `0.00099` mean RGB delta; `check_release`: `19 checks run, 0 failures`.
+  - Preset metrics (`meadow_valley`, `--fx=1,2,3,4`): Low `114,644` tris / `143` draws; Medium `150,872` tris / `164` draws; High `225,074` tris / `202` draws; Ultra `248,842` tris / `246` draws.
