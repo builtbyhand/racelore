@@ -208,8 +208,11 @@ func _build_chunk(
 
 		# Roof
 		var roof_col: Color = pal["roof_a"] if (rng.randf() < 0.6) else pal["roof_b"]
-		if role == "COTTAGE" or role == "CHALET" or role == "LODGE_WING":
-			_add_pitched_roof(st_solid, Vector3(wx, wy + bh, wz), bw + 0.6, bd + 0.6, 2.4, roof_col)
+		if track_id == "frostbite":
+			# Steep snow-covered chalet & lodge roofs
+			_add_pitched_roof(st_solid, Vector3(wx, wy + bh, wz), bw + 0.8, bd + 0.8, 3.2, roof_col)
+		elif role == "COTTAGE" or role == "SHOP" or role == "MARKET" or (track_id == "meadow" and fl <= 2):
+			_add_pitched_roof(st_solid, Vector3(wx, wy + bh, wz), bw + 0.6, bd + 0.6, 2.3, roof_col)
 		else:
 			_add_box(st_solid, Vector3(wx, wy + bh + 0.25, wz), Vector3(bw + 0.35, 0.5, bd + 0.35), roof_col)
 
@@ -359,11 +362,11 @@ func _palette_for_track(track_id: String) -> Dictionary:
 	return {
 		"lane": Color(0.68, 0.62, 0.50),
 		"square": Color(0.78, 0.74, 0.64),
-		"wall_a": Color(0.94, 0.88, 0.74),
-		"wall_b": Color(0.90, 0.80, 0.66),
-		"shop_wall": Color(0.88, 0.72, 0.54),
-		"roof_a": Color(0.78, 0.30, 0.22),
-		"roof_b": Color(0.34, 0.46, 0.62),
+		"wall_a": Color(0.95, 0.89, 0.75),
+		"wall_b": Color(0.91, 0.82, 0.68),
+		"shop_wall": Color(0.89, 0.74, 0.56),
+		"roof_a": Color(0.84, 0.26, 0.20),
+		"roof_b": Color(0.72, 0.34, 0.20),
 		"plinth": Color(0.58, 0.56, 0.52),
 		"awning": Color(0.90, 0.28, 0.24),
 		"sign": Color(0.96, 0.82, 0.28),

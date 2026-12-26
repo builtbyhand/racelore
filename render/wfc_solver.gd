@@ -96,11 +96,12 @@ static func solve_grid(w: int, h: int, blocked_mask: PackedByteArray, seed_val: 
 		if solved_types[i] != CellType.PLOT:
 			floor_domains[i] = [0]
 		else:
+			var track_cap: int = mini(3, max_floors_cap) if (track_id == "meadow" or track_id == "frostbite") else mini(4, max_floors_cap)
 			var fd: Array = []
-			for f: int in range(1, mini(4, max_floors_cap) + 1):
+			for f: int in range(1, track_cap + 1):
 				fd.append(f)
-			if max_floors_cap >= 4 and rng.randf() < 0.14:
-				fd.append(5) # Taller landmark block (~22m)
+			if track_id == "ember" and max_floors_cap >= 4 and rng.randf() < 0.16:
+				fd.append(5) # Taller dockyard silo/tower (~22m)
 			floor_domains[i] = fd
 
 	floors = _run_wfc_heights(w, h, floor_domains, rng)
