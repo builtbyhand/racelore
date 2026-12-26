@@ -215,3 +215,12 @@ git push origin v0.0.1
   - `frames.sh car_drift --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.0442`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/car_close.png`: `3.08` mean abs delta; `check_release`: `19 checks run, 0 failures`.
   - Preset metrics (`car_drift`, `--fx=1,2,3,4,5,6,7`): Low `91,432` tris / `96` draws; Medium `127,442` tris / `115` draws; High `162,688` tris / `143` draws; Ultra `199,030` tris / `149` draws.
+
+### Effect 8: Afterburner Exhaust Flames & Shock Diamonds
+- **Car exhaust data (`cars/car_tuning.gd`, `cars/*/*_tuning.tres`, `cars/car.gd`)**: Added per-car `exhaust_points` and `exhaust_radius` (Buggy twin pipes, Beetle twin pipes, Comet single nozzle, Loaf twin pipes, Sardine turbine pipe, Teapot twin pipes) plus `get_exhaust_points_world()` and `get_boost_speed_bonus()`.
+- **Afterburner shader & pooled mesh (`shaders/fx8_afterburner.gdshader`, `render/afterburner_flames.gd`, `effects/car_fx.gd`, `tracks/shared/base_track.gd`)**: Single `FxSwitches.on(8)` entry point in `BaseTrack._finalize_track_ready()` (hides legacy boost cones in `CarFx` when active). Renders one pooled `ImmediateMesh` with camera-facing afterburner strips (`12` radii at full boost, orange → blue → violet + boost-level tint, `8` stationary white-hot shock diamonds while the outer plume flickers, glowing pipe core discs, depth-tested occlusion) plus a pooled `OmniLight3D` on the rear body. High/Ultra use an `11`-step volumetric ray through the plume; Low/Medium use the analytic strip.
+- **Verification**:
+  - `fx_compare.sh 8` (`car_boost`, `ember_harbor`, `meadow_valley`): `screenshots/fx_sheets/fx8.png` shows twin afterburner plumes with glowing pipe discs and 4–5 countable white shock diamonds behind the Buggy.
+  - `frames.sh car_boost --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7,8`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.0542`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/car_close.png`: `3.50` mean abs delta; `check_release`: `19 checks run, 0 failures`.
+  - Preset metrics (`car_boost`, `--fx=1,2,3,4,5,6,7,8`): Low `109,430` tris / `101` draws; Medium `141,258` tris / `121` draws; High `179,838` tris / `156` draws; Ultra `212,898` tris / `169` draws.
