@@ -241,3 +241,12 @@ git push origin v0.0.1
   - `frames.sh meadow_village --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7,8,9,10`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.0790`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/meadow_village.png`: `0.153` mean abs delta; `check_release`: `19 checks run, 0 failures`.
   - Preset metrics (`meadow_village`, `--fx=1,2,3,4,5,6,7,8,9,10`): Low `210,256` tris / `190` draws; Medium `232,324` tris / `207` draws; High `254,182` tris / `253` draws; Ultra `263,362` tris / `298` draws.
+
+### Effect 11: Interior-Mapped Windows, Room Atlas & Furniture Cutouts
+- **Offline Room Atlas & Furniture Sheet (`tools/build_room_atlas.py`, `assets/textures/rooms/`)**: Generated `room_atlas.png` (`1024x1024`, `29 KB`, 16 perspective-unwrapped stylized rooms with back wall in the middle half and side walls/floor/ceiling around it) and `furniture_sheet.png` (`1024x768`, `7 KB`, 12 RGBA cutouts including sofa, desk, lamp, plant, table, bed, bookshelf, counter, chair, workbench, crate stack, coffee machine).
+- **Interior Mapping Shader & Runtime (`shaders/fx11_interior_windows.gdshader`, `render/interior_windows.gd`, `render/wfc_settlements.gd`, `tracks/shared/base_track.gd`)**: Single `FxSwitches.on(11)` entry point in `BaseTrack._finalize_track_ready()`. Upgrades `WfcChunkWin_*` and `LodgeWin_*` with tangent-space ray-box interior mapping on High/Ultra: role-matched rooms, 50% mirrored, 2/3 warm / cool office / dark lighting, 1-in-5 curtains and halfway blinds, 1–2 parallax furniture cards between glass and back wall, thin mullions, sky Fresnel reflection, and far-distance average-color fade to prevent flicker. Low/Medium use plain warm/cool/dark emissive glass.
+- **Verification**:
+  - `meadow_village` and `ember_yard` (`rooms.png`, `--fx=10,11`) clearly show 3D room interiors with distinguishable desks, sofas, bookshelves, curtains, and blinds.
+  - `frames.sh meadow_village --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7,8,9,10,11`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.0748`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/meadow_village.png`: `0.284` mean abs delta; `check_release`: `19 checks run, 0 failures`.
+  - Preset metrics (`meadow_village`, `--fx=1,2,3,4,5,6,7,8,9,10,11`): Low `208,944` tris / `190` draws; Medium `230,280` tris / `207` draws; High `251,406` tris / `253` draws; Ultra `260,586` tris / `298` draws.
