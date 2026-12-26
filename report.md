@@ -250,3 +250,11 @@ git push origin v0.0.1
   - `frames.sh meadow_village --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7,8,9,10,11`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.0748`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/meadow_village.png`: `0.284` mean abs delta; `check_release`: `19 checks run, 0 failures`.
   - Preset metrics (`meadow_village`, `--fx=1,2,3,4,5,6,7,8,9,10,11`): Low `208,944` tris / `190` draws; Medium `230,280` tris / `207` draws; High `251,406` tris / `253` draws; Ultra `260,586` tris / `298` draws.
+
+### Effect 12: Quaternion Visual Body Motion, Ground Alignment & Big-Air Tricks
+- **Quaternion body & camera lean (`render/quaternion_body_motion.gd`, `cars/car.gd`, `cars/chase_camera.gd`)**: Single `FxSwitches.on(12)` entry point (physics body, steering, speed, jumps, and AI untouched). Smoothly slerps `_visual_root.quaternion` to motion heading and ground normal before applying roll and pitch on `_body_pivot`, so wheels, suspension, driver, exhausts, and ribbon tips all follow. Triggers a seeded Big-Air trick (barrel roll, spin, or flip; `~0.33 s` snap-in, slight overshoot, settles and re-aligns with ground normal before landing; small tricks for AI cars) at the same moment as the `"BIG AIR!"` banner. `ChaseCamera` leans `0.25x` as far as the car and never rolls over.
+- **Verification**:
+  - `fx_compare.sh 12` (`jump_meadow`, `ember_pier`, `frost_jump`): `screenshots/fx_sheets/fx12.png` shows full quaternion body/wheel/driver rotation mid-jump with zero detached parts.
+  - `frames.sh jump_meadow --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7,8,9,10,11,12`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.2779`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/jump_meadow.png`: `2.86` mean abs delta; `check_release`: `19 checks run, 0 failures`.
+  - Preset metrics (`jump_meadow`, `--fx=1..12`): Low `111,674` tris / `147` draws; Medium `140,628` tris / `167` draws; High `174,274` tris / `182` draws; Ultra `196,226` tris / `189` draws.

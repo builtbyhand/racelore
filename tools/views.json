@@ -147,5 +147,17 @@
     "cam_pos": [272.0, 10.2, 26.0],
     "cam_look": [286.0, 7.2, 36.0],
     "fov": 54.0
+  },
+  "frost_jump": {
+    "track": "res://tracks/frostbite_pass/frostbite_pass.tscn",
+    "t": 0.35,
+    "car_mode": "air",
+    "car_pos": [244.0, 8.8, 170.0],
+    "car_yaw": 1.57,
+    "speed": 30.0,
+    "in_air": true,
+    "cam_pos": [212.0, 13.0, 174.0],
+    "cam_look": [244.0, 7.0, 170.0],
+    "fov": 55.0
   }
 }

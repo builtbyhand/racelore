@@ -229,6 +229,9 @@ func _apply_car_state(car: Car, cfg: Dictionary) -> void:
 	elif mode == "air":
 		car.set_controls(1.0, 0.0, 0.0, false)
 		car.set("_grounded_count", 0)
+		var fxs := root.get_node_or_null("FxSwitches")
+		if fxs != null and fxs.call("on", 12) and car.has_method("trigger_big_air_trick_preview"):
+			car.call("trigger_big_air_trick_preview")
 	elif mode == "drive":
 		car.set_controls(1.0, 0.0, 0.0, false)
 	else:
