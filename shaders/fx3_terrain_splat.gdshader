@@ -11,6 +11,8 @@ uniform int mapping_mode = 2;     // 0=Top, 1=Biplanar, 2=Triplanar
 uniform vec3 sun_dir = vec3(0.45, 0.78, 0.42);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.96, 0.88);
 uniform vec3 ambient_color : source_color = vec3(0.42, 0.50, 0.60);
+uniform float shadow_enabled = 0.0;
+uniform sampler2D shadow_tex : filter_linear, repeat_disable;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
@@ -110,7 +112,12 @@ void fragment() {
 
 	float ndl = max(dot(wn, normalize(sun_dir)), 0.0);
 	float step_ndl = floor(ndl * 3.0 + 0.35) / 3.0;
-	vec3 lit = albedo * (ambient_color + sun_color * (0.28 + 0.72 * step_ndl));
+	float sun_lit = 1.0;
+	if (shadow_enabled > 0.5) {
+		float sh_above = texture(shadow_tex, flow_uv).r * 48.0;
+		sun_lit = mix(1.0, 0.48, smoothstep(0.5, 6.0, sh_above));
+	}
+	vec3 lit = albedo * (ambient_color + sun_color * (0.28 + 0.72 * step_ndl) * sun_lit);
 
 	ALBEDO = lit;
 	ROUGHNESS = (track_mode == 1 && b2 > b0 * 0.6) ? 0.25 : 0.90;

@@ -26,7 +26,7 @@ static func for_track(tid: String) -> Resource:
 	p.track_id = tid
 	if tid == "frostbite":
 		p.sun_elevation_deg = 22.0
-		p.sun_azimuth_deg = 48.0
+		p.sun_azimuth_deg = -156.0
 		p.rayleigh_strength = 1.15
 		p.mie_strength = 0.55
 		p.fog_density = 0.00068
@@ -43,7 +43,7 @@ static func for_track(tid: String) -> Resource:
 		p.cloud_opacity = 0.45
 	elif tid == "ember":
 		p.sun_elevation_deg = 4.5
-		p.sun_azimuth_deg = 165.0
+		p.sun_azimuth_deg = 41.0
 		p.rayleigh_strength = 0.22
 		p.mie_strength = 0.28
 		p.fog_density = 0.00072
@@ -60,7 +60,7 @@ static func for_track(tid: String) -> Resource:
 		p.cloud_opacity = 0.38
 	else:  # meadow: clear warm morning
 		p.sun_elevation_deg = 28.0
-		p.sun_azimuth_deg = 38.0
+		p.sun_azimuth_deg = -48.0
 		p.rayleigh_strength = 1.05
 		p.mie_strength = 0.40
 		p.fog_density = 0.00050

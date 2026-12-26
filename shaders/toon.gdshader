@@ -40,6 +40,10 @@ uniform sampler2D ibl_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float ibl_strength = 0.72;
 uniform int pbr_part_type = 0; // 0=paint, 1=chrome, 2=glass, 3=rubber, 4=fabric, 5=seam
 
+uniform float shadow_enabled = 0.0;
+uniform sampler2D shadow_tex : filter_linear, repeat_disable;
+uniform float shadow_min_lit = 0.50;
+
 varying vec3 v_world_pos;
 varying vec3 v_local_pos;
 varying vec3 v_world_nrm;
@@ -150,6 +154,13 @@ void fragment() {
 		vec3 fres = f0 + (vec3(1.0) - f0) * pow(1.0 - ndotv, 3.0) * (1.0 - r_val * 0.65);
 		float refl_weight = (pbr_part_type >= 3) ? 0.06 : ibl_strength * 1.35;
 		emit_out += ibl_refl * fres * refl_weight + base_col * ibl_amb * 0.14;
+	}
+
+	if (shadow_enabled > 0.5) {
+		vec2 suv = clamp((v_world_pos.xz + vec2(716.8)) / 1433.6, vec2(0.0), vec2(1.0));
+		float sh_above = texture(shadow_tex, suv).r * 48.0;
+		float in_sh = smoothstep(0.5, 6.0, sh_above);
+		base_col *= mix(1.0, shadow_min_lit, in_sh);
 	}
 
 	ALBEDO = base_col * ao_fac;

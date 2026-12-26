@@ -25,6 +25,8 @@ uniform float ibl_enabled = 0.0;
 uniform sampler2D ibl_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_dir = vec3(0.45, 0.45, 0.75);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.94, 0.84);
+uniform float shadow_enabled = 0.0;
+uniform sampler2D shadow_tex : filter_linear, repeat_disable;
 
 varying vec3 v_world_pos;
 
@@ -102,6 +104,11 @@ void fragment() {
 		float sun_path = pow(max(dot(wn, hvec), 0.0), 140.0) * 1.85;
 		emit_w += sun_color * sun_path;
 		ALBEDO = water;
+	}
+	if (shadow_enabled > 0.5) {
+		vec2 wsuv = clamp((v_world_pos.xz + vec2(716.8)) / 1433.6, vec2(0.0), vec2(1.0));
+		float sh_above = texture(shadow_tex, wsuv).r * 48.0;
+		ALBEDO *= mix(1.0, 0.58, smoothstep(0.5, 6.0, sh_above));
 	}
 	EMISSION = emit_w;
 }
