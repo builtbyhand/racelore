@@ -16,17 +16,17 @@ vec3 eval_afterburner(float z_frac, float r_norm, float len_rad, float strength,
 	base_grad = mix(base_grad, c_violet, smoothstep(0.54, 0.92, z_frac));
 	vec3 plume_col = mix(base_grad, tint, 0.36);
 
-	// 8 stationary shock diamonds along 12 radii, each slightly dimmer
-	float d_arg = (z_rad - 0.65) / 1.45;
+	// 8 stationary shock diamonds along the blade, each slightly dimmer
+	float d_arg = (z_rad - 0.85) / 1.90;
 	float d_wave = pow(max(cos(d_arg * 3.14159265), 0.0), 3.0);
-	float d_atten = exp(-z_frac * 0.95);
-	float d_core = exp(-(r_norm * r_norm) / max(0.025, env_r * env_r * 0.52));
+	float d_atten = exp(-z_frac * 0.85);
+	float d_core = exp(-(r_norm * r_norm) / max(0.028, env_r * env_r * 0.58));
 	float diamond = d_wave * d_atten * d_core;
 
-	float tip_fade = 1.0 - smoothstep(0.82, 1.0, z_frac);
+	float tip_fade = 1.0 - smoothstep(0.84, 1.0, z_frac);
 	float base_fade = smoothstep(0.0, 0.03, z_frac);
-	vec3 col = plume_col * radial * (0.85 + 0.55 * flick) + vec3(1.0, 0.98, 0.94) * diamond * 4.2;
-	return col * tip_fade * base_fade * (0.45 + 2.35 * strength);
+	vec3 col = plume_col * radial * (1.05 + 0.65 * flick) + vec3(1.0, 0.98, 0.94) * diamond * 4.8;
+	return col * tip_fade * base_fade * (0.55 + 2.85 * strength);
 }
 
 void fragment() {

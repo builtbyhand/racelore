@@ -140,9 +140,9 @@ func _process(delta: float) -> void:
 		var back_dir: Vector3 = c.global_transform.basis.z.normalized()
 		var right_fallback: Vector3 = c.global_transform.basis.x.normalized()
 		var up_fallback: Vector3 = c.global_transform.basis.y.normalized()
-		var len_rad: float = lerpf(2.5, 12.0, strength)
+		var len_rad: float = lerpf(2.8, 16.5, strength)
 		var flame_len: float = r * len_rad
-		var half_w: float = r * lerpf(1.4, 2.4, strength)
+		var half_w: float = r * lerpf(1.5, 2.8, strength)
 
 		for p_world: Vector3 in c.get_exhaust_points_world():
 			var to_cam: Vector3 = (cam_pos - p_world).normalized()

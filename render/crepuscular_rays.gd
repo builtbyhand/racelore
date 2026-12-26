@@ -36,10 +36,10 @@ func _setup(track: Node3D, track_id: String) -> void:
 		return
 	_shadow_tex = ImageTexture.create_from_image(im)
 
-	var elev_deg: float = 10.5 if track_id == "meadow" else (9.5 if track_id == "frostbite" else 6.5)
+	var elev_deg: float = 10.5 if track_id == "meadow" else (12.5 if track_id == "frostbite" else 6.5)
 	var azim_deg: float = -48.0 if track_id == "meadow" else (-156.0 if track_id == "frostbite" else 41.0)
-	var shaft_col := Color(1.0, 0.88, 0.62) if track_id == "meadow" else (Color(0.76, 0.88, 1.0) if track_id == "frostbite" else Color(1.0, 0.44, 0.16))
-	var shaft_int: float = 1.25 if track_id == "meadow" else (1.55 if track_id == "frostbite" else 1.45)
+	var shaft_col := Color(1.0, 0.88, 0.62) if track_id == "meadow" else (Color(0.72, 0.88, 1.0) if track_id == "frostbite" else Color(1.0, 0.44, 0.16))
+	var shaft_int: float = 1.25 if track_id == "meadow" else (2.25 if track_id == "frostbite" else 1.45)
 
 	var elev: float = deg_to_rad(elev_deg)
 	var azim: float = deg_to_rad(azim_deg)

@@ -127,33 +127,40 @@ void fragment() {
 			float streak = sin(v_local_pos.x * 38.0 + v_local_pos.y * 14.0) * 0.5 + 0.5;
 			base_col *= 1.0 - streak * smoothstep(0.0, 0.8, v_local_pos.z) * 0.07;
 			float worn = smoothstep(0.18, 0.55, curv);
-			base_col = mix(base_col, vec3(0.72, 0.74, 0.78), worn * 0.45);
-			m_val = mix(m_val, 0.88, worn * 0.55);
-			r_val = mix(r_val, 0.28, worn * 0.45);
+			base_col = mix(base_col, vec3(0.76, 0.78, 0.82), worn * 0.65);
+			m_val = mix(m_val, 0.90, worn * 0.65);
+			r_val = mix(r_val, 0.22, worn * 0.55);
 		} else if (pbr_part_type == 1) {
 			// Chrome bumpers & exhausts with heat-staining near rear exhaust
 			float heat = smoothstep(0.65, 1.15, v_local_pos.z);
-			vec3 heat_tint = mix(vec3(0.88, 0.90, 0.94), vec3(0.52, 0.44, 0.78), heat * 0.65);
+			vec3 heat_tint = mix(vec3(0.92, 0.95, 1.0), vec3(0.56, 0.44, 0.86), heat * 0.75);
 			base_col *= heat_tint;
+			m_val = 0.96;
+			r_val = 0.08;
 		} else if (pbr_part_type == 2) {
-			// Dark glass / windscreen
-			base_col = mix(base_col, vec3(0.08, 0.12, 0.16), 0.78);
+			// Glossy dark glass / windscreen
+			base_col = mix(base_col, vec3(0.05, 0.08, 0.12), 0.84);
+			r_val = 0.10;
+		} else if (pbr_part_type == 3) {
+			// Darker matte rubber tires
+			base_col *= 0.64;
 		}
 
 		vec3 cam_w = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 		vec3 view_dir = normalize(cam_w - v_world_pos);
 		vec3 refl_dir = reflect(-view_dir, wn);
 		vec2 refl_uv = vec2(atan(refl_dir.z, refl_dir.x) / (2.0 * PI) + 0.5, clamp(asin(clamp(refl_dir.y, -1.0, 1.0)) / PI + 0.5, 0.02, 0.98));
-		vec3 ibl_refl = textureLod(ibl_tex, refl_uv, r_val * 5.0).rgb;
+		vec3 ibl_refl = textureLod(ibl_tex, refl_uv, r_val * 4.5).rgb;
 
 		vec2 amb_uv = vec2(0.5, clamp(asin(clamp(wn.y, -1.0, 1.0)) / PI + 0.5, 0.02, 0.98));
 		vec3 ibl_amb = textureLod(ibl_tex, amb_uv, 5.0).rgb;
 
 		float ndotv = clamp(dot(wn, view_dir), 0.0, 1.0);
-		vec3 f0 = mix(vec3(0.06), base_col, m_val);
-		vec3 fres = f0 + (vec3(1.0) - f0) * pow(1.0 - ndotv, 3.0) * (1.0 - r_val * 0.65);
-		float refl_weight = (pbr_part_type >= 3) ? 0.06 : ibl_strength * 1.35;
-		emit_out += ibl_refl * fres * refl_weight + base_col * ibl_amb * 0.14;
+		vec3 f0 = mix(vec3(0.22), base_col, m_val);
+		vec3 fres = f0 + (vec3(1.0) - f0) * pow(1.0 - ndotv, 2.4) * (1.0 - r_val * 0.55);
+		float refl_weight = (pbr_part_type >= 3) ? 0.04 : ((pbr_part_type == 1) ? ibl_strength * 2.3 : ibl_strength * 1.65);
+		float sky_cap = smoothstep(0.15, 0.75, refl_dir.y) * (1.0 - r_val * 0.5) * ((pbr_part_type < 3) ? 0.35 : 0.0);
+		emit_out += ibl_refl * (fres * refl_weight + sky_cap) + base_col * ibl_amb * 0.16;
 	}
 
 	if (shadow_enabled > 0.5) {

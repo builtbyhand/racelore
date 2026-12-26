@@ -25,7 +25,7 @@ void fragment() {
 	vec3 ray_dir = normalize(end_w - cam_w);
 
 	float cos_sun = max(dot(ray_dir, normalize(sun_dir)), 0.0);
-	float phase = pow(cos_sun, 5.0) * 0.85 + pow(cos_sun, 2.0) * 0.20;
+	float phase = pow(cos_sun, 3.0) * 0.90 + pow(cos_sun, 1.5) * 0.35;
 	if (phase < 0.01) {
 		ALBEDO = vec3(0.0);
 		ALPHA = 0.0;
@@ -45,7 +45,7 @@ void fragment() {
 			vec3 wp = cam_w + ray_dir * dist;
 			vec2 suv = clamp((wp.xz + vec2(716.8)) / 1433.6, vec2(0.0), vec2(1.0));
 			float sh_above = texture(shadow_tex, suv).r * 48.0;
-			float sun_vis = 1.0 - smoothstep(0.3, 4.0, sh_above);
+			float sun_vis = 1.0 - smoothstep(0.2, 3.2, sh_above);
 			float mist = exp(-max(0.0, wp.y - 1.0) / max(1.0, mist_height));
 			accum += sun_vis * mist;
 		}
