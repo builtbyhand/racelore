@@ -1,0 +1,151 @@
+{
+  "meadow_valley": {
+    "track": "res://tracks/meadow_loop/meadow_loop.tscn",
+    "t": 0.5,
+    "car_mode": "drive",
+    "road_frac": 0.02,
+    "speed": 22.0,
+    "cam_pos": [-268.0, 12.0, 136.0],
+    "cam_look": [-280.0, 4.0, 20.0],
+    "fov": 56.0
+  },
+  "meadow_ridge": {
+    "track": "res://tracks/meadow_loop/meadow_loop.tscn",
+    "t": 0.5,
+    "car_mode": "drive",
+    "road_frac": 0.56,
+    "speed": 24.0,
+    "cam_pos": [262.0, 14.0, 130.0],
+    "cam_look": [175.0, 4.0, 200.0],
+    "fov": 55.0
+  },
+  "meadow_river": {
+    "track": "res://tracks/meadow_loop/meadow_loop.tscn",
+    "t": 0.5,
+    "car_mode": "drive",
+    "road_frac": 0.42,
+    "speed": 26.0,
+    "cam_pos": [266.0, 10.6, 32.0],
+    "cam_look": [286.0, 5.5, 34.0],
+    "fov": 55.0
+  },
+  "meadow_village": {
+    "track": "res://tracks/meadow_loop/meadow_loop.tscn",
+    "t": 0.5,
+    "car_mode": "drive",
+    "road_frac": 0.72,
+    "speed": 20.0,
+    "cam_pos": [14.0, 5.8, 224.0],
+    "cam_look": [46.0, 5.2, 194.0],
+    "fov": 55.0
+  },
+  "frost_pass": {
+    "track": "res://tracks/frostbite_pass/frostbite_pass.tscn",
+    "t": 0.5,
+    "car_mode": "drive",
+    "road_frac": 0.04,
+    "speed": 22.0,
+    "cam_pos": [-268.0, 7.5, 228.0],
+    "cam_look": [-280.0, 3.5, 150.0],
+    "fov": 56.0
+  },
+  "frost_tunnel": {
+    "track": "res://tracks/frostbite_pass/frostbite_pass.tscn",
+    "t": 0.5,
+    "car_mode": "drive",
+    "road_frac": 0.30,
+    "speed": 24.0,
+    "cam_mode": "road_rel",
+    "cam_offset": [0.0, 5.5, 24.0],
+    "cam_look_offset": [0.0, 3.0, -16.0],
+    "fov": 55.0
+  },
+  "frost_lake": {
+    "track": "res://tracks/frostbite_pass/frostbite_pass.tscn",
+    "t": 0.5,
+    "car_mode": "drive",
+    "road_frac": 0.65,
+    "speed": 22.0,
+    "cam_pos": [-42.0, 11.0, 128.0],
+    "cam_look": [25.0, -0.3, 95.0],
+    "fov": 55.0
+  },
+  "ember_harbor": {
+    "track": "res://tracks/ember_docks/ember_docks.tscn",
+    "t": 0.5,
+    "car_mode": "drive",
+    "road_frac": 0.05,
+    "speed": 24.0,
+    "cam_pos": [-205.0, 7.5, 232.0],
+    "cam_look": [-90.0, -0.3, 255.0],
+    "fov": 55.0
+  },
+  "ember_yard": {
+    "track": "res://tracks/ember_docks/ember_docks.tscn",
+    "t": 0.5,
+    "car_mode": "drive",
+    "road_frac": 0.52,
+    "speed": 22.0,
+    "cam_pos": [135.0, 12.5, -155.0],
+    "cam_look": [178.0, 5.5, -105.0],
+    "fov": 55.0
+  },
+  "ember_pier": {
+    "track": "res://tracks/ember_docks/ember_docks.tscn",
+    "t": 0.5,
+    "car_mode": "drive",
+    "road_frac": 0.80,
+    "speed": 28.0,
+    "cam_pos": [138.0, 12.5, 224.0],
+    "cam_look": [145.0, 4.5, 178.0],
+    "fov": 55.0
+  },
+  "car_close": {
+    "track": "res://tracks/meadow_loop/meadow_loop.tscn",
+    "t": 0.4,
+    "car_mode": "static",
+    "road_frac": 0.04,
+    "speed": 0.0,
+    "cam_mode": "car_rel",
+    "cam_offset": [2.6, 1.45, 3.1],
+    "cam_look_offset": [0.0, 0.55, -0.4],
+    "fov": 46.0
+  },
+  "car_drift": {
+    "track": "res://tracks/meadow_loop/meadow_loop.tscn",
+    "t": 0.6,
+    "car_mode": "drift",
+    "road_frac": 0.08,
+    "speed": 26.0,
+    "drift_dir": 1,
+    "boost_level": 2,
+    "cam_mode": "car_rel",
+    "cam_offset": [3.1, 1.65, 3.8],
+    "cam_look_offset": [0.0, 0.55, -0.5],
+    "fov": 52.0
+  },
+  "car_boost": {
+    "track": "res://tracks/meadow_loop/meadow_loop.tscn",
+    "t": 0.5,
+    "car_mode": "boost",
+    "road_frac": 0.06,
+    "speed": 38.0,
+    "boost_timer": 1.2,
+    "cam_mode": "car_rel",
+    "cam_offset": [2.4, 1.55, 3.9],
+    "cam_look_offset": [0.0, 0.55, -0.5],
+    "fov": 54.0
+  },
+  "jump_meadow": {
+    "track": "res://tracks/meadow_loop/meadow_loop.tscn",
+    "t": 0.35,
+    "car_mode": "air",
+    "car_pos": [286.0, 8.2, 34.0],
+    "car_yaw": 0.0,
+    "speed": 30.0,
+    "in_air": true,
+    "cam_pos": [272.0, 10.2, 26.0],
+    "cam_look": [286.0, 7.2, 36.0],
+    "fov": 54.0
+  }
+}
