@@ -232,3 +232,12 @@ git push origin v0.0.1
   - `frames.sh car_boost --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7,8,9`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.0413`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/car_close.png`: `3.34` mean abs delta; `check_release`: `19 checks run, 0 failures`.
   - Preset metrics (`car_boost`, `--fx=1,2,3,4,5,6,7,8,9`): Low `109,430` tris / `101` draws; Medium `140,414` tris / `123` draws; High `179,742` tris / `158` draws; Ultra `215,002` tris / `171` draws.
+
+### Effect 10: Wave Function Collapse Roadside Settlements
+- **3-Pass WFC Solver (`render/wfc_solver.gd`)**: Fixed-seed 3-pass Wave Function Collapse on a `6 m` grid with minimum-entropy selection, neighbor-socket propagation, and backtracking: (1) lanes, plots, squares, and greens; (2) building footprints and `1–4` floor (`6–18 m`) + taller landmark heights; (3) track-specific block roles (Meadow cottages/shops/market, Frostbite chalets/shops/lodge wings, Ember warehouses/offices/container stacks/silos) and details (balconies, awnings, roof gardens, chimneys, signs, sky-bridges).
+- **Merged Chunk Builder & MultiMesh Props (`render/wfc_settlements.gd`, `tracks/shared/base_track.gd`)**: Single `FxSwitches.on(10)` entry point in `BaseTrack._finalize_track_ready()`. Enforces `>=14 m` road-edge clearance and `>=30 m` jump/shortcut/start clearance, keeps existing landmarks/grandstands/gantries intact, merges buildings and flat dark-glass / 1/3 warm-yellow windows into 2 `ArrayMesh`es per chunk (`~5k` tris added in `meadow_village`, well under the `60k` Medium budget), and instances trees, lamps, parked cars, and market stalls via `MultiMeshInstance3D` with preset LODs and visibility ranges.
+- **Verification**:
+  - `fx_compare.sh 10` (`meadow_village`, `frost_pass`, `ember_yard`): `screenshots/fx_sheets/fx10.png` shows dense multi-story villages, chalets, warehouses, offices, and silos cleanly clear of the track.
+  - `frames.sh meadow_village --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7,8,9,10`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.0790`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/meadow_village.png`: `0.153` mean abs delta; `check_release`: `19 checks run, 0 failures`.
+  - Preset metrics (`meadow_village`, `--fx=1,2,3,4,5,6,7,8,9,10`): Low `210,256` tris / `190` draws; Medium `232,324` tris / `207` draws; High `254,182` tris / `253` draws; Ultra `263,362` tris / `298` draws.
