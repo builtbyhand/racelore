@@ -194,6 +194,12 @@ func _process(delta: float) -> void:
 	global_position = _resolve_collision(target_xf.origin + Vector3.UP * tuning.look_ahead_height, desired_pos)
 
 	var car_roll: float = clampf(target_xf.basis.x.y * tuning.slope_roll_factor - steer_val * 0.025, -0.10, 0.10)
+	var ml_cam := Engine.get_main_loop() as SceneTree
+	var fx_cam := ml_cam.root.get_node_or_null("FxSwitches") if ml_cam != null else null
+	if fx_cam != null and fx_cam.call("on", 12):
+		var vroot := target.get_node_or_null("VisualRoot") as Node3D
+		var v_roll: float = clampf(vroot.transform.basis.x.y, -0.45, 0.45) if vroot != null else 0.0
+		car_roll = clampf(car_roll + (target.get_body_lean_roll() + v_roll) * 0.25, -0.18, 0.18)
 	_smoothed_roll = lerpf(_smoothed_roll, car_roll, 1.0 - exp(-6.0 * delta))
 	var cam_up: Vector3 = Vector3.UP.rotated(_smoothed_forward, _smoothed_roll)
 

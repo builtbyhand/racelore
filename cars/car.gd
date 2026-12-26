@@ -8,8 +8,10 @@ signal hit_taken
 enum SurfaceType { ROAD, DIRT, GRASS, SAND, ICE }
 
 const OUTLINE_SHADER: Shader = preload("res://shaders/outline.gdshader")
+const QuaternionBodyMotion := preload("res://render/quaternion_body_motion.gd")
 
 @export var tuning: CarTuning
+var _quat_motion: QuaternionBodyMotion = null
 @export var driver_profile: DriverProfile
 @export var use_player_input: bool = true
 
@@ -458,6 +460,12 @@ func get_boost_speed_bonus() -> float:
 	return _boost_speed_bonus
 
 
+func trigger_big_air_trick_preview() -> void:
+	if _quat_motion == null:
+		_quat_motion = QuaternionBodyMotion.new()
+	_quat_motion.trigger_trick(self, true)
+
+
 func get_steam_charge_ratio() -> float:
 	if tuning.steam_charge_time <= 0.0:
 		return 0.0
@@ -888,6 +896,8 @@ func _reset_to_safe_transform() -> void:
 	_air_stuck_timer = 0.0
 	_cancel_drift()
 	reset_physics_interpolation()
+	if _quat_motion != null:
+		_quat_motion.reset()
 	was_reset.emit()
 
 
@@ -908,6 +918,8 @@ func _reset_upright_in_place() -> void:
 	_air_stuck_timer = 0.0
 	_cancel_drift()
 	reset_physics_interpolation()
+	if _quat_motion != null:
+		_quat_motion.reset()
 	was_reset.emit()
 
 
@@ -959,6 +971,17 @@ func _update_visuals(delta: float) -> void:
 		_squash_amount = lerpf(_squash_amount, 0.0, 1.0 - exp(-tuning.squash_recovery * delta))
 		var xz_scale: float = 1.0 + _squash_amount * 0.5
 		_body_pivot.scale = Vector3(xz_scale, 1.0 - _squash_amount, xz_scale)
+
+	if _visual_root != null:
+		var ml_fx12 := Engine.get_main_loop() as SceneTree
+		var fx12 := ml_fx12.root.get_node_or_null("FxSwitches") if ml_fx12 != null else null
+		if fx12 != null and fx12.call("on", 12):
+			if _quat_motion == null:
+				_quat_motion = QuaternionBodyMotion.new()
+			_quat_motion.update(self, _visual_root, _ground_normal, delta)
+		elif _quat_motion != null:
+			_visual_root.quaternion = Quaternion.IDENTITY
+			_quat_motion = null
 
 	if _drift_glow_mesh == null or _drift_glow_mat == null:
 		return
