@@ -224,3 +224,11 @@ git push origin v0.0.1
   - `frames.sh car_boost --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7,8`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.0542`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/car_close.png`: `3.50` mean abs delta; `check_release`: `19 checks run, 0 failures`.
   - Preset metrics (`car_boost`, `--fx=1,2,3,4,5,6,7,8`): Low `109,430` tris / `101` draws; Medium `141,258` tris / `121` draws; High `179,838` tris / `156` draws; Ultra `212,898` tris / `169` draws.
+
+### Effect 9: Transonic Vapor Cone & Shallow-Water Spray Walls
+- **Vapor cone & spray (`shaders/fx9_vapor_cone.gdshader`, `shaders/fx9_water_spray.gdshader`, `render/transonic_and_spray.gd`, `tracks/shared/base_track.gd`)**: Single `FxSwitches.on(9)` entry point in `BaseTrack._finalize_track_ready()`. Attaches a hollow `4.0 m` (`0.35 m` → `3.0 m` radius) vapor cone to the player car only, off below `0.88` `max_speed`, snapping on at `0.88` and full at `0.95`, lit by sun and sky with backward-rushing torn mist (10-step raymarch on High/Ultra, analytic shell on Medium, off on Low). Adds `Area3D` shallow-water zones at the Meadow river crossing, Ember harbor edge/pier, and Frostbite lake edge that tear two `2.0 s` spray walls up to `~3 m` when driving `>70%` top speed while keeping other cars visible.
+- **Verification**:
+  - `fx_compare.sh 9` (`meadow_river`, `ember_harbor`, `car_boost`) and `snap.png` (`--t=0.18`): `screenshots/fx_sheets/fx9.png` shows the hollow cloud-lit vapor cone around the player Buggy with the car clear inside.
+  - `frames.sh car_boost --seconds 3 --fps 20 --fx=1,2,3,4,5,6,7,8,9`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.0413`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/car_close.png`: `3.34` mean abs delta; `check_release`: `19 checks run, 0 failures`.
+  - Preset metrics (`car_boost`, `--fx=1,2,3,4,5,6,7,8,9`): Low `109,430` tris / `101` draws; Medium `140,414` tris / `123` draws; High `179,742` tris / `158` draws; Ultra `215,002` tris / `171` draws.
