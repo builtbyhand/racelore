@@ -18,6 +18,10 @@ config/icon="res://assets/icon/icon_1024.png"
 config/windows_native_icon="res://assets/icon/racelore.ico"
 boot_splash/show_image=false
 
+[autoload]
+
+FxSwitches="*res://render/fx_switches.gd"
+
 [display]
 
 window/size/viewport_width=1280

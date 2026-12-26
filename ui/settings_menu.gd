@@ -2,6 +2,7 @@ class_name SettingsMenu
 extends Control
 
 const PromptIcons := preload("res://ui/prompt_icons.gd")
+const FxSwitchesScript := preload("res://render/fx_switches.gd")
 
 signal closed
 
@@ -35,6 +36,9 @@ var _back_btn: Button
 var _more_hint_lbl: Label
 var _fade_rect: TextureRect
 var _focus_items: Array[Control] = []
+var _dev_btn: Button
+var _dev_panel: PanelContainer
+var _dev_btns: Array[Button] = []
 
 
 func _ready() -> void:
@@ -235,6 +239,12 @@ func _build_ui() -> void:
 		GameSettings.apply_audio()
 	))[0] as HSlider
 
+	if _is_debug_enabled():
+		_dev_btn = _add_cycle_row(grid, "Developer (FX)", func() -> void:
+			_open_dev_overlay()
+		)
+		_dev_btn.text = "FX Toggles (12)"
+
 	_back_btn = Button.new()
 	_back_btn.text = "Save & Back"
 	UiTheme.style_button(_back_btn, Color(0.24, 0.72, 0.34), Vector2(240.0, 56.0), 22)
@@ -245,6 +255,8 @@ func _build_ui() -> void:
 	_refresh_labels()
 	_wire_focus_chain()
 	_build_controls_overlay()
+	if _is_debug_enabled():
+		_build_dev_overlay()
 	call_deferred("_update_scroll_hints")
 
 
@@ -501,6 +513,8 @@ func open_menu() -> void:
 	_refresh_labels()
 	_wire_focus_chain()
 	_build_controls_overlay()
+	if _is_debug_enabled():
+		_build_dev_overlay()
 	call_deferred("_update_scroll_hints")
 	UiTheme.apply_safe_margins(_margin, 24)
 	visible = true
@@ -519,5 +533,117 @@ func _on_back() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
+		if _dev_panel != null and _dev_panel.visible:
+			_dev_panel.visible = false
+			if _dev_btn != null:
+				_dev_btn.grab_focus()
+			get_viewport().set_input_as_handled()
+			return
 		_on_back()
 		get_viewport().set_input_as_handled()
+
+
+func _is_debug_enabled() -> bool:
+	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	return ("--debug-hud" in user_args) or ("--show-fps" in user_args)
+
+
+func _build_dev_overlay() -> void:
+	if _dev_panel != null:
+		return
+	_dev_panel = PanelContainer.new()
+	_dev_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_dev_panel.custom_minimum_size = Vector2(560.0, 440.0)
+	_dev_panel.offset_left = -280.0
+	_dev_panel.offset_right = 280.0
+	_dev_panel.offset_top = -220.0
+	_dev_panel.offset_bottom = 220.0
+	_dev_panel.add_theme_stylebox_override("panel", UiTheme.make_panel_style(Color(0.06, 0.10, 0.18, 0.96), Color(0.45, 0.80, 1.0, 0.95)))
+	_dev_panel.visible = false
+	add_child(_dev_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	_dev_panel.add_child(vbox)
+
+	var hdr := UiTheme.make_label("DEVELOPER FX SWITCHES", 24, Color(1.0, 0.90, 0.22))
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(hdr)
+
+	var fx_grid := GridContainer.new()
+	fx_grid.columns = 2
+	fx_grid.add_theme_constant_override("h_separation", 12)
+	fx_grid.add_theme_constant_override("v_separation", 8)
+	vbox.add_child(fx_grid)
+
+	_dev_btns.clear()
+	for i: int in range(1, FxSwitchesScript.FX_COUNT + 1):
+		var btn := Button.new()
+		var idx: int = i
+		UiTheme.style_button(btn, Color(0.22, 0.56, 0.90), Vector2(230.0, 40.0), 17)
+		btn.pressed.connect(func() -> void:
+			var fx := _get_fx_switches()
+			if fx != null:
+				fx.set_enabled(idx, not fx.on(idx))
+			_refresh_dev_labels()
+		)
+		fx_grid.add_child(btn)
+		_dev_btns.append(btn)
+
+	var act_row := HBoxContainer.new()
+	act_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	act_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(act_row)
+
+	var all_on := Button.new()
+	all_on.text = "All On"
+	UiTheme.style_button(all_on, Color(0.24, 0.72, 0.34), Vector2(140.0, 42.0), 17)
+	all_on.pressed.connect(func() -> void:
+		var fx := _get_fx_switches()
+		if fx != null:
+			fx.set_all(true)
+		_refresh_dev_labels()
+	)
+	act_row.add_child(all_on)
+
+	var all_off := Button.new()
+	all_off.text = "All Off"
+	UiTheme.style_button(all_off, Color(0.76, 0.30, 0.26), Vector2(140.0, 42.0), 17)
+	all_off.pressed.connect(func() -> void:
+		var fx := _get_fx_switches()
+		if fx != null:
+			fx.set_all(false)
+		_refresh_dev_labels()
+	)
+	act_row.add_child(all_off)
+
+	var close_btn := Button.new()
+	close_btn.text = "Close"
+	UiTheme.style_button(close_btn, Color(0.22, 0.56, 0.90), Vector2(140.0, 42.0), 17)
+	close_btn.pressed.connect(func() -> void:
+		_dev_panel.visible = false
+		if _dev_btn != null:
+			_dev_btn.grab_focus()
+	)
+	act_row.add_child(close_btn)
+	_refresh_dev_labels()
+
+
+func _open_dev_overlay() -> void:
+	_build_dev_overlay()
+	_refresh_dev_labels()
+	_dev_panel.visible = true
+	if not _dev_btns.is_empty():
+		_dev_btns[0].grab_focus()
+
+
+func _get_fx_switches() -> Node:
+	return get_node_or_null("/root/FxSwitches")
+
+
+func _refresh_dev_labels() -> void:
+	var fx := _get_fx_switches()
+	for i: int in _dev_btns.size():
+		var n: int = i + 1
+		var is_on: bool = fx.on(n) if fx != null else true
+		_dev_btns[i].text = "FX %d: %s" % [n, "ON" if is_on else "OFF"]
