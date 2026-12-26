@@ -142,3 +142,14 @@ godot --headless --path . -- --audio-report
 git tag v0.0.1
 git push origin v0.0.1
 ```
+
+---
+
+## 8. Visual Upgrade Setup (12-Step Pipeline)
+
+- **Feature switches (`render/fx_switches.gd`)**: Registered as `FxSwitches` autoload. Parses `--fx=1,2,3` / `--fx=` after `--` or `RACELORE_FX` env var (default all `true` when unset). Hidden `Developer (FX)` overlay added in `ui/settings_menu.gd` behind `--debug-hud` / `--show-fps`.
+- **Render & sequence tools**:
+  - `tools/views.json` & `tools/look.gd` + `tools/look.sh`: 14 deterministic camera/car views (`meadow_valley`, `meadow_ridge`, `meadow_river`, `meadow_village`, `frost_pass`, `frost_tunnel`, `frost_lake`, `ember_harbor`, `ember_yard`, `ember_pier`, `car_close`, `car_drift`, `car_boost`, `jump_meadow`).
+  - `tools/frames.sh`: drives the car along the track and checks every frame for black frames, NaN/Inf pixels, and per-frame brightness/RMS jumps (`meadow_valley` 30 frames: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.2559`).
+  - `tools/fx_compare.sh N`: renders before/after phone-sized side-by-side comparison sheets into `screenshots/fx_sheets/fxN.png`.
+- **Baseline**: Captured all 14 views with `--fx=` at `High` preset into `screenshots/fx_base/` and `screenshots/fx_base_sheet.png` (`1820x1184`). No visual effects added yet.
