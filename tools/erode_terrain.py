@@ -166,8 +166,8 @@ def erode_track(track_id: str, seed: int) -> None:
                 np.add.at(h_sim, (d_iz + 1, d_ix + 1), da * d_tx * d_tz)
 
             if np.any(do_erode):
-                ero_amt = np.minimum((cap - sediment) * erode_speed, np.maximum(0.0, -dh) + 0.04)
-                ero_amt = np.clip(ero_amt, 0.0, 0.08)
+                ero_amt = np.minimum((cap - sediment) * erode_speed * 1.45, np.maximum(0.0, -dh) + 0.07)
+                ero_amt = np.clip(ero_amt, 0.0, 0.14)
                 sediment = np.clip(np.where(do_erode, sediment + ero_amt, sediment), 0.0, 2.5)
                 ea = ero_amt[do_erode]
                 e_ix = ix[do_erode]
@@ -192,12 +192,12 @@ def erode_track(track_id: str, seed: int) -> None:
     phase = (h_sim / ledge_step) - np.floor(h_sim / ledge_step)
     smooth_step = np.where(phase < 0.70, 0.0, (phase - 0.70) / 0.30)
     terraced = (np.floor(h_sim / ledge_step) + smooth_step) * ledge_step
-    h_sim = h_sim * (1.0 - steep_t * 0.42) + terraced * (steep_t * 0.42)
+    h_sim = h_sim * (1.0 - steep_t * 0.56) + terraced * (steep_t * 0.56)
 
     # Restore broad shape (keep lakes/rivers underwater, ridges & tunnel hill high)
     broad_orig = box_blur(h_orig, radius=16, passes=2)
     broad_eroded = box_blur(h_sim, radius=16, passes=2)
-    h_sim = h_sim + (broad_orig - broad_eroded) * 0.58
+    h_sim = h_sim + (broad_orig - broad_eroded) * 0.42
 
     # Keep lakes and river beds underwater
     water_mask = h_orig < -0.15
@@ -234,7 +234,7 @@ def erode_track(track_id: str, seed: int) -> None:
     final_512 = np.where(inside_sim, eroded_512 * (1.0 - edge_t) + base_h * edge_t, base_h)
 
     # Road / jump / shortcut / tunnel / start keep-open
-    road_t = np.clip((road_dist - 15.5) / 18.5, 0.0, 1.0)
+    road_t = np.clip((road_dist - 13.5) / 10.5, 0.0, 1.0)
     road_t = road_t * road_t * (3.0 - 2.0 * road_t)
     final_512 = (base_h * (1.0 - road_t) + final_512 * road_t).astype(np.float32)
 

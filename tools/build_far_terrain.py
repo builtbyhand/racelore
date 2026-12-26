@@ -146,7 +146,7 @@ def build_track_far(track_id: str, seed: int) -> None:
     if track_id == "meadow":
         far_base = 14.0 + fbm_ridges(wx, wz, 0.2) * 1.35 + np.clip((radial - 550.0) * 0.042, 0.0, 125.0)
     elif track_id == "frostbite":
-        far_base = 18.0 + fbm_ridges(wx, wz, 1.1) * 1.65 + np.clip((radial - 520.0) * 0.048, 0.0, 135.0)
+        far_base = np.clip(22.0 + fbm_ridges(wx, wz, 1.1) * 2.35 + np.clip((radial - 460.0) * 0.068, 0.0, 165.0), -20.0, 218.0)
     else:
         land_h = 6.0 + fbm_ridges(wx, wz, 2.4) * 1.25 + np.clip((-wz - 220.0) * 0.04, 0.0, 90.0)
         sea_t = np.clip((wz - 220.0) / 140.0, 0.0, 1.0)

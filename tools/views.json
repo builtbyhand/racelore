@@ -111,6 +111,17 @@
     "cam_look_offset": [0.0, 0.55, -0.4],
     "fov": 46.0
   },
+  "car_side": {
+    "track": "res://tracks/meadow_loop/meadow_loop.tscn",
+    "t": 0.4,
+    "car_mode": "static",
+    "road_frac": 0.04,
+    "speed": 0.0,
+    "cam_mode": "car_rel",
+    "cam_offset": [2.85, 1.05, 0.1],
+    "cam_look_offset": [0.0, 0.52, 0.0],
+    "fov": 42.0
+  },
   "car_drift": {
     "track": "res://tracks/meadow_loop/meadow_loop.tscn",
     "t": 0.6,
@@ -159,5 +170,29 @@
     "cam_pos": [212.0, 13.0, 174.0],
     "cam_look": [244.0, 7.0, 170.0],
     "fov": 55.0
+  },
+  "meadow_spray": {
+    "track": "res://tracks/meadow_loop/meadow_loop.tscn",
+    "t": 0.65,
+    "car_mode": "drive",
+    "car_pos": [274.0, 0.4, 34.0],
+    "car_yaw": 1.57,
+    "speed": 26.0,
+    "cam_mode": "car_rel",
+    "cam_offset": [3.4, 2.2, 4.6],
+    "cam_look_offset": [0.0, 1.1, -0.6],
+    "fov": 54.0
+  },
+  "ember_spray": {
+    "track": "res://tracks/ember_docks/ember_docks.tscn",
+    "t": 0.65,
+    "car_mode": "drive",
+    "car_pos": [-85.0, 0.4, 240.0],
+    "car_yaw": -1.57,
+    "speed": 26.0,
+    "cam_mode": "car_rel",
+    "cam_offset": [3.4, 2.2, 4.6],
+    "cam_look_offset": [0.0, 1.1, -0.6],
+    "fov": 54.0
   }
 }

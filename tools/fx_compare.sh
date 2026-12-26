@@ -64,9 +64,18 @@ TMP_DIR="screenshots/fx_sheets/.tmp_fx${FX_NUM}"
 OUT_SHEET="screenshots/fx_sheets/fx${FX_NUM}.png"
 mkdir -p "$TMP_DIR" "screenshots/fx_sheets"
 
+DEPS_OFF=""
+DEPS_ON=""
+for i in $(seq 1 "$FX_NUM"); do
+  if [[ -z "$DEPS_ON" ]]; then DEPS_ON="$i"; else DEPS_ON="${DEPS_ON},${i}"; fi
+  if [[ "$i" -lt "$FX_NUM" ]]; then
+    if [[ -z "$DEPS_OFF" ]]; then DEPS_OFF="$i"; else DEPS_OFF="${DEPS_OFF},${i}"; fi
+  fi
+done
+
 for v in "${VIEWS[@]}"; do
-  ./tools/look.sh "${TMP_DIR}/${v}_off.png" "$v" --fx= --preset="$PRESET"
-  ./tools/look.sh "${TMP_DIR}/${v}_on.png" "$v" "--fx=${FX_NUM}" --preset="$PRESET"
+  ./tools/look.sh "${TMP_DIR}/${v}_off.png" "$v" "--fx=${DEPS_OFF}" --preset="$PRESET"
+  ./tools/look.sh "${TMP_DIR}/${v}_on.png" "$v" "--fx=${DEPS_ON}" --preset="$PRESET"
 done
 
 python3 - "$FX_NUM" "$TMP_DIR" "$OUT_SHEET" "${VIEWS[@]}" <<'PY'
