@@ -189,3 +189,11 @@ git push origin v0.0.1
   - `frames.sh meadow_valley --seconds 3 --fps 20 --fx=1,2,3,4`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.1229`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/frost_pass.png`: `0.00099` mean RGB delta; `check_release`: `19 checks run, 0 failures`.
   - Preset metrics (`meadow_valley`, `--fx=1,2,3,4`): Low `114,644` tris / `143` draws; Medium `150,872` tris / `164` draws; High `225,074` tris / `202` draws; Ultra `248,842` tris / `246` draws.
+
+### Effect 5: Image-Based Lighting, Per-Part Car PBR & Water Reflections
+- **IBL & PBR (`render/ibl_lighting.gd`, `shaders/toon.gdshader`, `shaders/water.gdshader`)**: Single `FxSwitches.on(5)` entry point in `BaseTrack._finalize_track_ready()`. Bakes a mipmapped `128x64` sky + distant-hills + ground-bounce environment texture per track, maps car/driver parts by node/material name (paint `metallic=0.5` / `roughness=0.30..0.46` with rear streaks & curvature-worn metal edges, heat-stained chrome bumpers/exhausts, dark glass, matte rubber tires, matte driver fabric, dull seams) with derivative-based specular anti-aliasing while keeping toon diffuse steps and outlines. Adds fine ripples, mirrored hills, and sun specular path to water (preserving planar reflections on High/Ultra) and updates terrain ambient from sky.
+- **Verification**:
+  - `fx_compare.sh 5` (`car_close`, `car_drift`, `meadow_river`): `screenshots/fx_sheets/fx5.png` shows sky/hill Fresnel reflections on car paint/chrome and rippled water reflections + sun path.
+  - `frames.sh car_close --seconds 3 --fps 20 --fx=1,2,3,4,5`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.1998`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/car_close.png`: `0.013` mean RGB delta; `check_release`: `19 checks run, 0 failures`.
+  - Preset metrics (`car_close`, `--fx=1,2,3,4,5`): Low `101,190` tris / `98` draws; Medium `137,072` tris / `116` draws; High `179,664` tris / `138` draws; Ultra `205,014` tris / `147` draws.
