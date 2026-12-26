@@ -163,3 +163,12 @@ git push origin v0.0.1
   - `frames.sh meadow_ridge --seconds 3 --fps 20 --fx=1`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.2568`.
   - Baseline `--fx=` diff vs `screenshots/fx_base/meadow_ridge.png`: `0.0002` mean RGB delta.
   - Preset metrics (`meadow_ridge`, `--fx=1`): Low `125,360` tris / `93` draws; Medium `126,338` tris / `95` draws; High `130,278` tris / `103` draws; Ultra `134,750` tris / `111` draws.
+
+### Effect 2: Geometry Clipmaps & Horizon
+- **Offline far heightmaps (`tools/build_far_terrain.py`)**: Generated `512x512` `25 m`-spacing (`±6.4 km`) eroded mountain/sea heightmaps (`assets/terrain/*_far.png`, `778–794 KB` each) blended smoothly across `550–800 m` with the Effect 1 near-course heightfields.
+- **Runtime clipmaps (`shaders/clipmap.gdshader`, `render/geometry_clipmap.gd`)**: Single `FxSwitches.on(2)` entry point in `BaseTrack._finalize_track_ready()`. Uses 5 snapped square rings (`3, 6, 12, 24, 192 m` cells reaching `~7.7 km`) with outer-fifth morphing, `texelFetch` 16-bit RG height decoding (Mobile Vulkan + Compatibility GLES3 safe), inner cutoff (`706 m`) avoiding overlap with `BakedTerrain`, `ChaseCamera.far = 12000.0`, softened horizon fog, and extended Ember harbor water (`HarborWaterFar`). Scaled by preset (Low `2` rings, Medium `4` rings, High/Ultra `5` rings, `gl_compatibility` `3` rings).
+- **Verification**:
+  - `fx_compare.sh 2` (`meadow_valley`, `frost_pass`, `ember_harbor`): `screenshots/fx_sheets/fx2.png` shows distant mountain ridges to the horizon and Ember water meeting distant islands.
+  - `frames.sh ember_harbor --seconds 3 --fps 20 --fx=1,2`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.1464`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/ember_harbor.png`: `0.00014` mean RGB delta; `gl_compatibility` `check_release`: `0` failures.
+  - Preset metrics (`meadow_valley`, `--fx=1,2`): Low `137,970` tris / `137` draws; Medium `164,054` tris / `144` draws; High `187,032` tris / `155` draws; Ultra `203,724` tris / `166` draws.
