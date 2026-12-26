@@ -48,7 +48,7 @@ func _setup(track: Node3D, track_id: String) -> void:
 	sky_mat.shader = SKY_SHADER
 	sky_mat.set_shader_parameter("sky_lut", _sky_tex)
 	sky_mat.set_shader_parameter("sun_dir", sun_dir)
-	var sun_col: Color = _compute_sun_color(prof.sun_elevation_deg)
+	var sun_col: Color = _compute_sun_color(prof.sun_elevation_deg, track_id)
 	sky_mat.set_shader_parameter("sun_color", sun_col)
 	sky_mat.set_shader_parameter("cloud_tint", prof.cloud_tint)
 	sky_mat.set_shader_parameter("cloud_opacity", prof.cloud_opacity)
@@ -79,14 +79,19 @@ func _setup(track: Node3D, track_id: String) -> void:
 	var sun_light := track.get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	if sun_light != null:
 		sun_light.light_color = sun_col
+		if track_id == "ember":
+			sun_light.light_energy = 0.76
 		sun_light.look_at_from_position(sun_dir * 80.0, Vector3.ZERO, Vector3.UP)
 
 
-func _compute_sun_color(elev_deg: float) -> Color:
-	# White when high, orange-red when low (Rayleigh optical depth)
+func _compute_sun_color(elev_deg: float, track_id: String = "meadow") -> Color:
+	if track_id == "frostbite":
+		return Color(0.90, 0.95, 1.0)
+	if track_id == "ember":
+		return Color(0.96, 0.56, 0.30)
 	var t: float = clampf((elev_deg - 4.0) / 28.0, 0.0, 1.0)
-	var low_col := Color(1.0, 0.44, 0.16)
-	var high_col := Color(1.0, 0.96, 0.90)
+	var low_col := Color(1.0, 0.48, 0.18)
+	var high_col := Color(1.0, 0.95, 0.88)
 	return low_col.lerp(high_col, t)
 
 
@@ -142,6 +147,9 @@ func _recompute_sky_lut(prof: Resource, sun_dir: Vector3) -> void:
 			# Horizon glow & below-horizon ground bounce
 			var horiz: float = pow(1.0 - absf(rd.y), 4.0)
 			col += Vector3(prof.horizon_glow_color.r, prof.horizon_glow_color.g, prof.horizon_glow_color.b) * horiz * prof.horizon_glow_strength
+			if String(prof.track_id) == "ember":
+				var dusk_t: float = clampf((rd.y + 0.05) * 2.2, 0.0, 1.0)
+				col = col.lerp(Vector3(0.05, 0.06, 0.14), dusk_t * 0.86)
 			if rd.y < 0.0:
 				var g_t: float = clampf(-rd.y * 4.0, 0.0, 1.0)
 				col = col.lerp(Vector3(prof.fog_light_color.r * 0.6, prof.fog_light_color.g * 0.6, prof.fog_light_color.b * 0.65), g_t)
