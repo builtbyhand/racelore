@@ -392,9 +392,9 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-  build-ios:
-    if: github.event_name == 'push' || inputs.ios
-    runs-on: macos-15
+  build-apple:
+    if: github.event_name == 'push' || inputs.ios || inputs.macos
+    runs-on: ${{ vars.APPLE_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -424,7 +424,19 @@ jobs:
           fi
           printf 'Download Godot & templates\t%ds\n' "$(($(date +%s) - T0))" >> /tmp/step_times.tsv
 
+      - name: Version check and project import
+        run: |
+          T0=$(date +%s)
+          mkdir -p build
+          ./tools/version.sh --check
+          "$GODOT_BIN" --headless --path . --import --quit 2>&1 | tee build/apple_import.log || true
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.run_checks }}" == "true" ]]; then
+            "$GODOT_BIN" --headless --path . --script tools/check_release.gd 2>&1 | tee build/apple_check_release.log
+          fi
+          printf 'Version & import\t%ds\n' "$(($(date +%s) - T0))" >> /tmp/step_times.tsv
+
       - name: Validate iOS Effekseer xcframeworks
+        if: github.event_name == 'push' || inputs.ios
         run: |
           T0=$(date +%s)
           EFF_LIB="addons/effekseer/bin/ios/libeffekseer.xcframework/ios-arm64/libeffekseer.a"
@@ -443,18 +455,8 @@ jobs:
           done
           printf 'Validate iOS frameworks\t%ds\n' "$(($(date +%s) - T0))" >> /tmp/step_times.tsv
 
-      - name: Version check and project import
-        run: |
-          T0=$(date +%s)
-          mkdir -p build
-          ./tools/version.sh --check
-          "$GODOT_BIN" --headless --path . --import --quit 2>&1 | tee build/ios_import.log || true
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.run_checks }}" == "true" ]]; then
-            "$GODOT_BIN" --headless --path . --script tools/check_release.gd 2>&1 | tee build/ios_check_release.log
-          fi
-          printf 'Version & import\t%ds\n' "$(($(date +%s) - T0))" >> /tmp/step_times.tsv
-
       - name: Export Xcode project, build unsigned, and package .ipa
+        if: github.event_name == 'push' || inputs.ios
         run: |
           set -o pipefail
           T0=$(date +%s)
@@ -494,75 +496,17 @@ jobs:
           printf 'Export & build iOS IPA\t%ds\n' "$(($(date +%s) - T0))" >> /tmp/step_times.tsv
 
       - name: Upload iOS unsigned IPA
+        if: github.event_name == 'push' || inputs.ios
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ios-ipa
           path: build/racelore-v*-ios-unsigned.ipa
           if-no-files-found: error
 
-      - name: Upload iOS logs
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ios-logs
-          path: build/*.log
-          if-no-files-found: ignore
-
-      - name: Tail failed logs
-        if: failure()
-        run: |
-          for f in build/*.log; do
-            [[ -f "$f" ]] || continue
-            echo "=== Last 150 lines of $f ==="
-            tail -n 150 "$f"
-          done
-
-      - name: Step timing summary
-        if: always()
-        run: |
-          {
-            echo "### build-ios Step Timings"
-            echo "| Step | Duration |"
-            echo "| :--- | :--- |"
-            if [[ -f /tmp/step_times.tsv ]]; then
-              awk -F'\t' '{printf "| %s | %s |\n", $1, $2}' /tmp/step_times.tsv
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  build-macos:
-    if: github.event_name == 'push' || inputs.macos
-    runs-on: macos-15
-    timeout-minutes: 45
-    continue-on-error: true
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Cache Godot export templates
-        id: cache-templates
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/Library/Application Support/Godot/export_templates/${{ env.GODOT_VERSION }}.stable
-          key: godot-templates-${{ env.GODOT_TAG }}
-
-      - name: Download and verify Godot + templates
-        run: |
-          T0=$(date +%s)
-          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/Godot_v${GODOT_TAG}_macos.universal.zip"
-          echo "${GODOT_MACOS_SHA512}  /tmp/godot.zip" | shasum -a 512 -c -
-          unzip -q /tmp/godot.zip -d /tmp/godot_app
-          GODOT_BIN="/tmp/godot_app/Godot.app/Contents/MacOS/Godot"
-          echo "GODOT_BIN=${GODOT_BIN}" >> "$GITHUB_ENV"
-          if [[ "${{ steps.cache-templates.outputs.cache-hit }}" != "true" ]]; then
-            curl -fsSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/Godot_v${GODOT_TAG}_export_templates.tpz"
-            echo "${GODOT_TEMPLATES_SHA512}  /tmp/templates.tpz" | shasum -a 512 -c -
-            mkdir -p "$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
-            unzip -q /tmp/templates.tpz -d /tmp/tpl_extract
-            mv /tmp/tpl_extract/templates/* "$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable/"
-          fi
-          printf 'Download Godot & templates\t%ds\n' "$(($(date +%s) - T0))" >> /tmp/step_times.tsv
-
       - name: Validate macOS Effekseer framework
+        id: macos-validate
+        if: github.event_name == 'push' || inputs.macos
+        continue-on-error: true
         run: |
           T0=$(date +%s)
           EFF_FW="addons/effekseer/bin/macos/libeffekseer.framework/libeffekseer"
@@ -578,18 +522,10 @@ jobs:
           fi
           printf 'Validate macOS framework\t%ds\n' "$(($(date +%s) - T0))" >> /tmp/step_times.tsv
 
-      - name: Version check and project import
-        run: |
-          T0=$(date +%s)
-          mkdir -p build
-          ./tools/version.sh --check
-          "$GODOT_BIN" --headless --path . --import --quit 2>&1 | tee build/macos_import.log || true
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.run_checks }}" == "true" ]]; then
-            "$GODOT_BIN" --headless --path . --script tools/check_release.gd 2>&1 | tee build/macos_check_release.log
-          fi
-          printf 'Version & import\t%ds\n' "$(($(date +%s) - T0))" >> /tmp/step_times.tsv
-
       - name: Export macOS universal .app, verify signing, and create .dmg
+        id: macos-export
+        if: (github.event_name == 'push' || inputs.macos) && steps.macos-validate.outcome == 'success'
+        continue-on-error: true
         run: |
           set -o pipefail
           T0=$(date +%s)
@@ -621,17 +557,19 @@ jobs:
           printf 'Export & package macOS DMG\t%ds\n' "$(($(date +%s) - T0))" >> /tmp/step_times.tsv
 
       - name: Upload macOS DMG
+        if: (github.event_name == 'push' || inputs.macos) && steps.macos-export.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos-dmg
           path: build/racelore-v*-macos.dmg
           if-no-files-found: error
 
-      - name: Upload macOS logs
+      - name: Upload Apple logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: macos-logs
+          name: apple-logs
           path: build/*.log
           if-no-files-found: ignore
 
@@ -647,8 +585,16 @@ jobs:
       - name: Step timing summary
         if: always()
         run: |
+          DMG_STATUS="no (skipped or failed)"
+          if compgen -G "build/racelore-v*-macos.dmg" >/dev/null; then
+            DMG_FILE="$(ls build/racelore-v*-macos.dmg | head -n1)"
+            DMG_STATUS="yes (\`$(basename "$DMG_FILE")\`, $(du -h "$DMG_FILE" | cut -f1))"
+          fi
           {
-            echo "### build-macos Step Timings"
+            echo "### build-apple Summary"
+            echo ""
+            echo "**macOS DMG produced:** ${DMG_STATUS}"
+            echo ""
             echo "| Step | Duration |"
             echo "| :--- | :--- |"
             if [[ -f /tmp/step_times.tsv ]]; then
@@ -657,7 +603,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   release:
-    needs: [build-linux, build-windows, build-android, build-ios, build-macos]
+    needs: [build-linux, build-windows, build-android, build-apple]
     if: >-
       always() &&
       github.event_name == 'push' &&
@@ -665,7 +611,7 @@ jobs:
       needs.build-linux.result == 'success' &&
       needs.build-windows.result == 'success' &&
       needs.build-android.result == 'success' &&
-      needs.build-ios.result == 'success'
+      needs.build-apple.result == 'success'
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     permissions:
@@ -682,7 +628,7 @@ jobs:
           merge-multiple: true
 
       - name: Download optional macOS artifact
-        if: needs.build-macos.result == 'success'
+        if: needs.build-apple.result == 'success'
         continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
