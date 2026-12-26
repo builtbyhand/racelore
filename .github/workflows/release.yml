@@ -635,7 +635,7 @@ jobs:
           name: macos-dmg
           path: dist
 
-      - name: Publish GitHub Pre-Release
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -659,10 +659,10 @@ jobs:
           echo "MACOS_INCLUDED=${MACOS_INCLUDED}" >> "$GITHUB_ENV"
           echo "macOS DMG included: ${MACOS_INCLUDED}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --prerelease --title "Racelore ${TAG}" --notes-file "$NOTES_FILE"
+            gh release edit "$TAG" --prerelease=false --latest --title "Racelore ${TAG}" --notes-file "$NOTES_FILE"
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
-            gh release create "$TAG" "${ASSETS[@]}" --prerelease --title "Racelore ${TAG}" --notes-file "$NOTES_FILE"
+            gh release create "$TAG" "${ASSETS[@]}" --latest --title "Racelore ${TAG}" --notes-file "$NOTES_FILE"
           fi
 
       - name: Workflow summary
