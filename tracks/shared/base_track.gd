@@ -5,6 +5,7 @@ const PromptIcons := preload("res://ui/prompt_icons.gd")
 const FxTextures := preload("res://effects/fx_textures.gd")
 const GeometryClipmap := preload("res://render/geometry_clipmap.gd")
 const TerrainSplatPlus := preload("res://render/terrain_splat_plus.gd")
+const AtmosphereSky := preload("res://render/atmosphere_sky.gd")
 
 const CAR_TUNING_PATHS: Array[String] = [
 	"res://cars/buggy/buggy_tuning.tres",
@@ -112,6 +113,7 @@ func _finalize_track_ready(track_id: String, warm_color: Color) -> void:
 			QualityManager.apply_preset(self, arg.trim_prefix("--preset="))
 	GeometryClipmap.attach_if_enabled(self, track_id)
 	TerrainSplatPlus.apply_if_enabled(self, track_id)
+	AtmosphereSky.apply_if_enabled(self, track_id)
 	if _race_manager != null:
 		var hud_node: RaceHud = _race_manager.get("_hud") as RaceHud
 		var ap := QualityManager.get_active_preset()
