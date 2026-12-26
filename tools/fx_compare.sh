@@ -19,7 +19,10 @@ fi
 
 # Representative views per effect (override as needed per step)
 case "$FX_NUM" in
-  1|2|3|4)
+  1)
+    VIEWS=(meadow_valley meadow_ridge frost_pass ember_yard)
+    ;;
+  2|3|4)
     VIEWS=(meadow_valley frost_pass ember_harbor car_close)
     ;;
   5|6|7|8)

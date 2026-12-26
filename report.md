@@ -152,4 +152,14 @@ git push origin v0.0.1
   - `tools/views.json` & `tools/look.gd` + `tools/look.sh`: 14 deterministic camera/car views (`meadow_valley`, `meadow_ridge`, `meadow_river`, `meadow_village`, `frost_pass`, `frost_tunnel`, `frost_lake`, `ember_harbor`, `ember_yard`, `ember_pier`, `car_close`, `car_drift`, `car_boost`, `jump_meadow`).
   - `tools/frames.sh`: drives the car along the track and checks every frame for black frames, NaN/Inf pixels, and per-frame brightness/RMS jumps (`meadow_valley` 30 frames: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.2559`).
   - `tools/fx_compare.sh N`: renders before/after phone-sized side-by-side comparison sheets into `screenshots/fx_sheets/fxN.png`.
-- **Baseline**: Captured all 14 views with `--fx=` at `High` preset into `screenshots/fx_base/` and `screenshots/fx_base_sheet.png` (`1820x1184`). No visual effects added yet.
+- **Baseline**: Captured all 14 views with `--fx=` at `High` preset into `screenshots/fx_base/` and `screenshots/fx_base_sheet.png` (`1820x1184`).
+
+### Effect 1: Hydraulic Erosion Terrain
+- **Offline generator (`tools/export_base_terrain.gd` + `tools/erode_terrain.py`)**: Sampled each track's base heightfield on a `2 m` grid (`601x601`, `[-600, +600] m`), simulated ~6 raindrops/cell (`~2.16M` droplets, up to `90` steps) with sediment erosion/deposition, slope terracing (ledges), broad-shape restoration, road/jump/shortcut/tunnel keep-open, and `1.5 m` lowering under built areas.
+- **Outputs (`assets/terrain/`)**: `*_heights.bin` (zlib `float32`, `625–865 KB` each) and `*_flow.png` (`512x512` water-flow maps, `111–128 KB` each).
+- **Runtime (`render/eroded_terrain_loader.gd`)**: Single `FxSwitches.on(1)` entry point in `MeadowLoopTerrain.load_baked()` and `TrackTerrainBaker.load_baked()`; updates `HeightMapShape3D` physics + `get_height()` + chunk mesh vertices/normals while preserving LODs and vertex colors.
+- **Verification**:
+  - `fx_compare.sh 1` (`meadow_valley`, `meadow_ridge`, `frost_pass`, `ember_yard`): `screenshots/fx_sheets/fx1.png` shows carved gullies, spurs, ridges, and ledges.
+  - `frames.sh meadow_ridge --seconds 3 --fps 20 --fx=1`: `black_frames=0`, `nan_pixels=0`, `max_luma_jump=0.2568`.
+  - Baseline `--fx=` diff vs `screenshots/fx_base/meadow_ridge.png`: `0.0002` mean RGB delta.
+  - Preset metrics (`meadow_ridge`, `--fx=1`): Low `125,360` tris / `93` draws; Medium `126,338` tris / `95` draws; High `130,278` tris / `103` draws; Ultra `134,750` tris / `111` draws.

@@ -105,6 +105,10 @@ func _run() -> void:
 func _run_frames_check(track: Node, car: Car, cam: Camera3D, _cfg: Dictionary) -> void:
 	if cam != null:
 		cam.set_process(true)
+		if cam.has_method("snap_to_target"):
+			cam.call("snap_to_target")
+	await physics_frame
+	await process_frame
 	var total_frames: int = maxi(4, int(round(_seconds * float(_fps))))
 	var phys_per_frame: int = maxi(1, int(round(60.0 / float(_fps))))
 	var samples: Array = track.get("road_samples") as Array
