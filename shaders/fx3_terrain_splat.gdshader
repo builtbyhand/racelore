@@ -70,10 +70,10 @@ void fragment() {
 		float grass_w = max(0.05, 1.0 - rock_w - scree_w - sand_w - forest_w * 0.75);
 		w0 = grass_w; w1 = rock_w; w2 = scree_w; w3 = forest_w; w4 = sand_w;
 	} else if (track_mode == 1) {
-		// Frostbite: 0=fresh snow (flat), 1=packed snow, 2=ice (low/flow), 3=dark rock (>35 deg), 4=gravel (foot of rock)
-		float rock_w = smoothstep(0.84, 0.76, slope_y);
-		float gravel_w = smoothstep(0.92, 0.84, slope_y) * (1.0 - rock_w);
-		float ice_w = smoothstep(1.2, -0.5, h) + flow_v * 0.35 * (1.0 - rock_w);
+		// Frostbite: 0=fresh snow (flat), 1=packed snow, 2=ice (low/flow), 3=dark rock, 4=gravel (foot of rock)
+		float rock_w = smoothstep(0.90, 0.82, slope_y);
+		float gravel_w = smoothstep(0.95, 0.88, slope_y) * (1.0 - rock_w) * 1.15;
+		float ice_w = smoothstep(2.2, -0.5, h) + flow_v * 0.55 * (1.0 - rock_w);
 		float fresh_w = smoothstep(0.88, 0.97, slope_y) * smoothstep(2.0, 10.0, h) * (1.0 - rock_w);
 		float packed_w = max(0.08, 1.0 - rock_w - gravel_w - ice_w * 0.8 - fresh_w * 0.7);
 		w0 = fresh_w; w1 = packed_w; w2 = ice_w; w3 = rock_w; w4 = gravel_w;
