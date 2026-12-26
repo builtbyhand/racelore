@@ -60,7 +60,7 @@ Open the failed workflow run in the **Actions** tab and click **Re-run failed jo
 
 ## Runner Cost Note (Private Repositories)
 
-`build-ios` and `build-macos` both run on `macos-15` runners, which consume GitHub Actions minutes at a **10x** multiplier compared to Linux runners on private repositories (public repositories have free standard runners). Keep this in mind before running frequent dry runs on a private fork.
+`build-apple` (which builds both iOS and optional macOS on a single runner) runs on `macos-15` by default (configurable via repository variable `APPLE_RUNNER` or in `build-apple`'s `runs-on` line), which consumes GitHub Actions minutes at a **10x** multiplier compared to Linux runners on private repositories (public repositories have free standard runners). Keep this in mind before running frequent dry runs on a private fork.
 
 ## Optional Android Signing Secrets
 
@@ -78,5 +78,5 @@ If all four repository secrets are set, `build-android` signs the `.apk` with yo
 | `racelore-v0.0.1-linux-amd64.deb` | `build-linux` | `ubuntu-22.04` |
 | `racelore-v0.0.1-windows-x86_64-setup.exe` | `build-windows` | `ubuntu-22.04` |
 | `racelore-v0.0.1-android.apk` | `build-android` | `ubuntu-22.04` |
-| `racelore-v0.0.1-ios-unsigned.ipa` | `build-ios` | `macos-15` |
-| `racelore-v0.0.1-macos.dmg` *(optional)* | `build-macos` | `macos-15` |
+| `racelore-v0.0.1-ios-unsigned.ipa` | `build-apple` | `macos-15` (`APPLE_RUNNER`) |
+| `racelore-v0.0.1-macos.dmg` *(optional)* | `build-apple` | `macos-15` (`APPLE_RUNNER`) |

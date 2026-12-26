@@ -109,15 +109,14 @@ godot --headless --path . -- --audio-report
 | `build-linux` | `ubuntu-22.04` | Yes | `racelore-v0.0.1-linux-amd64.deb` |
 | `build-windows` | `ubuntu-22.04` | Yes | `racelore-v0.0.1-windows-x86_64-setup.exe` |
 | `build-android` | `ubuntu-22.04` | Yes | `racelore-v0.0.1-android.apk` |
-| `build-ios` | `macos-15` | Yes | `racelore-v0.0.1-ios-unsigned.ipa` |
-| `build-macos` | `macos-15` | Optional (`continue-on-error: true`) | `racelore-v0.0.1-macos.dmg` |
+| `build-apple` | `macos-15` (`APPLE_RUNNER`) | iOS required; macOS optional (`continue-on-error: true` per step) | `racelore-v0.0.1-ios-unsigned.ipa`, `racelore-v0.0.1-macos.dmg` |
 | `release` | `ubuntu-22.04` | Publishes on `v*` tag (skipped on `dry_run`) | GitHub Pre-Release |
 
 ### Workflow & Packaging Updates
 
 - **CI tests removed from releases**: `tests/run_tests.gd` was removed from `.github/workflows/release.yml`; tag releases run only `./tools/version.sh --check` and headless `--import`. Optional `workflow_dispatch` input `run_checks` (default `false`) runs `tools/check_release.gd`.
 - **App icons (`assets/icon/`)**: Added `tools/make_icons.sh` (Pillow) to generate `icon_1024.png` (solid RGB, no alpha), `icon_512.png`, `icon_256.png`, `android_192.png`, `android_foreground_432.png`, `android_background_432.png`, and multi-size `racelore.ico` from `docs/logo.png`, wired into `project.godot`, `export_presets.cfg`, `packaging/linux/build_deb.sh`, and `packaging/windows/racelore.nsi`.
-- **Timeouts, concurrency & single-platform switches**: Added `concurrency` (`cancel-in-progress: true`), job timeouts (`30m` Linux/Windows, `45m` Android/iOS/macOS, `15m` release), `workflow_dispatch` per-platform booleans (`linux`, `windows`, `android`, `ios`, `macos`), and step-duration tables in `$GITHUB_STEP_SUMMARY`.
+- **Single Apple runner (`build-apple`)**: Merged `build-ios` and `build-macos` into `build-apple` (`runs-on: ${{ vars.APPLE_RUNNER || 'macos-15' }}`, `45m` timeout) so Godot downloads and imports once per run. Both `ios` and `macos` `workflow_dispatch` toggles still work independently, macOS steps remain `continue-on-error: true`, and `build-apple` records whether `racelore-v*-macos.dmg` was produced in `$GITHUB_STEP_SUMMARY`.
 - **Diagnostics & iOS/macOS checks**: All Godot exports run with `--verbose` and `tee` logs uploaded with `if: always()` plus last-150-line tail on failure. iOS and macOS jobs validate Effekseer `(xc)framework` slices before export and verify `Racelore.xcodeproj`, `Info.plist`, `lipo -info`, and `codesign -dv` after export.
 
 ### Validated Locally
@@ -129,11 +128,11 @@ godot --headless --path . -- --audio-report
 
 ### Only Validated on GitHub Runners (Likely Failure Points)
 
-- **iOS (`build-ios`)**: `xcodebuild` with `CODE_SIGNING_ALLOWED=NO` / `CODE_SIGN_IDENTITY=""` and embedding `libeffekseer.xcframework` / `libgodot-cpp.xcframework` into `Racelore.app`.
+- **iOS (`build-apple`)**: `xcodebuild` with `CODE_SIGNING_ALLOWED=NO` / `CODE_SIGN_IDENTITY=""` and embedding `libeffekseer.xcframework` / `libgodot-cpp.xcframework` into `Racelore.app`.
 - **Android (`build-android`)**: Android SDK `build-tools;35.0.1`, `platforms;android-35`, `ndk;28.1.13356709`, Java 17, and `export_credentials.cfg` keystore wiring in headless Godot `4.7.2`.
 - **Godot Template Extraction**: Template directory layout in `Godot_v4.7.2-stable_export_templates.tpz` (`templates/` -> `~/.local/share/godot/export_templates/4.7.2.stable`).
 - **Windows (`build-windows`)**: Wine silent-install smoke test is omitted on CI because `wine` is not preinstalled on `ubuntu-22.04` without extra multiarch setup.
-- **macOS (`build-macos`)**: Universal `.app` export + `libeffekseer.framework` loading + `hdiutil` `.dmg` creation (marked optional so it cannot block the release).
+- **macOS (`build-apple`)**: Universal `.app` export + `libeffekseer.framework` loading + `hdiutil` `.dmg` creation (marked optional via `continue-on-error: true` on macOS steps so it cannot block the release).
 
 ### Commands to Cut the Release
 
