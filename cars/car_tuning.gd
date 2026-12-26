@@ -18,6 +18,8 @@ extends Resource
 @export var front_axle_offset: Vector2 = Vector2(0.76, -0.86)
 @export var rear_axle_offset: Vector2 = Vector2(0.82, 0.80)
 @export var steering_column_pitch_deg: float = 60.0
+@export var vortex_tip_left: Vector3 = Vector3(-0.56, 0.72, 1.18)
+@export var vortex_tip_right: Vector3 = Vector3(0.56, 0.72, 1.18)
 
 @export_group("Suspension")
 @export var rest_length: float = 0.55

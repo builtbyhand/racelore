@@ -427,6 +427,17 @@ func get_body_squash() -> float:
 	return _squash_amount
 
 
+func is_grounded() -> bool:
+	return _grounded_count >= 2
+
+
+func get_vortex_tips_world() -> Array[Vector3]:
+	var xf: Transform3D = _body_pivot.global_transform if _body_pivot != null else global_transform
+	if tuning == null:
+		return [xf * Vector3(-0.56, 0.72, 1.18), xf * Vector3(0.56, 0.72, 1.18)]
+	return [xf * tuning.vortex_tip_left, xf * tuning.vortex_tip_right]
+
+
 func get_steam_charge_ratio() -> float:
 	if tuning.steam_charge_time <= 0.0:
 		return 0.0
